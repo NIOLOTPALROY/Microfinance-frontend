@@ -1,9 +1,19 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import type { AuthUser } from '../../auth/types'
 import MemberDirectoryPage from '../../members/pages/MemberDirectoryPage'
 import MemberRegistrationPage from '../../members/pages/MemberRegistrationPage'
 import { demoMembers } from '../../members/data/demoMembers'
 import type { MemberRecord } from '../../members/types'
+import PersonalLoansPage from '../../loans/personal/pages/PersonalLoansPage'
+import GroupLoansPage from '../../loans/group/pages/GroupLoansPage'
+import LoanApplicationsModule from '../../loans/applications/pages/LoanApplicationsModule'
+import EmployeeManagementPage from '../../hr/pages/EmployeeManagementPage'
+import type {
+  GroupLoanApplicationDraft,
+  LoanApplication,
+  LoanApplicationStatus,
+  PersonalLoanApplicationDraft,
+} from '../../loans/applications/types'
 import BranchPerformance from '../components/BranchPerformance'
 import DashboardDialog from '../components/DashboardDialog'
 import DashboardFooter from '../components/DashboardFooter'
@@ -26,6 +36,39 @@ type DashboardPageProps = {
   onSignOut: () => void
 }
 
+const personalLoanItems = new Set([
+  'All Loan Applications',
+  'New Loan Application',
+  'Overdue Loans',
+  'Loan Calculator',
+])
+const groupLoanItems = new Set([
+  'Group Creation',
+  'View Group',
+  'Group Loan Application',
+  'Overdue Group Loans',
+  'Group Loan Calculator',
+  'All Group Loans',
+])
+const loanApplicationItems = new Set([
+  'Personal Loan Applications',
+  'Group Loan Applications',
+  'Pending Verification',
+  'Pending Approval',
+])
+const employeeManagementItems = new Set([
+  'HR Dashboard',
+  'All Employees',
+  'Add Employee',
+  'Offer Letters',
+  'Joining Letters',
+  'Attendance',
+  'Leave Management',
+  'Salary Management',
+  'Salary Slips',
+  'HR Reports',
+])
+
 function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPageProps) {
   const [activeItem, setActiveItem] = useState('Dashboard')
   const [collapsed, setCollapsed] = useState(false)
@@ -36,6 +79,8 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
   const [members, setMembers] = useState(demoMembers)
   const [memberBeingEdited, setMemberBeingEdited] = useState<MemberRecord | null>(null)
   const [memberFeedback, setMemberFeedback] = useState<string | null>(null)
+  const [loanApplications, setLoanApplications] = useState<LoanApplication[]>([])
+  const nextLoanApplicationSequence = useRef(0)
 
   const closeNotice = useCallback(() => setNotice(null), [])
 
@@ -45,6 +90,26 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
     if (label === 'Register Member' || label === 'View Member') {
       setMemberBeingEdited(null)
       setMemberFeedback(null)
+      setNotice(null)
+      return
+    }
+
+    if (personalLoanItems.has(label)) {
+      setNotice(null)
+      return
+    }
+
+    if (groupLoanItems.has(label)) {
+      setNotice(null)
+      return
+    }
+
+    if (loanApplicationItems.has(label)) {
+      setNotice(null)
+      return
+    }
+
+    if (employeeManagementItems.has(label)) {
       setNotice(null)
       return
     }
@@ -120,6 +185,60 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
     setMemberFeedback('Member removed from this demo session only.')
   }
 
+  function createLoanApplication(
+    draft: PersonalLoanApplicationDraft | GroupLoanApplicationDraft,
+    status: Extract<LoanApplicationStatus, 'Draft' | 'Pending Verification'>,
+    existingId?: string,
+  ): string {
+    const now = new Date().toISOString()
+    if (existingId) {
+      setLoanApplications(current => current.map(application => (
+        application.id === existingId
+          ? {
+              ...application,
+              ...draft,
+              status,
+              submittedAt: status === 'Pending Verification' ? now : application.submittedAt,
+              verificationStatus: status === 'Pending Verification' ? 'Pending' : application.verificationStatus,
+              verificationResult: status === 'Pending Verification' ? 'Not reviewed' : application.verificationResult,
+              activity: [...application.activity, {
+                action: status === 'Draft' ? 'Draft updated' : 'Application submitted',
+                actor: currentUser.displayName,
+                date: now,
+              }],
+            }
+          : application
+      )))
+      return existingId
+    }
+    nextLoanApplicationSequence.current += 1
+    const application: LoanApplication = {
+      ...draft,
+      id: `LA-${new Date().getFullYear()}-${String(nextLoanApplicationSequence.current).padStart(6, '0')}`,
+      status,
+      submittedAt: now,
+      verificationStatus: 'Pending',
+      verificationOfficer: 'Unassigned',
+      verificationResult: 'Not reviewed',
+      currentApprovalLevel: 'Not started',
+      assignedApprover: 'Unassigned',
+      internalNotes: [],
+      activity: [{
+        action: status === 'Draft' ? 'Draft saved' : 'Application submitted',
+        actor: currentUser.displayName,
+        date: now,
+      }],
+    }
+    setLoanApplications(current => [application, ...current])
+    return application.id
+  }
+
+  function updateLoanApplication(updatedApplication: LoanApplication) {
+    setLoanApplications(current => current.map(application => (
+      application.id === updatedApplication.id ? updatedApplication : application
+    )))
+  }
+
   function handleSelectBranch(branch: string) {
     setSelectedBranch(branch)
   }
@@ -149,7 +268,28 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
           selectedBranch={selectedBranch}
           theme={theme}
         />
-        {activeItem === 'Register Member' || activeItem === 'View Member' ? (
+        {employeeManagementItems.has(activeItem) ? (
+          <div className="micro-content micro-content--hr" id="employee-management">
+            <EmployeeManagementPage activePage={activeItem} onNavigate={navigateTo} />
+          </div>
+        ) : loanApplicationItems.has(activeItem) ? (
+          <div className="micro-content micro-content--loan-applications" id="loan-applications">
+            <LoanApplicationsModule
+              activeView={activeItem}
+              applications={loanApplications}
+              onUpdate={updateLoanApplication}
+              onViewChange={setActiveItem}
+            />
+          </div>
+        ) : groupLoanItems.has(activeItem) ? (
+          <div className="micro-content micro-content--group-loans" id="group-loans">
+            <GroupLoansPage activePage={activeItem} onCreateApplication={(draft, status) => createLoanApplication(draft, status)} />
+          </div>
+        ) : personalLoanItems.has(activeItem) ? (
+          <div className="micro-content micro-content--loans" id="personal-loans">
+            <PersonalLoansPage activePage={activeItem} onCreateApplication={(draft, status) => createLoanApplication(draft, status)} />
+          </div>
+        ) : activeItem === 'Register Member' || activeItem === 'View Member' ? (
           activeItem === 'View Member' && !memberBeingEdited ? (
             <div className="micro-content micro-content--members" id="member-directory">
               <MemberDirectoryPage

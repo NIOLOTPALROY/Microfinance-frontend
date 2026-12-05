@@ -47,7 +47,7 @@ function Sidebar({
   }
 
   function handleItemClick(label: string, hasChildren: boolean) {
-    if (label === 'Members' && hasChildren) {
+    if (hasChildren) {
       if (collapsed) onToggleCollapsed()
       toggleExpanded(label)
       return
