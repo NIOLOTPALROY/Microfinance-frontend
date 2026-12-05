@@ -30,7 +30,10 @@ function Sidebar({
   onToggleCollapsed,
   onCloseMobile,
 }: SidebarProps) {
-  const [expandedItems, setExpandedItems] = useState<Set<string>>(() => new Set())
+  const [expandedItems, setExpandedItems] = useState<Set<string>>(() => {
+    const activeGroup = dashboardNavigation.find(({ children }) => children?.includes(activeItem))
+    return new Set(activeGroup ? [activeGroup.label] : [])
+  })
 
   function toggleExpanded(label: string) {
     setExpandedItems((current) => {

@@ -8,6 +8,7 @@ import {
   Headphones,
   HandCoins,
   LayoutDashboard,
+  Landmark,
   Settings,
   Users,
   UsersRound,
@@ -62,6 +63,7 @@ export const dashboardNavigation: DashboardNavigationItem[] = [
     badge: '18',
     children: [
       'All Loan Applications',
+      'Loan Ledger',
       'New Loan Application',
       'Overdue Loans',
       'Loan Calculator',
@@ -82,6 +84,7 @@ export const dashboardNavigation: DashboardNavigationItem[] = [
   },
   { label: 'Loan Applications', icon: ClipboardList, children: ['Personal Loan Applications', 'Group Loan Applications', 'Pending Verification', 'Pending Approval'] },
   { label: 'EMI Collection', icon: Wallet },
+  { label: 'Finance Management', icon: CircleDollarSign, children: ['Office Expenses', 'Expense Categories', 'Recurring Expenses', 'Expense Approvals', 'Expense Reports'] },
   { label: 'Branch Management', icon: Building2, children: ['All branches', 'Branch performance'] },
   {
     label: 'Employee Management',
@@ -99,7 +102,20 @@ export const dashboardNavigation: DashboardNavigationItem[] = [
       'HR Reports',
     ],
   },
-  { label: 'Reports', icon: BarChart3, children: ['Financial reports', 'Collection reports'] },
+  {
+    label: 'Company Management',
+    icon: Landmark,
+    children: [
+      'Director Management',
+      'Shareholder & Equity',
+      'Capital Contributions',
+      'Profit & Loss',
+      'Dividend Management',
+      'Approval & History',
+      'Company Reports',
+    ],
+  },
+  { label: 'Reports', icon: BarChart3, children: ['Loan Reports', 'Collection Reports', 'Branch and Employee Reports', 'Financial Reports'] },
   { label: 'Settings', icon: Settings, children: ['Preferences', 'Account settings'] },
   { label: 'Help & Support', icon: Headphones },
 ]

@@ -1,4 +1,5 @@
-import { useCallback, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useRef, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import type { AuthUser } from '../../auth/types'
 import MemberDirectoryPage from '../../members/pages/MemberDirectoryPage'
 import MemberRegistrationPage from '../../members/pages/MemberRegistrationPage'
@@ -8,6 +9,10 @@ import PersonalLoansPage from '../../loans/personal/pages/PersonalLoansPage'
 import GroupLoansPage from '../../loans/group/pages/GroupLoansPage'
 import LoanApplicationsModule from '../../loans/applications/pages/LoanApplicationsModule'
 import EmployeeManagementPage from '../../hr/pages/EmployeeManagementPage'
+import { allReports, reportCategories } from '../../reports/constants/reportList'
+import LoadingSkeleton from '../../reports/components/LoadingSkeleton'
+import { companyManagementNavigation } from '../../company-management/data/companyManagementNavigation'
+import { expenseNavigation } from '../../expenses/data/expenseNavigation'
 import type {
   GroupLoanApplicationDraft,
   LoanApplication,
@@ -30,6 +35,10 @@ import { dashboardActivities, dashboardBranches } from '../data/demoDashboardDat
 import type { DashboardNotice, DashboardTheme } from '../types'
 import '../styles/dashboard.css'
 
+const ReportsRoutes = lazy(() => import('../../reports/routes'))
+const CompanyManagementRoutes = lazy(() => import('../../company-management/routes'))
+const ExpensesRoutes = lazy(() => import('../../expenses/routes'))
+
 type DashboardPageProps = {
   currentUser: AuthUser
   lastLoginAt: Date | null
@@ -38,6 +47,7 @@ type DashboardPageProps = {
 
 const personalLoanItems = new Set([
   'All Loan Applications',
+  'Loan Ledger',
   'New Loan Application',
   'Overdue Loans',
   'Loan Calculator',
@@ -68,8 +78,12 @@ const employeeManagementItems = new Set([
   'Salary Slips',
   'HR Reports',
 ])
+const companyManagementItems = new Set<string>(companyManagementNavigation.map(({ label }) => label))
+const expenseNavigationItems = new Set<string>(expenseNavigation.map(({ label }) => label))
 
 function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPageProps) {
+  const location = useLocation()
+  const navigate = useNavigate()
   const [activeItem, setActiveItem] = useState('Dashboard')
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -81,11 +95,56 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
   const [memberFeedback, setMemberFeedback] = useState<string | null>(null)
   const [loanApplications, setLoanApplications] = useState<LoanApplication[]>([])
   const nextLoanApplicationSequence = useRef(0)
+  const activeReport = allReports.find(report => report.path === location.pathname)
+  const activeReportCategory = reportCategories.find(category => location.pathname === `/reports/${category.id}`)
+  const isReportsPath = location.pathname === '/reports' || location.pathname.startsWith('/reports/')
+  const isCompanyPath = location.pathname.startsWith('/company')
+  const isFinancePath = location.pathname.startsWith('/finance')
+  const activeCompanyPage = companyManagementNavigation.find(({ path }) => path === location.pathname)
+  const activeExpensePage = expenseNavigation.find(({ path }) => (
+    location.pathname === path || location.pathname.startsWith(`${path}/`)
+  ))
+  const sidebarActiveItem = activeCompanyPage?.label
+    ?? activeExpensePage?.label
+    ?? activeReportCategory?.title
+    ?? activeReport?.categoryTitle
+    ?? ((companyManagementItems.has(activeItem) && !isCompanyPath) ||
+      (expenseNavigationItems.has(activeItem) && !isFinancePath) ? 'Dashboard' : activeItem)
 
   const closeNotice = useCallback(() => setNotice(null), [])
 
   function navigateTo(label: string) {
     setActiveItem(label)
+
+    const companyPage = companyManagementNavigation.find(page => page.label === label)
+    if (companyPage) {
+      navigate(companyPage.path)
+      setNotice(null)
+      return
+    }
+
+    const expensePage = expenseNavigation.find(page => page.label === label)
+    if (expensePage) {
+      navigate(expensePage.path)
+      setNotice(null)
+      return
+    }
+
+    const reportCategory = reportCategories.find(category => category.title === label)
+    if (reportCategory) {
+      navigate(`/reports/${reportCategory.id}`)
+      setNotice(null)
+      return
+    }
+
+    const report = allReports.find(item => item.name === label)
+    if (report) {
+      navigate(report.path)
+      setNotice(null)
+      return
+    }
+
+    if (isReportsPath || isCompanyPath || isFinancePath) navigate('/')
 
     if (label === 'Register Member' || label === 'View Member') {
       setMemberBeingEdited(null)
@@ -118,8 +177,6 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
       Dashboard: 'dashboard',
       'Branch Management': 'branch-performance',
       'Branch performance': 'branch-performance',
-      Reports: 'financial-overview',
-      'Financial reports': 'financial-overview',
     }
     const sectionId = sectionIds[label]
 
@@ -250,7 +307,7 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
   return (
     <main className={`micro-dashboard${collapsed ? ' micro-dashboard--collapsed' : ' micro-dashboard--expanded'}`} data-theme={theme}>
       <Sidebar
-        activeItem={activeItem}
+        activeItem={sidebarActiveItem}
         collapsed={collapsed}
         mobileOpen={mobileOpen}
         onNavigate={navigateTo}
@@ -268,7 +325,25 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
           selectedBranch={selectedBranch}
           theme={theme}
         />
-        {employeeManagementItems.has(activeItem) ? (
+        {isReportsPath ? (
+          <div className="micro-content micro-content--reports" id="reports">
+            <Suspense fallback={<div className="reports-page"><LoadingSkeleton /></div>}>
+              <ReportsRoutes />
+            </Suspense>
+          </div>
+        ) : isCompanyPath ? (
+          <div className="micro-content micro-content--company-management" id="company-management">
+            <Suspense fallback={<div className="company-loading" role="status">Loading company management…</div>}>
+              <CompanyManagementRoutes />
+            </Suspense>
+          </div>
+        ) : isFinancePath ? (
+          <div className="micro-content micro-content--expenses" id="finance-management">
+            <Suspense fallback={<div className="company-loading" role="status">Loading finance management…</div>}>
+              <ExpensesRoutes />
+            </Suspense>
+          </div>
+        ) : employeeManagementItems.has(activeItem) ? (
           <div className="micro-content micro-content--hr" id="employee-management">
             <EmployeeManagementPage activePage={activeItem} onNavigate={navigateTo} />
           </div>
