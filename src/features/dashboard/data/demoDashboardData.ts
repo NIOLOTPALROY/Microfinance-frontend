@@ -83,7 +83,22 @@ export const dashboardNavigation: DashboardNavigationItem[] = [
     ],
   },
   { label: 'Loan Applications', icon: ClipboardList, children: ['Personal Loan Applications', 'Group Loan Applications', 'Pending Verification', 'Pending Approval'] },
-  { label: 'EMI Collection', icon: Wallet },
+  {
+    label: 'EMI Collection',
+    icon: Wallet,
+    children: [
+      'Collection Dashboard',
+      'Daily Collection',
+      'Demand Sheet',
+      'Agent Collection',
+      'Member Collection History',
+      'Receipt Management',
+      'Collection Verification',
+      'EMI Payment',
+      'Overdue Management',
+      'Collection Reports',
+    ],
+  },
   { label: 'Finance Management', icon: CircleDollarSign, children: ['Office Expenses', 'Expense Categories', 'Recurring Expenses', 'Expense Approvals', 'Expense Reports'] },
   { label: 'Branch Management', icon: Building2, children: ['All branches', 'Branch performance'] },
   {

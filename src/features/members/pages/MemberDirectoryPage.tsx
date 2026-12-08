@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { ArrowLeft, Eye, Pencil, Plus, Search, Trash2, Users, X } from 'lucide-react'
+import { ArrowLeft, Eye, Pencil, Search, Trash2, Users, X } from 'lucide-react'
 import type { MemberRecord } from '../types'
 import '../styles/member-directory.css'
 
@@ -56,20 +56,6 @@ function MemberDirectoryPage({
 
   return (
     <main className="member-directory">
-      <header className="member-directory__header">
-        <div className="member-directory__title">
-          <span className="member-directory__icon"><Users size={22} /></span>
-          <div>
-            <p>MEMBER MANAGEMENT</p>
-            <h1>View members</h1>
-            <span>Review member profiles and manage their demo records.</span>
-          </div>
-        </div>
-        <button className="member-directory__primary" type="button" onClick={onRegister}>
-          <Plus size={16} /> Register Member
-        </button>
-      </header>
-
       <div className="member-directory__notice">
         Demo-only records are held in memory for this session. Changes are not sent to a backend and are cleared on refresh.
       </div>
@@ -115,6 +101,12 @@ function MemberDirectoryPage({
               <div><span>Date of birth</span><strong>{formatDate(selectedMember.dateOfBirth)}</strong></div>
               <div><span>Gender</span><strong>{selectedMember.gender || '—'}</strong></div>
               <div><span>Branch</span><strong>{selectedMember.branchName || '—'}</strong></div>
+              <div><span>Village / town</span><strong>{selectedMember.villageTown || '—'}</strong></div>
+              <div><span>Post office</span><strong>{selectedMember.postOffice || '—'}</strong></div>
+              <div><span>District</span><strong>{selectedMember.district || '—'}</strong></div>
+              <div><span>State</span><strong>{selectedMember.state || '—'}</strong></div>
+              <div><span>PIN code</span><strong>{selectedMember.pinCode || '—'}</strong></div>
+              <div className="member-profile__detail--wide"><span>Present address</span><strong>{selectedMember.presentAddress || '—'}</strong></div>
               <div><span>Registration date</span><strong>{formatDate(selectedMember.registrationDate)}</strong></div>
             </div>
           </div>
@@ -139,7 +131,7 @@ function MemberDirectoryPage({
                   type="search"
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
-                  placeholder="Search name, ID, mobile or branch"
+                  placeholder="Search name, ID, mobile, branch, center or group"
                   aria-label="Search members"
                 />
               </label>

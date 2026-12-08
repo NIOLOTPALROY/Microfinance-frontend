@@ -10,4 +10,14 @@ export type MemberRecord = {
   registrationDate: string
   branchName: string
   status: string
+  createdBy?: string
+  createdAt?: string
+  villageTown?: string
+  postOffice?: string
+  policeStation?: string
+  localBody?: string
+  district?: string
+  state?: string
+  pinCode?: string
+  presentAddress?: string
 }

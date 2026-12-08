@@ -1,5 +1,5 @@
-import type { FormEvent, HTMLInputTypeAttribute, InputHTMLAttributes } from 'react'
-import { ArrowLeft, FileText, Info, UserPlus } from 'lucide-react'
+import { useState, type FormEvent, type HTMLInputTypeAttribute, type InputHTMLAttributes } from 'react'
+import { ArrowLeft, FileText } from 'lucide-react'
 import type { MemberRecord } from '../types'
 import '../styles/member-registration.css'
 
@@ -13,6 +13,8 @@ type FieldConfig = {
   inputMode?: InputHTMLAttributes<HTMLInputElement>['inputMode']
   min?: number
   max?: number
+  maxLength?: number
+  pattern?: string
   multiline?: boolean
   wide?: boolean
 }
@@ -23,11 +25,66 @@ type FormSectionProps = {
   description?: string
   fields: FieldConfig[]
   initialValues?: Record<string, string>
+  documents?: DocumentUploadConfig[]
+  addressFields?: AddressLookupFields
+  onAddressFieldChange?: (field: AddressLookupField, value: string) => void
+  pinLookupMessage?: string
 }
 
-function FormSection({ number, title, description, fields, initialValues = {} }: FormSectionProps) {
+type DocumentUploadConfig = {
+  label: string
+  name: string
+}
+
+type AddressLookupField = 'villageTown' | 'postOffice' | 'district' | 'state' | 'pinCode'
+type AddressLookupFields = Record<AddressLookupField, string>
+
+const localPinCodeDirectory: Record<string, Pick<AddressLookupFields, 'villageTown' | 'district' | 'state'>> = {
+  '700002': { villageTown: 'Kolkata', district: 'Kolkata', state: 'West Bengal' },
+  '700029': { villageTown: 'Kolkata', district: 'Kolkata', state: 'West Bengal' },
+  '700073': { villageTown: 'Kolkata', district: 'Kolkata', state: 'West Bengal' },
+  '734001': { villageTown: 'Siliguri', district: 'Darjeeling', state: 'West Bengal' },
+}
+
+function isAddressLookupField(name: string): name is AddressLookupField {
+  return name === 'villageTown' || name === 'postOffice' || name === 'district' || name === 'state' || name === 'pinCode'
+}
+
+function DocumentUpload({ label, name }: DocumentUploadConfig) {
+  const [fileName, setFileName] = useState('')
+
   return (
-    <section className="member-form-section">
+    <label className="member-document-upload">
+      <input
+        type="file"
+        name={name}
+        accept="image/jpeg,image/png,.jpg,.jpeg,.png"
+        aria-label={label}
+        onChange={(event) => setFileName(event.target.files?.[0]?.name ?? '')}
+      />
+      <span className="member-document-upload__label">{label}</span>
+      <span className="member-document-upload__tile">
+        <span className="member-document-upload__icon" aria-hidden="true">IMG</span>
+        <strong>{fileName || 'Tap to Upload'}</strong>
+        <small>{fileName ? 'Image selected' : 'JPG or PNG allowed'}</small>
+      </span>
+    </label>
+  )
+}
+
+function FormSection({
+  number,
+  title,
+  description,
+  fields,
+  initialValues = {},
+  documents,
+  addressFields,
+  onAddressFieldChange,
+  pinLookupMessage,
+}: FormSectionProps) {
+  return (
+    <section className={`member-form-section${documents ? ' member-form-section--kyc' : ''}`}>
       <div className="member-form-section__heading">
         <span>{number}</span>
         <div>
@@ -36,33 +93,52 @@ function FormSection({ number, title, description, fields, initialValues = {} }:
         </div>
       </div>
       <div className="member-form-grid">
-        {fields.map(({ label, name, type = 'text', required, options, placeholder, inputMode, min, max, multiline, wide }) => (
-          <label className={`member-form-field${wide ? ' member-form-field--wide' : ''}`} key={name}>
-            <span>{label}{required && <b aria-label="required"> *</b>}</span>
-            {options ? (
-              <select name={name} required={required} defaultValue={initialValues[name] ?? ''}>
-                <option value="" disabled>Select {label.toLowerCase()}</option>
-                {options.map((option) => <option key={option} value={option}>{option}</option>)}
-              </select>
-            ) : multiline ? (
-              <textarea name={name} rows={3} placeholder={placeholder} defaultValue={initialValues[name] ?? ''} />
-            ) : (
-              <input
-                name={name}
-                type={type}
-                required={required}
-                placeholder={placeholder}
-                defaultValue={type === 'file' ? undefined : initialValues[name] ?? ''}
-                inputMode={inputMode}
-                min={min}
-                max={max}
-                autoComplete={type === 'password' ? 'off' : undefined}
-                accept={type === 'file' ? '.pdf,.jpg,.jpeg,.png' : undefined}
-              />
-            )}
-          </label>
-        ))}
+        {fields.map(({ label, name, type = 'text', required, options, placeholder, inputMode, min, max, maxLength, pattern, multiline, wide }) => {
+          const isAddressField = isAddressLookupField(name)
+
+          return (
+            <label className={`member-form-field${wide ? ' member-form-field--wide' : ''}`} key={name}>
+              <span>{label}{required && <b aria-label="required"> *</b>}</span>
+              {options ? (
+                <select name={name} required={required} defaultValue={initialValues[name] ?? ''}>
+                  <option value="" disabled>Select {label.toLowerCase()}</option>
+                  {options.map((option) => <option key={option} value={option}>{option}</option>)}
+                </select>
+              ) : multiline ? (
+                <textarea name={name} rows={3} placeholder={placeholder} defaultValue={initialValues[name] ?? ''} />
+              ) : (
+                <input
+                  name={name}
+                  type={type}
+                  required={required}
+                  placeholder={placeholder}
+                  defaultValue={type === 'file' || isAddressField ? undefined : initialValues[name] ?? ''}
+                  value={isAddressField ? addressFields?.[name] ?? initialValues[name] ?? '' : undefined}
+                  onChange={isAddressField ? (event) => onAddressFieldChange?.(name, event.target.value) : undefined}
+                  inputMode={inputMode}
+                  maxLength={maxLength ?? (name === 'pinCode' ? 6 : undefined)}
+                  pattern={pattern}
+                  min={min}
+                  max={max}
+                  autoComplete={type === 'password' ? 'off' : undefined}
+                  accept={type === 'file' ? '.pdf,.jpg,.jpeg,.png' : undefined}
+                />
+              )}
+              {name === 'pinCode' && pinLookupMessage && (
+                <small className="member-form-field__hint" role="status">{pinLookupMessage}</small>
+              )}
+            </label>
+          )
+        })}
       </div>
+      {documents && (
+        <div className="member-document-repository">
+          <h3>Document Repository</h3>
+          <div className="member-document-repository__grid">
+            {documents.map((document) => <DocumentUpload key={document.name} {...document} />)}
+          </div>
+        </div>
+      )}
     </section>
   )
 }
@@ -87,6 +163,7 @@ const sections: FormSectionProps[] = [
   {
     number: '02',
     title: 'Address information',
+    description: 'Supported demo PIN codes fill locality, district and state from a local lookup. Other PIN codes can be entered manually.',
     fields: [
       { label: 'Village / town', name: 'villageTown' },
       { label: 'Post office', name: 'postOffice' },
@@ -98,60 +175,36 @@ const sections: FormSectionProps[] = [
       { label: 'Residence type', name: 'residenceType', options: ['Own', 'Rented', 'Other'] },
       { label: 'Years at current address', name: 'yearsAtAddress', type: 'number', min: 0 },
       { label: 'Present address', name: 'presentAddress', multiline: true, wide: true },
-      { label: 'Permanent address', name: 'permanentAddress', multiline: true, wide: true },
-      { label: 'Address verification status', name: 'addressVerification', options: ['Pending', 'Verified', 'Requires review'] },
     ],
   },
   {
     number: '03',
-    title: 'Family & financial information',
-    description: 'Record household income and existing obligations consistently for responsible lending.',
+    title: 'KYC & identity verification',
+    description: 'Enter the member identity details and select supporting images.',
     fields: [
-      { label: 'Family members', name: 'familyMembers', type: 'number', min: 0 },
-      { label: 'Earning members', name: 'earningMembers', type: 'number', min: 0 },
-      { label: 'Number of dependents', name: 'dependents', type: 'number', min: 0 },
-      { label: 'Occupation', name: 'occupation' },
-      { label: 'Member monthly income (₹)', name: 'monthlyIncome', type: 'number', min: 0 },
-      { label: 'Spouse occupation', name: 'spouseOccupation' },
-      { label: 'Spouse monthly income (₹)', name: 'spouseMonthlyIncome', type: 'number', min: 0 },
-      { label: 'Other household income (₹)', name: 'otherHouseholdIncome', type: 'number', min: 0 },
-      { label: 'Monthly household expenses (₹)', name: 'monthlyExpenses', type: 'number', min: 0 },
-      { label: 'Household annual income (₹)', name: 'annualIncome', type: 'number', min: 0 },
-      { label: 'Existing loan details', name: 'existingLoanDetails' },
-      { label: 'Existing monthly loan repayment (₹)', name: 'existingMonthlyRepayment', type: 'number', min: 0 },
+      { label: 'Aadhaar Number', name: 'aadhaarNumber', placeholder: '12-digit number', inputMode: 'numeric', maxLength: 12, pattern: '[0-9]{12}' },
+      { label: 'PAN Number', name: 'panNumber', placeholder: 'e.g. ABCDE1234F' },
+      { label: 'Voter ID', name: 'voterId' },
+      { label: 'NRLM ID', name: 'nrlmId', placeholder: 'Optional' },
+    ],
+    documents: [
+      { label: 'Profile Photo', name: 'profilePhoto' },
+      { label: 'Signature', name: 'signature' },
+      { label: 'Address Proof', name: 'addressProof' },
+      { label: 'ID Proof', name: 'idProof' },
     ],
   },
   {
     number: '04',
-    title: 'KYC & identity verification',
-    description: 'Sensitive identity fields are masked while entered. Collect only information required by your policy.',
+    title: 'Nominee information',
     fields: [
-      { label: 'Identity proof type', name: 'identityProofType', options: ['Voter ID', 'PAN', 'Driving licence', 'Passport', 'Other'] },
-      { label: 'Identity proof number', name: 'identityProofNumber', type: 'password', placeholder: 'Sensitive information' },
-      { label: 'Address proof type', name: 'addressProofType', options: ['Voter ID', 'Utility bill', 'Bank statement', 'Rent agreement', 'Other'] },
-      { label: 'Address proof reference', name: 'addressProofReference', type: 'password', placeholder: 'Sensitive information' },
-      { label: 'PAN (if applicable)', name: 'pan', type: 'password', placeholder: 'Sensitive information' },
-      { label: 'Voter ID (if applicable)', name: 'voterId', type: 'password', placeholder: 'Sensitive information' },
-      { label: 'Document upload / reference', name: 'kycDocuments', type: 'file' },
-      { label: 'KYC status', name: 'kycStatus', options: ['Pending', 'In review', 'Verified', 'Rejected'] },
-      { label: 'Verified by', name: 'verifiedBy' },
-      { label: 'Verification date', name: 'verificationDate', type: 'date' },
+      { label: 'Nominee full name', name: 'nomineeName' },
+      { label: 'Nominee mobile number', name: 'nomineeMobile', type: 'tel' },
+      { label: 'Nominee address', name: 'nomineeAddress', multiline: true, wide: true },
     ],
   },
   {
     number: '05',
-    title: 'Nominee information',
-    fields: [
-      { label: 'Nominee full name', name: 'nomineeName' },
-      { label: 'Relationship to member', name: 'nomineeRelationship' },
-      { label: 'Nominee date of birth', name: 'nomineeDateOfBirth', type: 'date' },
-      { label: 'Nominee mobile number', name: 'nomineeMobile', type: 'tel' },
-      { label: 'Nominee address', name: 'nomineeAddress', multiline: true, wide: true },
-      { label: 'Nominee identity proof', name: 'nomineeIdentityProof', type: 'password', placeholder: 'Sensitive information' },
-    ],
-  },
-  {
-    number: '06',
     title: 'Bank account details',
     description: 'Bank details are sensitive and must be restricted to authorized staff.',
     fields: [
@@ -165,53 +218,18 @@ const sections: FormSectionProps[] = [
     ],
   },
   {
-    number: '07',
-    title: 'Branch, center & group assignment',
-    fields: [
-      { label: 'Branch', name: 'branch', options: ['Main Branch', 'North Branch', 'South Branch', 'East Branch'] },
-      { label: 'Center', name: 'center' },
-      { label: 'Group', name: 'group' },
-      { label: 'Field officer', name: 'fieldOfficer' },
-      { label: 'Joining date', name: 'joiningDate', type: 'date' },
-      { label: 'Member status', name: 'memberStatus', options: ['Draft', 'Submitted', 'Under Review', 'KYC Pending', 'Approved', 'Rejected', 'Inactive', 'Active'] },
-      { label: 'Assigned by', name: 'assignedBy' },
-    ],
-  },
-  {
-    number: '08',
-    title: 'Verification, consent & declarations',
-    description: 'Record the applicable consent or lawful basis for each verification and communication purpose.',
-    fields: [
-      { label: 'Field verification status', name: 'fieldVerification', options: ['Pending', 'Completed', 'Requires review'] },
-      { label: 'Residence verification', name: 'residenceVerification', options: ['Pending', 'Verified', 'Not verified'] },
-      { label: 'Income verification', name: 'incomeVerification', options: ['Pending', 'Verified', 'Not verified'] },
-      { label: 'Credit bureau check status', name: 'creditBureauStatus', options: ['Not requested', 'Consent pending', 'Completed'] },
-      { label: 'Credit bureau consent reference / date', name: 'creditBureauConsent' },
-      { label: 'Privacy notice accepted', name: 'privacyAccepted', options: ['Yes', 'No'] },
-      { label: 'Communication consent', name: 'communicationConsent', options: ['SMS', 'WhatsApp', 'Call', 'SMS / WhatsApp / Call', 'No consent recorded'] },
-      { label: 'Consent date', name: 'consentDate', type: 'date' },
-      { label: 'Consent recorded by', name: 'consentRecordedBy' },
-      { label: 'Member declaration signed', name: 'declarationSigned', options: ['Yes', 'No'] },
-      { label: 'KYC approval status', name: 'kycApprovalStatus', options: ['Pending', 'Approved', 'Rejected'] },
-    ],
-  },
-  {
-    number: '09',
-    title: 'Internal office & approval information',
+    number: '06',
+    title: 'Internal office',
     fields: [
       { label: 'Created by', name: 'createdBy' },
-      { label: 'Created date & time', name: 'createdAt', type: 'datetime-local' },
-      { label: 'Reviewed by', name: 'reviewedBy' },
-      { label: 'Review date', name: 'reviewDate', type: 'date' },
-      { label: 'Approved by', name: 'approvedBy' },
-      { label: 'Approval date', name: 'approvalDate', type: 'date' },
-      { label: 'Rejection / hold reason', name: 'holdReason' },
+      { label: 'Created date', name: 'createdAt', type: 'date' },
     ],
   },
 ]
 
 type MemberRegistrationPageProps = {
   initialMember?: MemberRecord | null
+  memberId: string
   onBack: () => void
   onSave: (member: MemberRecord) => void
 }
@@ -223,11 +241,15 @@ function getTodayDate() {
   return `${date.getFullYear()}-${month}-${day}`
 }
 
-function createMemberId() {
-  return `DTMF-${new Date().getFullYear()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`
-}
-
-function MemberRegistrationPage({ initialMember, onBack, onSave }: MemberRegistrationPageProps) {
+function MemberRegistrationPage({ initialMember, memberId, onBack, onSave }: MemberRegistrationPageProps) {
+  const [addressFields, setAddressFields] = useState<AddressLookupFields>(() => ({
+    villageTown: initialMember?.villageTown ?? '',
+    postOffice: initialMember?.postOffice ?? '',
+    district: initialMember?.district ?? '',
+    state: initialMember?.state ?? '',
+    pinCode: initialMember?.pinCode ?? '',
+  }))
+  const [pinLookupMessage, setPinLookupMessage] = useState('')
   const initialValues: Record<string, string> = {
     firstName: initialMember?.firstName ?? '',
     lastName: initialMember?.lastName ?? '',
@@ -237,10 +259,40 @@ function MemberRegistrationPage({ initialMember, onBack, onSave }: MemberRegistr
     mobileNumber: initialMember?.mobileNumber ?? '',
     email: initialMember?.email ?? '',
     registrationDate: initialMember?.registrationDate ?? getTodayDate(),
+    createdBy: initialMember?.createdBy ?? '',
+    createdAt: initialMember?.createdAt ?? getTodayDate(),
     registrationBranch: initialMember?.branchName ?? '',
-    branch: initialMember?.branchName ?? '',
-    registrationStatus: initialMember?.status ?? 'Draft',
-    memberStatus: initialMember?.status ?? 'Draft',
+    villageTown: initialMember?.villageTown ?? '',
+    postOffice: initialMember?.postOffice ?? '',
+    policeStation: initialMember?.policeStation ?? '',
+    localBody: initialMember?.localBody ?? '',
+    district: initialMember?.district ?? '',
+    state: initialMember?.state ?? '',
+    pinCode: initialMember?.pinCode ?? '',
+    presentAddress: initialMember?.presentAddress ?? '',
+  }
+
+  function handleAddressFieldChange(field: AddressLookupField, value: string) {
+    if (field !== 'pinCode') {
+      setAddressFields((current) => ({ ...current, [field]: value }))
+      return
+    }
+
+    const pinCode = value.replace(/\D/g, '').slice(0, 6)
+    const lookup = pinCode.length === 6 ? localPinCodeDirectory[pinCode] : undefined
+    setAddressFields((current) => ({
+      ...current,
+      pinCode,
+      villageTown: lookup?.villageTown ?? '',
+      postOffice: '',
+      district: lookup?.district ?? '',
+      state: lookup?.state ?? '',
+    }))
+    setPinLookupMessage(pinCode.length < 6
+      ? 'Enter a 6-digit PIN code to check local address details.'
+      : lookup
+        ? 'Local address details filled. You can edit them if needed.'
+        : 'No local match for this PIN code. Enter the address details manually.')
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -248,7 +300,7 @@ function MemberRegistrationPage({ initialMember, onBack, onSave }: MemberRegistr
     const formData = new FormData(event.currentTarget)
     const getValue = (name: string) => String(formData.get(name) ?? '').trim()
     onSave({
-      id: initialMember?.id ?? createMemberId(),
+      id: initialMember?.id ?? memberId,
       firstName: getValue('firstName'),
       lastName: getValue('lastName'),
       guardianName: getValue('guardianName'),
@@ -257,8 +309,18 @@ function MemberRegistrationPage({ initialMember, onBack, onSave }: MemberRegistr
       mobileNumber: getValue('mobileNumber'),
       email: getValue('email'),
       registrationDate: getValue('registrationDate') || getTodayDate(),
-      branchName: getValue('registrationBranch') || getValue('branch'),
-      status: getValue('memberStatus') || getValue('registrationStatus') || 'Draft',
+      createdBy: getValue('createdBy'),
+      createdAt: getValue('createdAt') || getTodayDate(),
+      branchName: getValue('registrationBranch') || initialMember?.branchName || '',
+      status: initialMember?.status ?? 'Draft',
+      villageTown: getValue('villageTown'),
+      postOffice: getValue('postOffice'),
+      policeStation: getValue('policeStation'),
+      localBody: getValue('localBody'),
+      district: getValue('district'),
+      state: getValue('state'),
+      pinCode: getValue('pinCode'),
+      presentAddress: getValue('presentAddress'),
     })
   }
 
@@ -268,22 +330,8 @@ function MemberRegistrationPage({ initialMember, onBack, onSave }: MemberRegistr
         <button className="member-registration__back" type="button" onClick={onBack}>
           <ArrowLeft size={17} /> Back to member list
         </button>
-        <span className="member-registration__office-label"><FileText size={15} /> Office use · {initialMember?.id ?? 'Member ID generated on save'}</span>
-      </div>
-
-      <header className="member-registration__header">
-        <div className="member-registration__icon"><UserPlus size={23} /></div>
-        <div>
-          <p>MEMBER MANAGEMENT</p>
-          <h1>{initialMember ? 'Edit member' : 'Register a member'}</h1>
-          <span>{initialMember ? 'Update this member profile.' : 'Capture member details for DoorToDoor MicroFoundation.'}</span>
-        </div>
+        <span className="member-registration__office-label"><FileText size={15} /> Member ID · {memberId}</span>
         <span className="member-registration__required">* Required fields</span>
-      </header>
-
-      <div className="member-registration__notice" role="note">
-        <Info size={18} />
-        <p>This is a demo form. Only basic directory fields are kept in memory for this session; KYC details, bank details, and selected files are not retained or uploaded. No backend is connected.</p>
       </div>
 
       <form className="member-registration__form" onSubmit={handleSubmit}>
@@ -292,13 +340,13 @@ function MemberRegistrationPage({ initialMember, onBack, onSave }: MemberRegistr
             <span>00</span>
             <div>
               <h2>Registration details</h2>
-              <p>Office use and member assignment details.</p>
+              <p>Member ID, registration date and branch.</p>
             </div>
           </div>
           <div className="member-form-grid">
             <label className="member-form-field">
               <span>Member ID</span>
-              <input value={initialMember?.id ?? 'Generated on save'} readOnly />
+              <input value={memberId} readOnly />
             </label>
             <label className="member-form-field">
               <span>Registration date</span>
@@ -311,36 +359,19 @@ function MemberRegistrationPage({ initialMember, onBack, onSave }: MemberRegistr
                 <option>Main Branch</option><option>North Branch</option><option>South Branch</option><option>East Branch</option>
               </select>
             </label>
-            <label className="member-form-field">
-              <span>Assigned field officer</span>
-              <input name="registrationFieldOfficer" defaultValue={initialValues.registrationFieldOfficer ?? ''} />
-            </label>
-            <label className="member-form-field">
-              <span>Center name</span>
-              <input name="registrationCenter" defaultValue={initialValues.registrationCenter ?? ''} />
-            </label>
-            <label className="member-form-field">
-              <span>Group name</span>
-              <input name="registrationGroup" defaultValue={initialValues.registrationGroup ?? ''} />
-            </label>
-            <label className="member-form-field">
-              <span>Member category</span>
-              <select name="memberCategory" defaultValue={initialValues.memberCategory ?? ''}>
-                <option value="" disabled>Select category</option>
-                <option>Group</option><option>Individual</option><option>Business</option>
-              </select>
-            </label>
-            <label className="member-form-field">
-              <span>Registration status</span>
-              <select name="registrationStatus" defaultValue={initialValues.registrationStatus}>
-                <option>Draft</option><option>Submitted</option><option>Under Review</option><option>KYC Pending</option>
-                <option>Approved</option><option>Rejected</option><option>Inactive</option><option>Active</option>
-              </select>
-            </label>
           </div>
         </section>
 
-        {sections.map((section) => <FormSection key={section.number} {...section} initialValues={initialValues} />)}
+        {sections.map((section) => (
+          <FormSection
+            key={section.number}
+            {...section}
+            initialValues={initialValues}
+            addressFields={addressFields}
+            onAddressFieldChange={handleAddressFieldChange}
+            pinLookupMessage={pinLookupMessage}
+          />
+        ))}
 
         <label className="member-form-field member-form-field--remarks">
           <span>Internal remarks</span>

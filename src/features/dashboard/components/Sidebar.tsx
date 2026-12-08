@@ -34,14 +34,28 @@ function Sidebar({
     const activeGroup = dashboardNavigation.find(({ children }) => children?.includes(activeItem))
     return new Set(activeGroup ? [activeGroup.label] : [])
   })
+  const [hoveredItem, setHoveredItem] = useState<string | null>(null)
 
   function toggleExpanded(label: string) {
+    const currentlyExpanded = expandedItems.has(label) || hoveredItem === label
+    setHoveredItem(null)
     setExpandedItems((current) => {
       const next = new Set(current)
-      if (next.has(label)) next.delete(label)
+      if (currentlyExpanded) next.delete(label)
       else next.add(label)
       return next
     })
+  }
+
+  function handleGroupPointerEnter(label: string, hasChildren: boolean, pointerType: string) {
+    if (!hasChildren || collapsed || pointerType === 'touch' || !window.matchMedia('(any-hover: hover) and (any-pointer: fine)').matches) return
+    setExpandedItems((current) => current.size ? new Set() : current)
+    setHoveredItem(label)
+  }
+
+  function handleGroupPointerLeave(label: string, pointerType: string) {
+    if (pointerType === 'touch') return
+    setHoveredItem((current) => current === label ? null : current)
   }
 
   function selectItem(label: string) {
@@ -53,6 +67,7 @@ function Sidebar({
     if (hasChildren) {
       if (collapsed) onToggleCollapsed()
       toggleExpanded(label)
+      if (label === 'EMI Collection') selectItem('Collection Dashboard')
       return
     }
 
@@ -87,13 +102,18 @@ function Sidebar({
 
         <nav className="micro-nav" aria-label="Dashboard navigation">
           {dashboardNavigation.map(({ label, icon: Icon, badge, children }) => {
-            const expanded = expandedItems.has(label)
+            const expanded = hoveredItem === null ? expandedItems.has(label) : hoveredItem === label
             const selected = activeItem === label || Boolean(children?.includes(activeItem))
             const iconClass = label.toLowerCase().replaceAll(' ', '-')
             const submenuId = `sidebar-submenu-${iconClass}`
 
             return (
-              <div className="micro-nav__group" key={label}>
+              <div
+                className="micro-nav__group"
+                key={label}
+                onPointerEnter={(event) => handleGroupPointerEnter(label, Boolean(children), event.pointerType)}
+                onPointerLeave={(event) => handleGroupPointerLeave(label, event.pointerType)}
+              >
                 <div className={`micro-nav__item-wrap${selected ? ' micro-nav__item-wrap--active' : ''}`}>
                   <button
                     className={`micro-nav__item${selected ? ' micro-nav__item--active' : ''}`}

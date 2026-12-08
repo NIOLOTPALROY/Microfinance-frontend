@@ -38,11 +38,21 @@ import '../styles/dashboard.css'
 const ReportsRoutes = lazy(() => import('../../reports/routes'))
 const CompanyManagementRoutes = lazy(() => import('../../company-management/routes'))
 const ExpensesRoutes = lazy(() => import('../../expenses/routes'))
+const EmiCollectionRoutes = lazy(() => import('../../emi-collection/routes'))
 
 type DashboardPageProps = {
   currentUser: AuthUser
   lastLoginAt: Date | null
   onSignOut: () => void
+}
+
+function MemberModuleNav({ isRegistration, onNavigate }: { isRegistration: boolean; onNavigate: (label: string) => void }) {
+  return (
+    <nav className="member-module-nav" aria-label="Member module navigation">
+      <button type="button" className={!isRegistration ? 'active' : ''} aria-current={!isRegistration ? 'page' : undefined} onClick={() => onNavigate('View Member')}>View Member</button>
+      <button type="button" className={isRegistration ? 'active' : ''} aria-current={isRegistration ? 'page' : undefined} onClick={() => onNavigate('Register Member')}>Register Member</button>
+    </nav>
+  )
 }
 
 const personalLoanItems = new Set([
@@ -80,6 +90,19 @@ const employeeManagementItems = new Set([
 ])
 const companyManagementItems = new Set<string>(companyManagementNavigation.map(({ label }) => label))
 const expenseNavigationItems = new Set<string>(expenseNavigation.map(({ label }) => label))
+const emiCollectionItems = new Map<string, string>([
+  ['EMI Collection', '/emi/dashboard'],
+  ['Collection Dashboard', '/emi/dashboard'],
+  ['Daily Collection', '/emi/daily'],
+  ['Demand Sheet', '/emi/demand'],
+  ['Agent Collection', '/emi/agents'],
+  ['Member Collection History', '/emi/history'],
+  ['Receipt Management', '/emi/receipts'],
+  ['Collection Verification', '/emi/verification'],
+  ['EMI Payment', '/emi/payment'],
+  ['Overdue Management', '/emi/overdue'],
+  ['Collection Reports', '/emi/reports'],
+])
 
 function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPageProps) {
   const location = useLocation()
@@ -91,6 +114,10 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
   const [theme, setTheme] = useState<DashboardTheme>('light')
   const [notice, setNotice] = useState<DashboardNotice | null>(null)
   const [members, setMembers] = useState(demoMembers)
+  const [nextMemberSequence, setNextMemberSequence] = useState(() => demoMembers.reduce((highest, member) => {
+    const sequence = Number(member.id.match(/-(\d+)$/)?.[1])
+    return Number.isFinite(sequence) ? Math.max(highest, sequence) : highest
+  }, 0) + 1)
   const [memberBeingEdited, setMemberBeingEdited] = useState<MemberRecord | null>(null)
   const [memberFeedback, setMemberFeedback] = useState<string | null>(null)
   const [loanApplications, setLoanApplications] = useState<LoanApplication[]>([])
@@ -100,12 +127,18 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
   const isReportsPath = location.pathname === '/reports' || location.pathname.startsWith('/reports/')
   const isCompanyPath = location.pathname.startsWith('/company')
   const isFinancePath = location.pathname.startsWith('/finance')
+  const isEmiPath = location.pathname.startsWith('/emi')
+  const isMemberRegistration = activeItem === 'Register Member' || Boolean(memberBeingEdited)
+  const nextMemberId = `DTMF-${new Date().getFullYear()}-${String(nextMemberSequence).padStart(3, '0')}`
   const activeCompanyPage = companyManagementNavigation.find(({ path }) => path === location.pathname)
   const activeExpensePage = expenseNavigation.find(({ path }) => (
     location.pathname === path || location.pathname.startsWith(`${path}/`)
   ))
+  const activeEmiLabel = Array.from(emiCollectionItems.entries())
+    .find(([, path]) => location.pathname === path || location.pathname.startsWith(`${path}/`))?.[0]
   const sidebarActiveItem = activeCompanyPage?.label
     ?? activeExpensePage?.label
+    ?? activeEmiLabel
     ?? activeReportCategory?.title
     ?? activeReport?.categoryTitle
     ?? ((companyManagementItems.has(activeItem) && !isCompanyPath) ||
@@ -115,6 +148,13 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
 
   function navigateTo(label: string) {
     setActiveItem(label)
+
+    const emiPath = emiCollectionItems.get(label)
+    if (emiPath) {
+      navigate(emiPath)
+      setNotice(null)
+      return
+    }
 
     const companyPage = companyManagementNavigation.find(page => page.label === label)
     if (companyPage) {
@@ -144,7 +184,7 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
       return
     }
 
-    if (isReportsPath || isCompanyPath || isFinancePath) navigate('/')
+    if (isReportsPath || isCompanyPath || isFinancePath || isEmiPath) navigate('/')
 
     if (label === 'Register Member' || label === 'View Member') {
       setMemberBeingEdited(null)
@@ -217,6 +257,7 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
 
   function saveMember(member: MemberRecord) {
     const isEditing = members.some((existingMember) => existingMember.id === member.id)
+    if (!isEditing) setNextMemberSequence((sequence) => sequence + 1)
     setMembers((current) => (
       isEditing
         ? current.map((existingMember) => existingMember.id === member.id ? member : existingMember)
@@ -325,7 +366,13 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
           selectedBranch={selectedBranch}
           theme={theme}
         />
-        {isReportsPath ? (
+        {isEmiPath ? (
+          <div className="micro-content micro-content--emi" id="emi-collection">
+            <Suspense fallback={<div className="emi-loading" role="status">Loading EMI collection…</div>}>
+              <EmiCollectionRoutes />
+            </Suspense>
+          </div>
+        ) : isReportsPath ? (
           <div className="micro-content micro-content--reports" id="reports">
             <Suspense fallback={<div className="reports-page"><LoadingSkeleton /></div>}>
               <ReportsRoutes />
@@ -365,8 +412,12 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
             <PersonalLoansPage activePage={activeItem} onCreateApplication={(draft, status) => createLoanApplication(draft, status)} />
           </div>
         ) : activeItem === 'Register Member' || activeItem === 'View Member' ? (
-          activeItem === 'View Member' && !memberBeingEdited ? (
-            <div className="micro-content micro-content--members" id="member-directory">
+          <div
+            className={`micro-content ${isMemberRegistration ? 'micro-content--registration' : 'micro-content--members'}`}
+            id={isMemberRegistration ? 'member-registration' : 'member-directory'}
+          >
+            <MemberModuleNav isRegistration={isMemberRegistration} onNavigate={navigateTo} />
+            {activeItem === 'View Member' && !memberBeingEdited ? (
               <MemberDirectoryPage
                 members={members}
                 feedback={memberFeedback}
@@ -375,17 +426,16 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
                 onDelete={deleteMember}
                 onRegister={() => navigateTo('Register Member')}
               />
-            </div>
-          ) : (
-          <div className="micro-content micro-content--registration" id="member-registration">
-            <MemberRegistrationPage
-              key={memberBeingEdited?.id ?? 'new-member'}
-              initialMember={memberBeingEdited}
-              onBack={() => navigateTo('View Member')}
-              onSave={saveMember}
-            />
+            ) : (
+              <MemberRegistrationPage
+                key={memberBeingEdited?.id ?? 'new-member'}
+                initialMember={memberBeingEdited}
+                memberId={memberBeingEdited?.id ?? nextMemberId}
+                onBack={() => navigateTo('View Member')}
+                onSave={saveMember}
+              />
+            )}
           </div>
-          )
         ) : (
           <div className="micro-content" id="dashboard">
             <WelcomeBanner administratorName={currentUser.displayName} />
