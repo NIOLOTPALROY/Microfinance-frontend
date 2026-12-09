@@ -71,3 +71,15 @@ The Members menu includes member registration and a searchable directory with pr
 ## Authentication integration status
 
 The login UI supports email, password visibility, loading and error feedback. Password recovery and token refresh are not yet implemented by the server.
+
+## Company management frontend preview
+
+The Company Management menu contains director, shareholder/equity, capital contribution, profit and loss, dividend, approval/history, and report screens. Its two contribution amounts and proposed 50% / 50% dividend rights are explicitly demo-only. The contribution amounts do not calculate share ownership, and proposed dividend rights are not verified or used to create allocations.
+
+Company-management forms, approvals, exports, and payment actions are disabled until the separate backend provides verified records and server-enforced permissions, compliance checks, transactions, and audit history. `src/features/company-management/services/companyManagementApi.ts` contains the typed frontend API boundary; its endpoint paths are provisional and must be aligned with the backend engineer's API contract before enabling mutations.
+
+## Office expenses frontend preview
+
+Finance Management includes the Office Expenses dashboard and register, category budgets, recurring expense schedules, approval history, and expense report catalog. All visible records and budget/chart values are isolated in `src/features/expenses/data/demoExpenseData.ts` and are fictional UI fixtures. Expense forms validate or preview values only; approvals, payments, recurring draft generation, category changes, and exports are not submitted or simulated.
+
+`src/features/expenses/services/expensesApi.ts` defines the typed frontend API boundary for expenses, categories, recurring templates, approvals, payments, and reports. Its routes are provisional. Coordinate response shapes, branch identifiers, permissions, audit behavior, and attachment handling with the backend engineer before enabling writes or loading demo fixtures as production data.

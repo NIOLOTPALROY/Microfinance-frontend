@@ -36,9 +36,10 @@ function Sidebar({
   })
 
   function toggleExpanded(label: string) {
+    const currentlyExpanded = expandedItems.has(label)
     setExpandedItems((current) => {
       const next = new Set(current)
-      if (next.has(label)) next.delete(label)
+      if (currentlyExpanded) next.delete(label)
       else next.add(label)
       return next
     })
