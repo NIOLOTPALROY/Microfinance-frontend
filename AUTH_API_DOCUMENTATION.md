@@ -30,3 +30,29 @@ The server does not currently implement password recovery, token refresh, or
 mobile-number sign-in. The client must not treat those endpoints as available.
 Role and permission authorization must continue to be enforced by the server;
 the client's route checks are only for presentation.
+
+## Member management
+
+The member screens use the same cookie-authenticated API client:
+
+| Purpose | Method and path |
+| --- | --- |
+| List members | `GET /api/members?page=1&limit=20` |
+| Register member | `POST /api/members` |
+| Read a member | `GET /api/members/{id}` |
+| Update a member | `PATCH /api/members/{id}` |
+| Deactivate a member | `DELETE /api/members/{id}` |
+| Request a private file upload | `POST /api/members/files/upload` |
+| Request a member file URL | `GET /api/members/{id}/files/download?key=...` |
+
+Registration and update payloads use the server's flat `snake_case` fields.
+Member numbers and IDs are assigned by the server; the client maps API records
+to its `MemberRecord` view model. Branch IDs come from `GET /api/branches` for
+administrators; other authorized staff can register against the server's
+default active branch.
+
+For photographs and supporting documents, the client requests a short-lived
+presigned POST, uploads the file directly to private S3 storage, then sends the
+returned object key with the member payload. A failed upload prevents the
+member request. Sensitive identity, NRLM, and bank-account values are never
+returned in plaintext; the server encrypts them and returns masked values.

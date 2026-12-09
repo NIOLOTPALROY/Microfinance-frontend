@@ -1,15 +1,32 @@
-import { useState, type FormEvent, type HTMLInputTypeAttribute, type InputHTMLAttributes } from 'react'
+import { useEffect, useState, type FormEvent, type HTMLInputTypeAttribute, type InputHTMLAttributes } from 'react'
 import { ArrowLeft, FileText } from 'lucide-react'
+import memberService, { type MemberBranch } from '../services/memberService'
 import type { MemberRecord } from '../types'
 import '../styles/member-registration.css'
+
+type ExistingMemberFile = {
+  label: string
+  key: string
+  category: 'image' | 'document'
+  target?: string
+  legacy?: boolean
+  url?: string
+  error?: string
+}
+
+type FieldOption = {
+  label: string
+  value: string
+}
 
 type FieldConfig = {
   label: string
   name: string
   type?: HTMLInputTypeAttribute
   required?: boolean
-  options?: string[]
+  options?: FieldOption[]
   placeholder?: string
+  accept?: string
   inputMode?: InputHTMLAttributes<HTMLInputElement>['inputMode']
   min?: number
   max?: number
@@ -34,6 +51,7 @@ type FormSectionProps = {
 type DocumentUploadConfig = {
   label: string
   name: string
+  accept?: string
 }
 
 type AddressLookupField = 'villageTown' | 'postOffice' | 'district' | 'state' | 'pinCode'
@@ -50,7 +68,7 @@ function isAddressLookupField(name: string): name is AddressLookupField {
   return name === 'villageTown' || name === 'postOffice' || name === 'district' || name === 'state' || name === 'pinCode'
 }
 
-function DocumentUpload({ label, name }: DocumentUploadConfig) {
+function DocumentUpload({ label, name, accept = 'image/jpeg,image/png,application/pdf,.jpg,.jpeg,.png,.pdf' }: DocumentUploadConfig) {
   const [fileName, setFileName] = useState('')
 
   return (
@@ -58,7 +76,7 @@ function DocumentUpload({ label, name }: DocumentUploadConfig) {
       <input
         type="file"
         name={name}
-        accept="image/jpeg,image/png,.jpg,.jpeg,.png"
+        accept={accept}
         aria-label={label}
         onChange={(event) => setFileName(event.target.files?.[0]?.name ?? '')}
       />
@@ -93,7 +111,7 @@ function FormSection({
         </div>
       </div>
       <div className="member-form-grid">
-        {fields.map(({ label, name, type = 'text', required, options, placeholder, inputMode, min, max, maxLength, pattern, multiline, wide }) => {
+        {fields.map(({ label, name, type = 'text', required, options, placeholder, accept, inputMode, min, max, maxLength, pattern, multiline, wide }) => {
           const isAddressField = isAddressLookupField(name)
 
           return (
@@ -102,7 +120,7 @@ function FormSection({
               {options ? (
                 <select name={name} required={required} defaultValue={initialValues[name] ?? ''}>
                   <option value="" disabled>Select {label.toLowerCase()}</option>
-                  {options.map((option) => <option key={option} value={option}>{option}</option>)}
+                  {options.map(({ label: optionLabel, value }) => <option key={value} value={value}>{optionLabel}</option>)}
                 </select>
               ) : multiline ? (
                 <textarea name={name} rows={3} placeholder={placeholder} defaultValue={initialValues[name] ?? ''} />
@@ -121,7 +139,7 @@ function FormSection({
                   min={min}
                   max={max}
                   autoComplete={type === 'password' ? 'off' : undefined}
-                  accept={type === 'file' ? '.pdf,.jpg,.jpeg,.png' : undefined}
+                  accept={type === 'file' ? accept : undefined}
                 />
               )}
               {name === 'pinCode' && pinLookupMessage && (
@@ -152,12 +170,23 @@ const sections: FormSectionProps[] = [
       { label: 'Last name', name: 'lastName', required: true },
       { label: 'Father / husband name', name: 'guardianName', required: true },
       { label: 'Date of birth', name: 'dateOfBirth', type: 'date', required: true },
-      { label: 'Gender', name: 'gender', options: ['Female', 'Male', 'Other'], required: true },
-      { label: 'Marital status', name: 'maritalStatus', options: ['Single', 'Married', 'Widowed', 'Divorced', 'Other'] },
+      { label: 'Gender', name: 'gender', options: [
+        { label: 'Female', value: 'female' },
+        { label: 'Male', value: 'male' },
+        { label: 'Other', value: 'other' },
+        { label: 'Prefer not to say', value: 'prefer_not_to_say' },
+      ], required: true },
+      { label: 'Marital status', name: 'maritalStatus', options: [
+        { label: 'Single', value: 'single' },
+        { label: 'Married', value: 'married' },
+        { label: 'Widowed', value: 'widowed' },
+        { label: 'Divorced', value: 'divorced' },
+        { label: 'Separated', value: 'separated' },
+      ] },
       { label: 'Mobile number', name: 'mobileNumber', type: 'tel', required: true },
       { label: 'Alternate mobile number', name: 'alternateMobile', type: 'tel' },
       { label: 'Email address', name: 'email', type: 'email' },
-      { label: 'Photograph', name: 'photograph', type: 'file' },
+      { label: 'Photograph', name: 'photograph', type: 'file', accept: 'image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp' },
     ],
   },
   {
@@ -172,7 +201,11 @@ const sections: FormSectionProps[] = [
       { label: 'District', name: 'district' },
       { label: 'State', name: 'state' },
       { label: 'PIN code', name: 'pinCode', inputMode: 'numeric' },
-      { label: 'Residence type', name: 'residenceType', options: ['Own', 'Rented', 'Other'] },
+      { label: 'Residence type', name: 'residenceType', options: [
+        { label: 'Own', value: 'own' },
+        { label: 'Rented', value: 'rented' },
+        { label: 'Other', value: 'other' },
+      ] },
       { label: 'Years at current address', name: 'yearsAtAddress', type: 'number', min: 0 },
       { label: 'Present address', name: 'presentAddress', multiline: true, wide: true },
     ],
@@ -188,7 +221,6 @@ const sections: FormSectionProps[] = [
       { label: 'NRLM ID', name: 'nrlmId', placeholder: 'Optional' },
     ],
     documents: [
-      { label: 'Profile Photo', name: 'profilePhoto' },
       { label: 'Signature', name: 'signature' },
       { label: 'Address Proof', name: 'addressProof' },
       { label: 'ID Proof', name: 'idProof' },
@@ -212,26 +244,28 @@ const sections: FormSectionProps[] = [
       { label: 'Bank name', name: 'bankName' },
       { label: 'Account number', name: 'accountNumber', type: 'password', placeholder: 'Sensitive information' },
       { label: 'IFSC code', name: 'ifscCode' },
-      { label: 'Account type', name: 'accountType', options: ['Savings', 'Current', 'Other'] },
+      { label: 'Account type', name: 'accountType', options: [
+        { label: 'Savings', value: 'savings' },
+        { label: 'Current', value: 'current' },
+        { label: 'Other', value: 'other' },
+      ] },
       { label: 'Passbook / cancelled cheque', name: 'bankDocument', type: 'file' },
-      { label: 'Bank verification status', name: 'bankVerification', options: ['Pending', 'Verified', 'Requires review'] },
-    ],
-  },
-  {
-    number: '06',
-    title: 'Internal office',
-    fields: [
-      { label: 'Created by', name: 'createdBy' },
-      { label: 'Created date', name: 'createdAt', type: 'date' },
+      { label: 'Bank verification status', name: 'bankVerification', options: [
+        { label: 'Pending', value: 'pending' },
+        { label: 'Verified', value: 'verified' },
+        { label: 'Rejected', value: 'rejected' },
+        { label: 'Not required', value: 'not_required' },
+      ] },
     ],
   },
 ]
 
 type MemberRegistrationPageProps = {
   initialMember?: MemberRecord | null
-  memberId: string
+  branches: MemberBranch[]
+  branchError: string | null
   onBack: () => void
-  onSave: (member: MemberRecord) => void
+  onSave: (formData: FormData) => Promise<void>
 }
 
 function getTodayDate() {
@@ -241,7 +275,7 @@ function getTodayDate() {
   return `${date.getFullYear()}-${month}-${day}`
 }
 
-function MemberRegistrationPage({ initialMember, memberId, onBack, onSave }: MemberRegistrationPageProps) {
+function MemberRegistrationPage({ initialMember, branches, branchError, onBack, onSave }: MemberRegistrationPageProps) {
   const [addressFields, setAddressFields] = useState<AddressLookupFields>(() => ({
     villageTown: initialMember?.villageTown ?? '',
     postOffice: initialMember?.postOffice ?? '',
@@ -250,18 +284,97 @@ function MemberRegistrationPage({ initialMember, memberId, onBack, onSave }: Mem
     pinCode: initialMember?.pinCode ?? '',
   }))
   const [pinLookupMessage, setPinLookupMessage] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [submitError, setSubmitError] = useState<string | null>(null)
+  const [submitSuccess, setSubmitSuccess] = useState<string | null>(null)
+  const [existingFiles, setExistingFiles] = useState<ExistingMemberFile[]>([])
+  const [existingFilesLoading, setExistingFilesLoading] = useState(false)
+  const [selectedBranchId, setSelectedBranchId] = useState(initialMember?.branchId ?? '')
+  const [formResetVersion, setFormResetVersion] = useState(0)
+  const [hasSavedNewMember, setHasSavedNewMember] = useState(false)
+  const defaultBranchId = branches.find((branch) => branch.is_default && branch.is_active)?.id
+  useEffect(() => {
+    if (!selectedBranchId && !initialMember?.branchId && !hasSavedNewMember && defaultBranchId) {
+      setSelectedBranchId(defaultBranchId)
+    }
+  }, [defaultBranchId, hasSavedNewMember, initialMember?.branchId, selectedBranchId])
+
+  useEffect(() => {
+    let active = true
+    if (!initialMember) {
+      setExistingFiles([])
+      setExistingFilesLoading(false)
+      return () => {
+        active = false
+      }
+    }
+
+    setExistingFiles([])
+    setExistingFilesLoading(true)
+    const fileEntries: Array<ExistingMemberFile | null> = [
+      initialMember.photographReference
+        ? { label: 'Photograph', key: initialMember.photographReference, category: 'image', target: 'photograph_reference' }
+        : null,
+      initialMember.signatureReference
+        ? { label: 'Signature', key: initialMember.signatureReference, category: 'document', target: 'signature_reference' }
+        : null,
+      initialMember.addressProofFileReference
+        ? { label: 'Address proof', key: initialMember.addressProofFileReference, category: 'document', target: 'address_proof_file_reference' }
+        : null,
+      initialMember.idProofReference
+        ? { label: 'ID proof', key: initialMember.idProofReference, category: 'document', target: 'id_proof_reference' }
+        : null,
+      initialMember.bankDocumentReference
+        ? { label: 'Bank document', key: initialMember.bankDocumentReference, category: 'document', target: 'bank_document_reference' }
+        : null,
+      ...(initialMember.kycDocumentReferences ?? []).map((key, index) => ({
+        label: `Legacy KYC document ${index + 1}`,
+        key,
+        category: 'document' as const,
+        legacy: true,
+      })),
+    ]
+    const files = fileEntries.filter(
+      (file): file is ExistingMemberFile => file !== null,
+    )
+    const uniqueFiles = files.filter(
+      (file, index) => files.findIndex((candidate) => candidate.key === file.key) === index,
+    )
+
+    void Promise.all(uniqueFiles.map(async (file) => {
+      try {
+        return {
+          ...file,
+          url: await memberService.getMemberFileUrl(initialMember.id, file.key),
+        }
+      } catch (error) {
+        return {
+          ...file,
+          error: error instanceof Error ? error.message : 'Could not load this file.',
+        }
+      }
+    })).then((resolvedFiles) => {
+      if (active) {
+        setExistingFiles(resolvedFiles)
+        setExistingFilesLoading(false)
+      }
+    })
+
+    return () => {
+      active = false
+    }
+  }, [initialMember])
   const initialValues: Record<string, string> = {
     firstName: initialMember?.firstName ?? '',
     lastName: initialMember?.lastName ?? '',
     guardianName: initialMember?.guardianName ?? '',
     dateOfBirth: initialMember?.dateOfBirth ?? '',
     gender: initialMember?.gender ?? '',
+    maritalStatus: initialMember?.maritalStatus ?? '',
     mobileNumber: initialMember?.mobileNumber ?? '',
+    alternateMobile: initialMember?.alternateMobileNumber ?? '',
     email: initialMember?.email ?? '',
-    registrationDate: initialMember?.registrationDate ?? getTodayDate(),
-    createdBy: initialMember?.createdBy ?? '',
-    createdAt: initialMember?.createdAt ?? getTodayDate(),
-    registrationBranch: initialMember?.branchName ?? '',
+    registrationDate: initialMember?.registrationDate || (hasSavedNewMember ? '' : getTodayDate()),
     villageTown: initialMember?.villageTown ?? '',
     postOffice: initialMember?.postOffice ?? '',
     policeStation: initialMember?.policeStation ?? '',
@@ -270,6 +383,20 @@ function MemberRegistrationPage({ initialMember, memberId, onBack, onSave }: Mem
     state: initialMember?.state ?? '',
     pinCode: initialMember?.pinCode ?? '',
     presentAddress: initialMember?.presentAddress ?? '',
+    residenceType: initialMember?.residenceType ?? '',
+    yearsAtAddress: initialMember?.yearsAtAddress ?? '',
+    panNumber: '',
+    voterId: '',
+    nrlmId: '',
+    nomineeName: initialMember?.nomineeName ?? '',
+    nomineeMobile: initialMember?.nomineeMobile ?? '',
+    nomineeAddress: initialMember?.nomineeAddress ?? '',
+    accountHolder: initialMember?.accountHolder ?? '',
+    bankName: initialMember?.bankName ?? '',
+    ifscCode: initialMember?.ifscCode ?? '',
+    accountType: initialMember?.accountType ?? '',
+    bankVerification: initialMember?.bankVerification ?? 'pending',
+    internalRemarks: initialMember?.internalRemarks ?? '',
   }
 
   function handleAddressFieldChange(field: AddressLookupField, value: string) {
@@ -295,34 +422,37 @@ function MemberRegistrationPage({ initialMember, memberId, onBack, onSave }: Mem
         : 'No local match for this PIN code. Enter the address details manually.')
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const formData = new FormData(event.currentTarget)
-    const getValue = (name: string) => String(formData.get(name) ?? '').trim()
-    onSave({
-      id: initialMember?.id ?? memberId,
-      firstName: getValue('firstName'),
-      lastName: getValue('lastName'),
-      guardianName: getValue('guardianName'),
-      dateOfBirth: getValue('dateOfBirth'),
-      gender: getValue('gender'),
-      mobileNumber: getValue('mobileNumber'),
-      email: getValue('email'),
-      registrationDate: getValue('registrationDate') || getTodayDate(),
-      createdBy: getValue('createdBy'),
-      createdAt: getValue('createdAt') || getTodayDate(),
-      branchName: getValue('registrationBranch') || initialMember?.branchName || '',
-      status: initialMember?.status ?? 'Draft',
-      villageTown: getValue('villageTown'),
-      postOffice: getValue('postOffice'),
-      policeStation: getValue('policeStation'),
-      localBody: getValue('localBody'),
-      district: getValue('district'),
-      state: getValue('state'),
-      pinCode: getValue('pinCode'),
-      presentAddress: getValue('presentAddress'),
-    })
+    setSubmitError(null)
+    setSubmitSuccess(null)
+    setIsSubmitting(true)
+    try {
+      await onSave(new FormData(event.currentTarget))
+      setSubmitSuccess(initialMember
+        ? 'Member profile updated.'
+        : 'Member registered successfully. The form is now clear for the next registration.')
+      if (!initialMember) {
+        setAddressFields({
+          villageTown: '',
+          postOffice: '',
+          district: '',
+          state: '',
+          pinCode: '',
+        })
+        setPinLookupMessage('')
+        setSelectedBranchId('')
+        setHasSavedNewMember(true)
+        setFormResetVersion((version) => version + 1)
+      }
+    } catch (error) {
+      setSubmitError(error instanceof Error ? error.message : 'Could not save this member.')
+    } finally {
+      setIsSubmitting(false)
+    }
   }
+
+  const displayMemberNumber = initialMember?.memberNumber ?? 'Assigned after saving'
 
   return (
     <main className="member-registration">
@@ -330,35 +460,49 @@ function MemberRegistrationPage({ initialMember, memberId, onBack, onSave }: Mem
         <button className="member-registration__back" type="button" onClick={onBack}>
           <ArrowLeft size={17} /> Back to member list
         </button>
-        <span className="member-registration__office-label"><FileText size={15} /> Member ID · {memberId}</span>
+        <span className="member-registration__office-label"><FileText size={15} /> Member ID · {displayMemberNumber}</span>
         <span className="member-registration__required">* Required fields</span>
       </div>
 
-      <form className="member-registration__form" onSubmit={handleSubmit}>
+      <form key={formResetVersion} className="member-registration__form" onSubmit={handleSubmit}>
         <section className="member-form-section member-form-section--office">
           <div className="member-form-section__heading">
             <span>00</span>
             <div>
               <h2>Registration details</h2>
-              <p>Member ID, registration date and branch.</p>
+              <p>Member number is assigned by the server after registration.</p>
             </div>
           </div>
           <div className="member-form-grid">
             <label className="member-form-field">
               <span>Member ID</span>
-              <input value={memberId} readOnly />
+              <input value={displayMemberNumber} readOnly />
             </label>
             <label className="member-form-field">
               <span>Registration date</span>
               <input name="registrationDate" type="date" defaultValue={initialValues.registrationDate} />
             </label>
-            <label className="member-form-field">
-              <span>Branch name</span>
-              <select name="registrationBranch" defaultValue={initialValues.registrationBranch}>
-                <option value="" disabled>Select branch</option>
-                <option>Main Branch</option><option>North Branch</option><option>South Branch</option><option>East Branch</option>
-              </select>
-            </label>
+            {branches.length > 0 ? (
+              <label className="member-form-field">
+                <span>Branch</span>
+                <select
+                  name="registrationBranch"
+                  value={selectedBranchId}
+                  onChange={(event) => setSelectedBranchId(event.target.value)}
+                >
+                  <option value="" disabled>Select branch</option>
+                  {branches.map((branch) => (
+                    <option key={branch.id} value={branch.id} disabled={!branch.is_active}>
+                      {branch.name}{branch.is_default ? ' (default)' : branch.is_active ? '' : ' (inactive)'}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : (
+              <p className="member-registration__branch-note">
+                {branchError || 'The server will assign the default active branch.'}
+              </p>
+            )}
           </div>
         </section>
 
@@ -373,19 +517,75 @@ function MemberRegistrationPage({ initialMember, memberId, onBack, onSave }: Mem
           />
         ))}
 
+        {initialMember && (
+          <section className="member-form-section">
+            <div className="member-form-section__heading">
+              <span>06</span>
+              <div>
+                <h2>Current uploaded files</h2>
+                <p>Choose a replacement or mark a file for removal. Saved replacements are cleaned up after the update succeeds.</p>
+              </div>
+            </div>
+            <div className="member-form-grid">
+              {existingFilesLoading && <p role="status">Loading current files…</p>}
+              {!existingFilesLoading && existingFiles.length === 0 && (
+                <p>No uploaded files are attached to this member.</p>
+              )}
+              {existingFiles.map((file) => (
+                <div className="member-form-field" key={file.key}>
+                  <span>{file.label}</span>
+                  {file.url ? (
+                    file.category === 'image' ? (
+                      <a href={file.url} target="_blank" rel="noreferrer">
+                        <img
+                          className="member-registration__existing-image"
+                          src={file.url}
+                          alt={`Current ${file.label.toLowerCase()}`}
+                        />
+                        <span>Open full image</span>
+                      </a>
+                    ) : (
+                      <a href={file.url} target="_blank" rel="noreferrer">Open current document</a>
+                    )
+                  ) : (
+                    <small role="status">{file.error}</small>
+                  )}
+                  {file.target && (
+                    <label>
+                      <input type="checkbox" name="removeMemberFile" value={file.target} />
+                      Remove this file
+                    </label>
+                  )}
+                  {file.legacy && (
+                    <label>
+                      <input type="checkbox" name="removeKycDocument" value={file.key} />
+                      Remove this legacy document
+                    </label>
+                  )}
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
         <label className="member-form-field member-form-field--remarks">
           <span>Internal remarks</span>
-          <textarea name="internalRemarks" rows={3} placeholder="Add any notes for the internal review" />
+          <textarea name="internalRemarks" rows={3} defaultValue={initialValues.internalRemarks} placeholder="Add any notes for the internal review" />
         </label>
 
+        {submitSuccess && <p className="member-registration__success" role="status">{submitSuccess}</p>}
+        {submitError && <p className="member-registration__error" role="alert">{submitError}</p>}
+
         <div className="member-registration__actions">
-          <button type="reset" className="member-registration__reset">Reset form</button>
-          <button type="submit" className="member-registration__submit">{initialMember ? 'Save changes' : 'Save member'}</button>
+          <button type="reset" className="member-registration__reset" disabled={isSubmitting}>Reset form</button>
+          <button type="submit" className="member-registration__submit" disabled={isSubmitting}>
+            {isSubmitting ? 'Saving…' : initialMember ? 'Save changes' : 'Save member'}
+          </button>
         </div>
       </form>
 
       <footer className="member-registration__footer">
-        Required personal fields must be completed before saving. Identity documents and bank details should only be collected where lawful and necessary.
+        Required personal fields must be completed before saving. Sensitive identity and bank details are encrypted by the server; files are uploaded to private S3 storage.
       </footer>
     </main>
   )

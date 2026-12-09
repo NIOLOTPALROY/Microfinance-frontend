@@ -1,9 +1,9 @@
-import { lazy, Suspense, useCallback, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import type { AuthUser } from '../../auth/types'
 import MemberDirectoryPage from '../../members/pages/MemberDirectoryPage'
 import MemberRegistrationPage from '../../members/pages/MemberRegistrationPage'
-import { demoMembers } from '../../members/data/demoMembers'
+import memberService, { type MemberBranch } from '../../members/services/memberService'
 import type { MemberRecord } from '../../members/types'
 import PersonalLoansPage from '../../loans/personal/pages/PersonalLoansPage'
 import GroupLoansPage from '../../loans/group/pages/GroupLoansPage'
@@ -113,15 +113,40 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
   const [selectedBranch, setSelectedBranch] = useState('Main Branch')
   const [theme, setTheme] = useState<DashboardTheme>('light')
   const [notice, setNotice] = useState<DashboardNotice | null>(null)
-  const [members, setMembers] = useState(demoMembers)
-  const [nextMemberSequence, setNextMemberSequence] = useState(() => demoMembers.reduce((highest, member) => {
-    const sequence = Number(member.id.match(/-(\d+)$/)?.[1])
-    return Number.isFinite(sequence) ? Math.max(highest, sequence) : highest
-  }, 0) + 1)
+  const [members, setMembers] = useState<MemberRecord[]>([])
+  const [memberPage, setMemberPage] = useState(1)
+  const [memberTotal, setMemberTotal] = useState(0)
+  const [memberTotalPages, setMemberTotalPages] = useState(0)
+  const [membersLoading, setMembersLoading] = useState(false)
+  const [membersError, setMembersError] = useState<string | null>(null)
+  const [memberBranches, setMemberBranches] = useState<MemberBranch[]>([])
+  const [memberBranchError, setMemberBranchError] = useState<string | null>(null)
   const [memberBeingEdited, setMemberBeingEdited] = useState<MemberRecord | null>(null)
   const [memberFeedback, setMemberFeedback] = useState<string | null>(null)
   const [loanApplications, setLoanApplications] = useState<LoanApplication[]>([])
   const nextLoanApplicationSequence = useRef(0)
+  const canListBranches = currentUser.roles.includes('admin')
+  const isMemberModuleActive = activeItem === 'View Member'
+    || activeItem === 'Register Member'
+    || Boolean(memberBeingEdited)
+  const isMemberRegistrationActive = activeItem === 'Register Member'
+    || Boolean(memberBeingEdited)
+  const loadMembers = useCallback(async (page: number, signal?: AbortSignal) => {
+    setMembersLoading(true)
+    setMembersError(null)
+    try {
+      const result = await memberService.listMembers(page, 20, signal)
+      setMembers(result.members)
+      setMemberTotal(result.total)
+      setMemberTotalPages(result.totalPages)
+    } catch (error) {
+      if (!signal?.aborted) {
+        setMembersError(error instanceof Error ? error.message : 'Could not load members.')
+      }
+    } finally {
+      if (!signal?.aborted) setMembersLoading(false)
+    }
+  }, [])
   const activeReport = allReports.find(report => report.path === location.pathname)
   const activeReportCategory = reportCategories.find(category => location.pathname === `/reports/${category.id}`)
   const isReportsPath = location.pathname === '/reports' || location.pathname.startsWith('/reports/')
@@ -129,7 +154,6 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
   const isFinancePath = location.pathname.startsWith('/finance')
   const isEmiPath = location.pathname.startsWith('/emi')
   const isMemberRegistration = activeItem === 'Register Member' || Boolean(memberBeingEdited)
-  const nextMemberId = `DTMF-${new Date().getFullYear()}-${String(nextMemberSequence).padStart(3, '0')}`
   const activeCompanyPage = companyManagementNavigation.find(({ path }) => path === location.pathname)
   const activeExpensePage = expenseNavigation.find(({ path }) => (
     location.pathname === path || location.pathname.startsWith(`${path}/`)
@@ -143,6 +167,31 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
     ?? activeReport?.categoryTitle
     ?? ((companyManagementItems.has(activeItem) && !isCompanyPath) ||
       (expenseNavigationItems.has(activeItem) && !isFinancePath) ? 'Dashboard' : activeItem)
+
+  useEffect(() => {
+    if (!isMemberModuleActive) return
+    const controller = new AbortController()
+    void loadMembers(memberPage, controller.signal)
+    return () => controller.abort()
+  }, [isMemberModuleActive, loadMembers, memberPage])
+
+  useEffect(() => {
+    if (!canListBranches || !isMemberRegistrationActive) {
+      setMemberBranches([])
+      setMemberBranchError(null)
+      return
+    }
+
+    const controller = new AbortController()
+    memberService.listBranches(controller.signal)
+      .then(setMemberBranches)
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) {
+          setMemberBranchError(error instanceof Error ? error.message : 'Could not load branches.')
+        }
+      })
+    return () => controller.abort()
+  }, [canListBranches, isMemberRegistrationActive])
 
   const closeNotice = useCallback(() => setNotice(null), [])
 
@@ -193,22 +242,12 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
       return
     }
 
-    if (personalLoanItems.has(label)) {
-      setNotice(null)
-      return
-    }
-
-    if (groupLoanItems.has(label)) {
-      setNotice(null)
-      return
-    }
-
-    if (loanApplicationItems.has(label)) {
-      setNotice(null)
-      return
-    }
-
-    if (employeeManagementItems.has(label)) {
+    if (
+      personalLoanItems.has(label) ||
+      groupLoanItems.has(label) ||
+      loanApplicationItems.has(label) ||
+      employeeManagementItems.has(label)
+    ) {
       setNotice(null)
       return
     }
@@ -255,32 +294,50 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
     })
   }
 
-  function saveMember(member: MemberRecord) {
-    const isEditing = members.some((existingMember) => existingMember.id === member.id)
-    if (!isEditing) setNextMemberSequence((sequence) => sequence + 1)
-    setMembers((current) => (
-      isEditing
-        ? current.map((existingMember) => existingMember.id === member.id ? member : existingMember)
-        : [member, ...current]
-    ))
-    setMemberBeingEdited(null)
-    setActiveItem('View Member')
-    setMemberFeedback(isEditing
-      ? 'Member profile updated in this demo session only.'
-      : 'Member added to this demo session only.')
+  async function saveMember(formData: FormData) {
+    const existingMember = memberBeingEdited
+    const savedMember = existingMember
+      ? await memberService.updateMember(existingMember.id, formData, existingMember)
+      : await memberService.createMember(formData)
+    const isEditing = Boolean(existingMember)
+    setMembers((current) => {
+      if (!isEditing) return current
+      return current.map((member) => member.id === savedMember.id ? savedMember : member)
+    })
+    setMemberBeingEdited(isEditing ? savedMember : null)
+    setActiveItem(isEditing ? 'View Member' : 'Register Member')
+    setMemberFeedback(isEditing ? 'Member profile updated.' : 'Member registered successfully.')
+    setMembersError(null)
     setNotice(null)
+    const pageToRefresh = isEditing ? memberPage : 1
+    if (!isEditing && memberPage !== 1) {
+      setMemberPage(1)
+    }
+    await loadMembers(pageToRefresh)
   }
 
-  function editMember(member: MemberRecord) {
-    setMemberBeingEdited(member)
-    setMemberFeedback(null)
-    setActiveItem('View Member')
-    setNotice(null)
+  async function editMember(member: MemberRecord) {
+    setMembersError(null)
+    try {
+      const fullMember = await memberService.getMember(member.id)
+      setMemberBeingEdited(fullMember)
+      setMemberFeedback(null)
+      setActiveItem('View Member')
+      setNotice(null)
+    } catch (error) {
+      setMembersError(error instanceof Error ? error.message : 'Could not load member details for editing.')
+    }
   }
 
-  function deleteMember(memberId: string) {
-    setMembers((current) => current.filter((member) => member.id !== memberId))
-    setMemberFeedback('Member removed from this demo session only.')
+  async function deleteMember(memberId: string) {
+    await memberService.deleteMember(memberId)
+    const pageToRefresh = memberPage > 1 && members.length === 1
+      ? memberPage - 1
+      : memberPage
+    if (pageToRefresh !== memberPage) setMemberPage(pageToRefresh)
+    await loadMembers(pageToRefresh)
+    setMemberFeedback('Member and unshared uploaded files permanently deleted.')
+    setMembersError(null)
   }
 
   function createLoanApplication(
@@ -290,7 +347,7 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
   ): string {
     const now = new Date().toISOString()
     if (existingId) {
-      setLoanApplications(current => current.map(application => (
+      setLoanApplications((current) => current.map((application) => (
         application.id === existingId
           ? {
               ...application,
@@ -327,12 +384,12 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
         date: now,
       }],
     }
-    setLoanApplications(current => [application, ...current])
+    setLoanApplications((current) => [application, ...current])
     return application.id
   }
 
   function updateLoanApplication(updatedApplication: LoanApplication) {
-    setLoanApplications(current => current.map(application => (
+    setLoanApplications((current) => current.map((application) => (
       application.id === updatedApplication.id ? updatedApplication : application
     )))
   }
@@ -420,17 +477,25 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
             {activeItem === 'View Member' && !memberBeingEdited ? (
               <MemberDirectoryPage
                 members={members}
+                totalMembers={memberTotal}
+                currentPage={memberPage}
+                totalPages={memberTotalPages}
                 feedback={memberFeedback}
+                error={membersError}
+                isLoading={membersLoading}
+                canDelete={currentUser.roles.includes('admin')}
                 onClearFeedback={() => setMemberFeedback(null)}
                 onEdit={editMember}
                 onDelete={deleteMember}
+                onPageChange={setMemberPage}
                 onRegister={() => navigateTo('Register Member')}
               />
             ) : (
               <MemberRegistrationPage
                 key={memberBeingEdited?.id ?? 'new-member'}
                 initialMember={memberBeingEdited}
-                memberId={memberBeingEdited?.id ?? nextMemberId}
+                branches={memberBranches}
+                branchError={memberBranchError}
                 onBack={() => navigateTo('View Member')}
                 onSave={saveMember}
               />
