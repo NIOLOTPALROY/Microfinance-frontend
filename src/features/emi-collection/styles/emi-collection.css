@@ -1,0 +1,355 @@
+.micro-content--emi {
+  display: block;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 0;
+  overscroll-behavior-y: contain;
+}
+.emi-loading { padding: 28px; color: #687b91; }
+.emi-page { --emi-text:#17314f; --emi-muted:#687b91; --emi-border:#e1e8f0; --emi-soft:#f5f8fc; box-sizing:border-box; width:100%; max-width:1600px; margin:0 auto; padding:20px clamp(12px,1.5vw,24px) 32px; color:var(--emi-text); }
+.emi-page--dashboard { box-sizing:border-box; width:100%; max-width:1600px; padding:20px clamp(14px,2vw,30px) 32px; }
+.emi-page--dashboard .emi-metrics { gap:14px; margin-bottom:18px; }
+.emi-page--dashboard .emi-metric { min-height:124px; padding:17px; border-radius:14px; box-shadow:0 6px 20px rgb(22 48 78 / 6%); }
+.emi-page--dashboard .emi-metric>div { font-size:11px; }
+.emi-page--dashboard .emi-metric>strong { font-size:21px; }
+.emi-page--dashboard .emi-metric>small { font-size:10px; }
+.emi-page--dashboard .emi-dashboard-grid { gap:16px; margin-bottom:18px; }
+.emi-page--dashboard .emi-panel { margin-bottom:16px; border-radius:14px; box-shadow:0 4px 16px rgb(22 48 78 / 4%); }
+.emi-page--dashboard .emi-panel>header { min-height:64px; padding:14px 17px; }
+.emi-page--payment { box-sizing:border-box; width:100%; max-width:1600px; padding:18px clamp(14px,2vw,30px) 32px; }
+.emi-payment-page-heading { display:grid; place-items:center; margin:0 0 20px; padding:8px 0 16px; text-align:center; }
+.emi-payment-page-heading h1 { position:relative; margin:0; padding-bottom:12px; color:var(--emi-text); font-size:clamp(27px,3vw,36px); font-weight:800; letter-spacing:-.045em; line-height:1.15; }
+.emi-payment-page-heading h1::after { position:absolute; right:0; bottom:0; left:0; width:48px; height:3px; margin:auto; border-radius:99px; background:linear-gradient(90deg,#2563eb,#6aa6ed); content:""; }
+.emi-page-header { display:flex; align-items:flex-start; justify-content:space-between; gap:18px; margin-bottom:16px; }
+.emi-page-guidance { display:flex; justify-content:flex-end; margin-bottom:12px; }
+.emi-eyebrow { color:#687b91; font-size:10px; font-weight:800; letter-spacing:.13em; }
+.emi-page-header h1 { margin:7px 0 5px; font-size:clamp(24px,3vw,31px); letter-spacing:-.035em; }
+.emi-page-header p { margin:0; color:var(--emi-muted); font-size:13px; }
+.emi-subnav { position:sticky; top:0; z-index:25; display:flex; gap:5px; overflow-x:auto; margin:0 0 18px; padding:7px; border:1px solid var(--emi-border); border-radius:12px; background:rgb(255 255 255 / 96%); box-shadow:0 5px 16px rgb(22 48 78 / 8%); scrollbar-width:thin; backdrop-filter:blur(12px); }
+.emi-subnav a { display:inline-flex; min-height:40px; flex:0 0 auto; align-items:center; padding:0 14px; border-radius:8px; color:#49617e; font-size:13px; font-weight:750; text-decoration:none; }
+.emi-subnav a:hover,.emi-subnav a.active { background:#edf4ff; color:#2563eb; }
+.emi-page .emi-metric>div { font-size:12px; }
+.emi-page .emi-metric>small { font-size:11px; }
+.emi-page .emi-panel>header h2 { font-size:16px; }
+.emi-page .emi-panel>header p { font-size:12px; }
+.emi-page .emi-table { font-size:12px; }
+.emi-page .emi-table th { font-size:11px; }
+.emi-page .emi-table td { font-size:12px; }
+.emi-page .emi-status { font-size:11px; }
+.emi-page .emi-button,
+.emi-page .emi-link-button,
+.emi-page .emi-link { font-size:12px; }
+.emi-page .emi-toolbar input,
+.emi-page .emi-toolbar select { font-size:13px; }
+.emi-page .emi-field { font-size:12px; }
+.emi-page .emi-field input,
+.emi-page .emi-field select,
+.emi-page .emi-field textarea { font-size:13px; }
+.emi-demo-banner,.emi-notice { display:flex; align-items:flex-start; gap:8px; margin-bottom:16px; padding:11px 13px; border:1px solid #d9e7f8; border-radius:9px; background:#f1f7ff; color:#456786; font-size:11px; line-height:1.5; }
+.emi-demo-banner strong { color:#24599d; letter-spacing:.06em; }
+.emi-demo-banner svg,.emi-notice svg { flex:0 0 auto; }
+.emi-notice--warning { border-color:#efdfb9; background:#fff9eb; color:#795b1e; }
+.emi-metrics { display:grid; grid-template-columns:repeat(6,minmax(145px,1fr)); gap:10px; margin-bottom:14px; }
+.emi-metric { min-width:0; padding:14px; border:1px solid var(--emi-border); border-radius:11px; background:#fff; box-shadow:0 3px 12px rgb(22 48 78 / 3%); }
+.emi-metric>div { display:flex; align-items:center; justify-content:space-between; gap:8px; color:var(--emi-muted); font-size:10px; font-weight:700; }
+.emi-metric>div i { display:grid; width:28px; height:28px; place-items:center; border-radius:8px; background:#edf4ff; color:#2e68bc; font-style:normal; }
+.emi-metric>strong { display:block; margin-top:9px; font-size:19px; letter-spacing:-.025em; }
+.emi-metric>small { display:block; margin-top:4px; color:var(--emi-muted); font-size:9px; line-height:1.4; }
+.emi-metric--green>div i { background:#edf8f1; color:#328353; }
+.emi-metric--amber>div i { background:#fff6e6; color:#9c6a12; }
+.emi-metric--red>div i { background:#fff0f0; color:#b4232f; }
+.emi-metric--violet>div i { background:#f3efff; color:#7058b3; }
+.emi-dashboard-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; margin-bottom:14px; }
+.emi-panel { min-width:0; margin-bottom:14px; border:1px solid var(--emi-border); border-radius:11px; background:#fff; overflow:hidden; }
+.emi-panel>header { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:58px; padding:12px 15px; border-bottom:1px solid var(--emi-border); }
+.emi-panel>header h2 { margin:0; font-size:14px; }
+.emi-panel>header p { margin:4px 0 0; color:var(--emi-muted); font-size:10px; }
+.emi-actions { display:flex; gap:7px; }
+.emi-button,.emi-icon-button,.emi-link-button,.emi-link { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:36px; border:1px solid transparent; border-radius:8px; background:#2563eb; color:#fff; cursor:pointer; font:inherit; font-size:11px; font-weight:750; text-decoration:none; }
+.emi-button { padding:0 12px; }
+.emi-button--secondary { border-color:var(--emi-border); background:#fff; color:var(--emi-text); }
+.emi-button--danger { border-color:#efc6c6; background:#fff; color:#b4232f; }
+.emi-button:disabled,.emi-link-button:disabled { border-color:var(--emi-border); background:#edf1f5; color:#8a98a8; cursor:not-allowed; }
+.emi-icon-button { width:34px; min-height:34px; padding:0; border-color:var(--emi-border); background:#fff; color:var(--emi-muted); }
+.emi-link-button { min-height:28px; padding:4px 7px; background:transparent; color:#2563eb; }
+.emi-link { min-height:30px; padding:0 8px; background:transparent; color:#2563eb; }
+.emi-table-scroll { overflow:auto; }
+.emi-table { width:100%; border-collapse:collapse; font-size:10.5px; }
+.emi-table th { padding:10px 11px; border-bottom:1px solid var(--emi-border); background:#f8fafc; color:#71819a; font-size:9.5px; text-align:left; white-space:nowrap; }
+.emi-table td { padding:11px; border-bottom:1px solid #edf1f5; color:#35516f; white-space:nowrap; }
+.emi-table tbody tr:last-child td { border-bottom:0; }
+.emi-table tbody tr:hover td { background:#fbfdff; }
+.emi-table-subtext { display:block; margin-top:3px; color:#7b8da3; font-size:9px; }
+.emi-table-empty { height:130px; text-align:center!important; color:var(--emi-muted)!important; white-space:normal!important; }
+.emi-table-empty svg,.emi-table-empty strong,.emi-table-empty small { display:block; margin:5px auto; }
+.emi-status { display:inline-flex; align-items:center; min-height:22px; padding:0 8px; border-radius:999px; background:#eef2f6; color:#617187; font-size:9px; font-weight:800; white-space:nowrap; }
+.emi-status--green { background:#edf8f1; color:#277548; }
+.emi-status--amber { background:#fff5df; color:#95650d; }
+.emi-status--red { background:#fff0f0; color:#b4232f; }
+.emi-status--blue { background:#edf4ff; color:#2862b3; }
+.emi-toolbar { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
+.emi-toolbar label { display:flex; align-items:center; gap:6px; min-height:38px; padding:0 9px; border:1px solid var(--emi-border); border-radius:8px; background:#fff; color:#7a8798; }
+.emi-toolbar input,.emi-toolbar select { min-width:150px; border:0; outline:0; background:transparent; color:var(--emi-text); font:inherit; font-size:11px; }
+.emi-search { flex:1 1 240px; max-width:380px; }
+.emi-search input { width:100%; min-width:0!important; padding:8px 0; }
+.emi-mini-chart { display:flex; align-items:flex-end; justify-content:space-around; height:180px; padding:20px 12px 10px; }
+.emi-mini-chart>div { display:flex; height:100%; flex:1; flex-direction:column; align-items:center; justify-content:flex-end; gap:5px; }
+.emi-mini-chart strong { color:#526d8c; font-size:9px; }
+.emi-mini-chart i { display:flex; width:min(36px,55%); height:125px; align-items:flex-end; border-radius:5px 5px 2px 2px; background:#eef3fa; overflow:hidden; }
+.emi-mini-chart i b { width:100%; border-radius:5px 5px 2px 2px; background:linear-gradient(180deg,#3d83dc,#6aa6ed); }
+.emi-mini-chart small { color:#7b8da3; font-size:9px; }
+.emi-bar-list { display:grid; gap:13px; padding:16px; }
+.emi-bar-list>div { display:grid; grid-template-columns:110px 1fr 90px; align-items:center; gap:9px; font-size:10px; }
+.emi-bar-list i { height:8px; border-radius:99px; background:#edf2f7; overflow:hidden; }
+.emi-bar-list i b { display:block; height:100%; border-radius:99px; background:#3d82dc; }
+.emi-bar-list strong { text-align:right; }
+.emi-method-list { display:grid; gap:11px; padding:16px; }
+.emi-method-list span { display:flex; align-items:center; gap:8px; font-size:11px; }
+.emi-method-list i { width:9px; height:9px; border-radius:50%; background:#2563eb; }
+.emi-method-list i.upi { background:#22a675; }.emi-method-list i.bank { background:#7058b3; }.emi-method-list i.other { background:#e7a02a; }
+.emi-method-list strong { margin-left:auto; }
+.emi-verification-summary { display:flex; align-items:center; gap:12px; padding:18px; }
+.emi-verification-summary>strong { font-size:34px; color:#2563eb; }.emi-verification-summary>div { display:grid; font-size:11px; }.emi-verification-summary small { color:var(--emi-muted); margin-top:4px; }.emi-verification-summary .emi-link { margin-left:auto; }
+.emi-member-grid { display:grid; grid-template-columns:minmax(220px,280px) minmax(0,1fr); gap:14px; }
+.emi-member-profile { display:flex; align-items:center; gap:10px; padding:14px 15px 8px; }
+.emi-member-profile>span { display:grid; width:42px; height:42px; place-items:center; border-radius:50%; background:#edf4ff; color:#2563eb; font-weight:800; }
+.emi-member-profile>div { display:grid; }.emi-member-profile small { margin-top:4px; color:var(--emi-muted); }
+.emi-detail-list { display:grid; margin:8px 15px 15px; }.emi-detail-list div { display:flex; justify-content:space-between; gap:10px; padding:8px 0; border-bottom:1px solid #edf1f5; }.emi-detail-list dt { color:var(--emi-muted); }.emi-detail-list dd { margin:0; font-weight:700; text-align:right; }.emi-detail-list--grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 18px; margin:16px 18px 8px; }.emi-detail-list--grid div { display:block; }.emi-detail-list--grid dd { margin-top:4px; text-align:left; }
+.emi-dialog-backdrop { position:fixed; z-index:30; inset:0; display:grid; place-items:center; padding:20px; background:rgb(15 35 63 / 44%); }
+.emi-dialog { width:min(760px,96vw); max-height:calc(100vh - 40px); overflow:auto; border-radius:13px; background:#fff; box-shadow:0 22px 60px rgb(15 35 63 / 24%); }.emi-dialog--narrow { width:min(600px,96vw); }
+.emi-dialog>header,.emi-receipt>header { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:16px 18px; border-bottom:1px solid var(--emi-border); }.emi-dialog>header span,.emi-receipt>header span { color:#687b91; font-size:9px; font-weight:800; letter-spacing:.12em; }.emi-dialog>header h2 { margin:5px 0 0; font-size:18px; }
+.emi-dialog-body { padding:16px 18px; }.emi-dialog-fields { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:11px; }.emi-payment-summary { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-bottom:13px; }.emi-payment-summary>div { display:grid; padding:10px; border:1px solid var(--emi-border); border-radius:8px; }.emi-payment-summary small,.emi-payment-summary span { color:var(--emi-muted); font-size:9px; }.emi-payment-summary strong { margin:3px 0; }
+.emi-field { display:grid; gap:5px; color:#617187; font-size:10px; font-weight:700; }.emi-field>span i { color:#b4232f; }.emi-field input,.emi-field select,.emi-field textarea { width:100%; min-height:38px; box-sizing:border-box; border:1px solid #dce5ef; border-radius:7px; background:#fff; color:var(--emi-text); padding:8px 9px; font:inherit; }.emi-field input:disabled { background:#f2f5f8; color:#7b8898; }.emi-field--wide { grid-column:1/-1; }.emi-field textarea { resize:vertical; }
+.emi-allocation { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-top:12px; }.emi-allocation>div { display:grid; gap:4px; padding:10px; border-radius:8px; background:#f5f8fc; }.emi-allocation span { color:var(--emi-muted); font-size:9px; }.emi-allocation strong { font-size:12px; }
+.emi-confirm { display:flex; align-items:flex-start; gap:8px; margin-top:12px; padding:11px; border:1px solid #bcd6bc; border-radius:8px; background:#f2faf4; color:#2c7044; }.emi-confirm>div { display:grid; }.emi-confirm span { margin-top:3px; color:#5d7464; font-size:10px; }
+.emi-dialog>footer,.emi-receipt>footer { display:flex; justify-content:flex-end; gap:8px; padding:12px 18px; border-top:1px solid var(--emi-border); }.emi-verification-history { display:grid; gap:5px; margin:12px 18px; padding:10px; border-radius:8px; background:#f5f8fc; }.emi-verification-history strong { font-size:10px; }.emi-verification-history span { color:var(--emi-muted); font-size:10px; }.emi-dialog--narrow>.emi-field { margin:10px 18px; }
+.emi-receipt { width:min(680px,96vw); max-height:calc(100vh - 40px); overflow:auto; border-radius:13px; background:#fff; box-shadow:0 22px 60px rgb(15 35 63 / 24%); }.emi-receipt>header>div { display:grid; }.emi-receipt>header small { margin-top:3px; color:var(--emi-muted); }.emi-receipt-status { display:flex; align-items:center; justify-content:center; gap:7px; margin:16px 18px 8px; color:#277548; font-size:11px; font-weight:800; }.emi-receipt-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); margin:10px 18px 18px; }.emi-receipt-grid>div { display:grid; gap:3px; padding:9px 10px; border-bottom:1px solid #edf1f5; }.emi-receipt-grid dt { color:var(--emi-muted); font-size:9px; }.emi-receipt-grid dd { margin:0; font-size:11px; font-weight:750; }.emi-signatures { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:30px; margin:20px 18px; }.emi-signatures>div { display:grid; justify-items:center; }.emi-signatures span { width:100%; border-bottom:1px solid #9aa8b9; }.emi-signatures small { margin-top:6px; color:var(--emi-muted); }
+.emi-followup-history { display:grid; gap:7px; padding:14px; }.emi-followup-history span { display:flex; align-items:center; gap:7px; color:#5d7087; font-size:11px; }.emi-followup-history svg { color:#328353; }
+.emi-report-grid { display:grid; grid-template-columns:minmax(0,1fr) 220px; }.emi-report-summary { display:grid; gap:8px; align-content:center; padding:16px; }.emi-report-summary span { display:grid; padding:8px; border-radius:8px; background:#f5f8fc; }.emi-report-summary small { color:var(--emi-muted); }.emi-report-summary strong { margin-top:3px; }
+.emi-toast { position:fixed; z-index:40; right:22px; bottom:22px; display:flex; align-items:center; gap:8px; max-width:420px; padding:11px 12px; border:1px solid #c7dccd; border-radius:9px; background:#fff; color:#2e7048; box-shadow:0 12px 28px rgb(15 35 63 / 16%); font-size:11px; }.emi-toast button { display:grid; width:26px; height:26px; place-items:center; border:0; background:transparent; color:#66778b; cursor:pointer; }
+.emi-metrics--repayment { grid-template-columns:repeat(4,minmax(0,1fr)); }
+.emi-payment-form {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0 auto 22px;
+  padding: clamp(18px, 3vw, 30px);
+  border: 1px solid #e5e9ef;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 8px 26px rgb(28 43 65 / 6%);
+}
+.emi-page--payment .emi-field { font-size: 13px; }
+.emi-page--payment .emi-field input,
+.emi-page--payment .emi-field select,
+.emi-page--payment .emi-field textarea { font-size: 14px; }
+.emi-page--payment .emi-payment-name-search__controls > input { font-size: 14px; }
+.emi-page--payment .emi-search-button { font-size: 12px; }
+.emi-page--payment .emi-search-help,
+.emi-page--payment .emi-search-result,
+.emi-page--payment .emi-payment-amount > small,
+.emi-page--payment .emi-payment-late-fee > small,
+.emi-page--payment .emi-account-statistics > header p,
+.emi-page--payment .emi-account-statistics__grid span,
+.emi-page--payment .emi-payment-disclaimer { font-size: 11px; }
+.emi-page--payment .emi-borrower-suggestions > button strong { font-size: 13px; }
+.emi-page--payment .emi-borrower-suggestions > button span,
+.emi-page--payment .emi-borrower-suggestions > p { font-size: 12px; }
+.emi-page--payment .emi-payment-borrower-summary small,
+.emi-page--payment .emi-account-statistics__grid small { font-size: 11px; }
+.emi-page--payment .emi-status { font-size: 11px; }
+.emi-page--payment .emi-payment-borrower-summary strong { font-size: 15px; }
+.emi-page--payment .emi-payment-borrower-summary span { font-size: 12px; }
+.emi-page--payment .emi-account-statistics h3 { font-size: 16px; }
+.emi-page--payment .emi-account-statistics__grid strong { font-size: 17px; }
+.emi-page--payment .emi-payment-amount > span,
+.emi-page--payment .emi-payment-allocation > header strong { font-size: 13px; }
+.emi-page--payment .emi-payment-allocation > ol,
+.emi-page--payment .emi-payment-allocation > dl > div { font-size: 12px; }
+.emi-page--payment .emi-payment-allocation > ol strong { font-size: 12px; }
+.emi-page--payment .emi-payment-settlement-summary small { font-size: 10px; }
+.emi-page--payment .emi-payment-settlement-summary strong { font-size: 16px; }
+.emi-page--payment .emi-payment-allocation__warning,
+.emi-page--payment .emi-payment-confirmation,
+.emi-page--payment .emi-payment-form__notice,
+.emi-page--payment .emi-payment-form__error { font-size: 11px; }
+.emi-page--payment .emi-payment-submit { font-size: 13px; }
+.emi-payment-account { padding: 19px 0 21px; }
+.emi-payment-account__select select { min-height: 44px; font-size: 12px; }
+.emi-payment-search-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.emi-payment-name-search,
+.emi-payment-phone-search { position: relative; display: grid; min-width: 0; gap: 7px; margin: 0; }
+.emi-payment-name-search__controls { position: relative; display: flex; min-width: 0; gap: 8px; }
+.emi-payment-name-search__controls > input { width: 100%; min-width: 0; min-height: 42px; padding: 9px 11px; border: 1px solid #dce5ef; border-radius: 8px; outline: 0; background: #fff; color: #17314f; font: inherit; font-size: 11px; }
+.emi-payment-name-search__controls > input:focus { border-color: #83a9da; box-shadow: 0 0 0 3px rgb(37 99 235 / 10%); }
+.emi-search-button { display: inline-flex; min-height: 42px; flex: 0 0 auto; align-items: center; justify-content: center; gap: 6px; padding: 0 12px; border: 1px solid #cbd9eb; border-radius: 8px; background: #f4f8fd; color: #315f9d; font: inherit; font-size: 10px; font-weight: 750; cursor: pointer; }
+.emi-search-button:hover { border-color: #a9c2e2; background: #eaf2fc; }
+.emi-search-help,
+.emi-search-result { color: #7b8da3; font-size: 9px; line-height: 1.45; }
+.emi-search-result { display: block; }
+.emi-search-result--error { color: #a43737; }
+.emi-borrower-suggestions { position: absolute; z-index: 8; top: calc(100% + 4px); right: 0; left: 0; display: grid; max-height: 240px; overflow-y: auto; padding: 5px; border: 1px solid #dce5ef; border-radius: 9px; background: #fff; box-shadow: 0 10px 24px rgb(23 49 79 / 14%); }
+.emi-borrower-suggestions > button { display: grid; gap: 3px; padding: 9px 10px; border: 0; border-radius: 6px; background: transparent; color: #17314f; text-align: left; cursor: pointer; }
+.emi-borrower-suggestions > button:hover,
+.emi-borrower-suggestions > button:focus-visible { outline: 0; background: #f1f6fc; }
+.emi-borrower-suggestions > button strong { font-size: 11px; font-weight: 700; }
+.emi-borrower-suggestions > button span { color: #687b91; font-size: 10px; }
+.emi-borrower-suggestions > p { margin: 0; padding: 10px; color: #7b8da3; font-size: 10px; }
+.emi-borrower-suggestions--phone { top: calc(100% + 2px); }
+.emi-payment-borrower-summary { display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items:center; gap: 16px; margin-top: 15px; padding: 14px; border: 1px solid #e3e8ef; border-radius: 11px; background: #f8fafc; }
+.emi-payment-borrower-summary__photo { display:grid; justify-items:start; }
+.emi-payment-borrower-summary__details { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:12px; }
+.emi-payment-borrower-summary__details > div { display: grid; min-width: 0; gap: 4px; align-content: start; }
+.emi-payment-borrower-summary__avatar { position:relative; display:grid; width:112px; height:144px; flex:0 0 auto; place-items:center; overflow:hidden; border:4px solid #fff; border-radius:12px; background:linear-gradient(145deg,#dceafe,#edf4ff); color:#315f9d; box-shadow:0 0 0 1px #d4e2f4,0 7px 18px rgb(23 49 79 / 13%); font-size:24px; font-weight:800; }
+.emi-payment-borrower-summary__avatar img { position:absolute; inset:0; width:100%; height:100%; border-radius:6px; object-fit:cover; }
+.emi-payment-borrower-summary small { color: #8794a5; font-size: 9px; font-weight: 800; letter-spacing: .045em; }
+.emi-payment-borrower-summary > div:nth-child(3) small { color: #ba3a45; }
+.emi-payment-borrower-summary strong { overflow-wrap: anywhere; color: #17314f; font-size: 12px; }
+.emi-payment-borrower-summary span { color: #71819e; font-size: 9px; line-height: 1.4; }
+.emi-account-statistics { margin-top: 16px; }
+.emi-account-statistics > header { margin-bottom: 10px; }
+.emi-account-statistics h3 { margin: 0; color: #17314f; font-size: 13px; font-weight: 780; }
+.emi-account-statistics > header p { margin: 4px 0 0; color: #7b8da3; font-size: 9px; line-height: 1.5; }
+.emi-account-statistics__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
+.emi-account-statistics__grid article { display: grid; min-width: 0; gap: 5px; padding: 11px; border: 1px solid #e3e8ef; border-radius: 9px; background: #fff; }
+.emi-account-statistics__grid small { color: #71819e; font-size: 9px; font-weight: 750; }
+.emi-account-statistics__grid strong { overflow-wrap: anywhere; color: #17314f; font-size: 14px; font-weight: 780; }
+.emi-account-statistics__grid span { color: #8995a4; font-size: 8px; line-height: 1.4; }
+.emi-payment-form__layout { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 16px; }
+.emi-payment-form__fields { display: grid; gap: 10px; }
+.emi-payment-amount { gap: 7px; }
+.emi-payment-amount > span { color: #142b4a; font-size: 10px; font-weight: 800; letter-spacing: .045em; text-transform: uppercase; }
+.emi-payment-amount input { min-height: 52px; border: 2px solid #db9696; border-radius: 10px; font-size: 17px; font-weight: 750; }
+.emi-payment-amount input:focus { border-color: #b4232f; box-shadow: 0 0 0 3px rgb(180 35 47 / 10%); }
+.emi-payment-amount > small { color: #8391a4; font-size: 9px; font-weight: 500; }
+.emi-payment-secondary-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.emi-payment-allocation { padding: 15px; border: 1px solid #e1e6ed; border-radius: 13px; background: #fcfcfd; }
+.emi-payment-allocation > header { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-bottom: 12px; border-bottom: 1px solid #e7ebf0; }
+.emi-payment-allocation > header > div { display: flex; align-items: center; gap: 8px; color: #a51f29; }
+.emi-payment-allocation > header strong { font-size: 11px; text-transform: uppercase; letter-spacing: .035em; }
+.emi-payment-allocation > ol { display: grid; gap: 12px; margin: 0; padding: 14px 0 13px 20px; border-bottom: 1px solid #e7ebf0; color: #526984; font-size: 10px; }
+.emi-payment-allocation > ol li { padding-left: 1px; }
+.emi-payment-allocation > ol li > span { padding-right: 8px; }
+.emi-payment-allocation > ol strong { float: right; color: #23734b; font-size: 10px; white-space: nowrap; }
+.emi-payment-settlement-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+.emi-payment-settlement-summary > div { display: grid; gap: 5px; padding: 10px; border: 1px solid #e3e8ef; border-radius: 8px; background: #f8fafc; }
+.emi-payment-settlement-summary > div:first-child { border-color: #efdfb9; background: #fffaf0; }
+.emi-payment-settlement-summary > div:last-child { border-color: #c6d9fc; background: #f2f6ff; }
+.emi-payment-settlement-summary small { color: #77869a; font-size: 8px; font-weight: 800; letter-spacing: .06em; }
+.emi-payment-settlement-summary > div:first-child strong { color: #8d5b00; }
+.emi-payment-settlement-summary > div:last-child strong { color: #315f9d; }
+.emi-payment-settlement-summary strong { font-size: 14px; }
+.emi-payment-allocation > dl { display: grid; gap: 9px; margin: 13px 0; }
+.emi-payment-allocation > dl > div { display: flex; justify-content: space-between; gap: 12px; font-size: 10px; }
+.emi-payment-allocation dt { color: #566d87; }
+.emi-payment-allocation dd { margin: 0; color: #18395f; font-weight: 750; text-align: right; }
+.emi-payment-allocation__warning,
+.emi-payment-confirmation,
+.emi-payment-form__notice,
+.emi-payment-form__error { display: flex; align-items: flex-start; gap: 7px; margin: 10px 0; padding: 9px; border-radius: 8px; font-size: 9px; line-height: 1.5; }
+.emi-payment-allocation__warning { border: 1px solid #efdfb9; background: #fff9eb; color: #795b1e; }
+.emi-payment-confirmation { border: 1px solid #c9e5d2; background: #f1faf4; color: #31754a; }
+.emi-payment-form__notice { border: 1px solid #c9e5d2; background: #f1faf4; color: #31754a; }
+.emi-payment-form__error { border: 1px solid #f0caca; background: #fff2f2; color: #a43737; }
+.emi-payment-allocation__warning svg,
+.emi-payment-confirmation svg { flex: 0 0 auto; }
+.emi-payment-submit { display: flex; width: 100%; min-height: 44px; align-items: center; justify-content: center; gap: 8px; margin-top: 14px; padding: 8px 12px; border: 1px solid #a9161c; border-radius: 9px; background: #ad1014; color: #fff; font: inherit; font-size: 11px; font-weight: 800; cursor: pointer; box-shadow: 0 3px 7px rgb(120 20 24 / 14%); }
+.emi-payment-submit:hover:not(:disabled) { background: #920c10; }
+.emi-payment-submit:disabled { border-color: #d3d8df; background: #e8ebef; color: #8995a4; cursor: not-allowed; box-shadow: none; }
+.emi-payment-disclaimer { display: block; margin-top: 8px; color: #8995a4; font-size: 9px; text-align: center; }
+.emi-payment-empty { margin: 0; padding: 25px; color: #687b91; font-size: 12px; text-align: center; }
+@media (max-width:1180px) { .emi-metrics { grid-template-columns:repeat(3,minmax(145px,1fr)); }.emi-metrics--repayment { grid-template-columns:repeat(2,minmax(145px,1fr)); } }
+@media (max-width:820px) { .emi-page { padding:20px 14px 32px; }.emi-page-header { flex-direction:column; }.emi-dashboard-grid,.emi-member-grid { grid-template-columns:1fr; }.emi-dialog-fields { grid-template-columns:repeat(2,minmax(0,1fr)); }.emi-metrics { grid-template-columns:repeat(2,minmax(140px,1fr)); }.emi-report-grid { grid-template-columns:1fr; }.emi-detail-list--grid { grid-template-columns:1fr; }.emi-allocation { grid-template-columns:1fr; } }
+@media (max-width:520px) { .emi-metrics { grid-template-columns:1fr; }.emi-dialog-fields,.emi-payment-summary,.emi-receipt-grid { grid-template-columns:1fr; }.emi-field--wide { grid-column:auto; }.emi-bar-list>div { grid-template-columns:90px 1fr 76px; }.emi-signatures { gap:12px; }.emi-toast { right:10px; bottom:10px; left:10px; } }
+@media (max-width:760px) {
+  .emi-payment-form__layout { grid-template-columns: minmax(0, 1fr); }
+  .emi-payment-allocation { order: 2; }
+  .emi-payment-borrower-summary__details { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .emi-account-statistics__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width:560px) {
+  .emi-payment-form { padding: 16px 13px; border-radius: 12px; }
+  .emi-payment-search-grid { grid-template-columns: minmax(0, 1fr); gap: 13px; }
+  .emi-payment-name-search__controls { gap: 6px; }
+  .emi-search-button { padding: 0 9px; font-size: 9px; }
+  .emi-payment-borrower-summary { grid-template-columns: 96px minmax(0, 1fr); gap: 10px; padding: 11px; }
+  .emi-payment-borrower-summary__details { grid-template-columns: minmax(0, 1fr); }
+  .emi-payment-borrower-summary__avatar { width: 96px; height: 124px; }
+  .emi-payment-secondary-fields { grid-template-columns: minmax(0, 1fr); }
+  .emi-payment-allocation { padding: 12px; }
+  .emi-payment-allocation > header { align-items: flex-start; flex-direction: column; }
+  .emi-payment-allocation > ol { padding-left: 17px; }
+  .emi-payment-allocation > ol li > span { display: inline-block; max-width: 72%; }
+  .emi-payment-settlement-summary { gap: 6px; }
+  .emi-payment-settlement-summary > div { padding: 8px; }
+}
+@media (prefers-reduced-motion: reduce) { .emi-payment-submit { transition:none; } }
+@media (max-width:680px) {
+  .micro-content--emi {
+    flex: 1 1 auto;
+    min-height: auto;
+    overflow: visible;
+  }
+}
+.emi-page .emi-demo-banner,
+.emi-page .emi-notice { font-size:12px; }
+.emi-page .emi-table-subtext,
+.emi-page .emi-mini-chart strong,
+.emi-page .emi-mini-chart small,
+.emi-page .emi-dialog>header span,
+.emi-page .emi-receipt>header span,
+.emi-page .emi-payment-summary small,
+.emi-page .emi-payment-summary span,
+.emi-page .emi-allocation span,
+.emi-page .emi-confirm span,
+.emi-page .emi-signatures small,
+.emi-page .emi-receipt-grid dt,
+.emi-page .emi-search-help,
+.emi-page .emi-search-result,
+.emi-page .emi-payment-amount > small,
+.emi-page .emi-payment-late-fee > small,
+.emi-page .emi-account-statistics__grid span,
+.emi-page .emi-payment-disclaimer { font-size:11px; }
+.emi-page .emi-bar-list>div,
+.emi-page .emi-method-list span,
+.emi-page .emi-verification-summary>div,
+.emi-page .emi-field,
+.emi-page .emi-payment-allocation > dl > div,
+.emi-page .emi-followup-history span,
+.emi-page .emi-toast { font-size:12px; }
+.emi-page .emi-table td,
+.emi-page .emi-table { font-size:12px; }
+.emi-page .emi-table th,
+.emi-page .emi-payment-borrower-summary small,
+.emi-page .emi-account-statistics__grid small,
+.emi-page .emi-status { font-size:11px; }
+.emi-page .emi-payment-borrower-summary strong { font-size:15px; }
+.emi-page .emi-payment-borrower-summary span { font-size:12px; }
+.emi-page .emi-account-statistics h3,
+.emi-page .emi-panel>header h2 { font-size:16px; }
+.emi-page .emi-account-statistics > header p,
+.emi-page .emi-payment-allocation > ol { font-size:12px; }
+.emi-page .emi-account-statistics__grid strong { font-size:16px; }
+.emi-page .emi-payment-amount > span,
+.emi-page .emi-payment-allocation > header strong { font-size:13px; }
+.emi-page .emi-payment-allocation > ol strong { font-size:12px; }
+.emi-page .emi-payment-settlement-summary small { font-size:11px; }
+.emi-page .emi-payment-settlement-summary strong { font-size:16px; }
+.emi-page .emi-payment-allocation__warning,
+.emi-page .emi-payment-confirmation,
+.emi-page .emi-payment-form__notice,
+.emi-page .emi-payment-form__error { font-size:12px; }
+.emi-page .emi-receipt-grid dd { font-size:13px; }
+.emi-page .emi-verification-history strong,
+.emi-page .emi-verification-history span { font-size:12px; }
+.emi-page .emi-payment-submit { font-size:13px; }
+.emi-metrics--daily { grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); }
+.emi-daily-group--paid .emi-panel { border-color:#c6e2cf; }
+.emi-daily-group--paid .emi-panel>header { background:#f3fbf5; border-bottom-color:#d8ecde; }
+.emi-daily-group--paid .emi-panel>header h2 { color:#247044; }
+.emi-daily-group--unpaid .emi-panel { border-color:#efcccc; }
+.emi-daily-group--unpaid .emi-panel>header { background:#fff5f5; border-bottom-color:#f4dddd; }
+.emi-daily-group--unpaid .emi-panel>header h2 { color:#a83232; }
+@media print { .micro-sidebar,.micro-topbar,.emi-subnav,.emi-demo-banner,.emi-page-header,.emi-actions,.emi-dialog-backdrop,.emi-demand-sheet .emi-toolbar { display:none!important; }.micro-dashboard { display:block!important; height:auto!important; }.micro-main { height:auto!important; }.micro-content { overflow:visible!important; }.emi-receipt { position:absolute; inset:0; width:100%; max-height:none; box-shadow:none; } }

@@ -30,7 +30,10 @@ function Sidebar({
   onToggleCollapsed,
   onCloseMobile,
 }: SidebarProps) {
-  const [expandedItems, setExpandedItems] = useState<Set<string>>(() => new Set())
+  const [expandedItems, setExpandedItems] = useState<Set<string>>(() => {
+    const activeGroup = dashboardNavigation.find(({ children }) => children?.includes(activeItem))
+    return new Set(activeGroup ? [activeGroup.label] : [])
+  })
 
   function toggleExpanded(label: string) {
     setExpandedItems((current) => {
@@ -47,9 +50,10 @@ function Sidebar({
   }
 
   function handleItemClick(label: string, hasChildren: boolean) {
-    if (label === 'Members' && hasChildren) {
+    if (hasChildren) {
       if (collapsed) onToggleCollapsed()
       toggleExpanded(label)
+      if (label === 'EMI Collection') selectItem('Collection Dashboard')
       return
     }
 
@@ -97,6 +101,8 @@ function Sidebar({
                     type="button"
                     onClick={() => handleItemClick(label, Boolean(children))}
                     aria-current={selected ? 'page' : undefined}
+                    aria-expanded={children ? expanded : undefined}
+                    aria-controls={children ? submenuId : undefined}
                     title={collapsed ? label : undefined}
                   >
                     <span className={`micro-nav__icon micro-nav__icon--${iconClass}`}><Icon size={17} /></span>

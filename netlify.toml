@@ -1,0 +1,9 @@
+[build]
+command = "VITE_API_BASE_URL=/api npm run build"
+publish = "dist"
+
+[[redirects]]
+from = "/api/*"
+to = "https://micro.ironcloude.co.in/api/:splat"
+status = 200
+force = true
