@@ -53,8 +53,8 @@ export type PersonalLoanApplicationDraft = {
   }
   loan: {
     product: string
-    tenure: string
-    tenureUnit: string
+    duration: number
+    durationUnit: 'Days' | 'Weeks' | 'Fortnights' | 'Months'
     remarks: string
   }
   interest: {
@@ -63,13 +63,14 @@ export type PersonalLoanApplicationDraft = {
     processingFee: number
     insuranceCharge: number
     otherCharges: number
-    penaltyConfiguration: string
+    penaltyAmount: number
     estimatedInterest: number
     estimatedTotalRepayment: number
     estimatedInstalment: number
   }
   repayment: {
     frequency: RepaymentFrequency
+    customIntervalDays?: number
     firstRepaymentDate: string
     numberOfInstalments: number
     gracePeriod: string

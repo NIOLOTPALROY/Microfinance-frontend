@@ -56,7 +56,7 @@ function MemberModuleNav({ isRegistration, onNavigate }: { isRegistration: boole
 }
 
 const personalLoanItems = new Set([
-  'All Loan Applications',
+  'All Loan Accounts',
   'Loan Ledger',
   'New Loan Application',
   'Overdue Loans',
@@ -369,7 +369,7 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
         {isEmiPath ? (
           <div className="micro-content micro-content--emi" id="emi-collection">
             <Suspense fallback={<div className="emi-loading" role="status">Loading EMI collection…</div>}>
-              <EmiCollectionRoutes />
+              <EmiCollectionRoutes applications={loanApplications} />
             </Suspense>
           </div>
         ) : isReportsPath ? (
@@ -409,7 +409,12 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
           </div>
         ) : personalLoanItems.has(activeItem) ? (
           <div className="micro-content micro-content--loans" id="personal-loans">
-            <PersonalLoansPage activePage={activeItem} onCreateApplication={(draft, status) => createLoanApplication(draft, status)} />
+            <PersonalLoansPage
+              activePage={activeItem}
+              onNavigate={navigateTo}
+              applications={loanApplications}
+              onCreateApplication={(draft, status) => createLoanApplication(draft, status)}
+            />
           </div>
         ) : activeItem === 'Register Member' || activeItem === 'View Member' ? (
           <div

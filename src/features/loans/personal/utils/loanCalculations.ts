@@ -9,9 +9,16 @@ export function calculateLoan(
   method: InterestMethod,
   processingFee = 0,
   additionalCharges = 0,
+  customIntervalDays?: number,
 ) {
   const safePrincipal = Math.max(0, principal)
-  const paymentsPerYear: Record<RepaymentFrequency, number> = { Daily: 365, Weekly: 52, Fortnightly: 26, Monthly: 12, Custom: 12 }
+  const paymentsPerYear: Record<RepaymentFrequency, number> = {
+    Daily: 365,
+    Weekly: 52,
+    Fortnightly: 26,
+    Monthly: 12,
+    Custom: Number.isInteger(customIntervalDays) && customIntervalDays! > 0 ? 365 / customIntervalDays! : 12,
+  }
   const periods = Math.max(1, Math.round(tenure * (paymentsPerYear[frequency] / 12)))
   const periodicRate = annualRate / 100 / paymentsPerYear[frequency]
 

@@ -1,13 +1,15 @@
-import AllLoanApplications from './AllLoanApplications'
+import AllLoanAccounts from './AllLoanAccounts'
 import LoanCalculator from './LoanCalculator'
 import NewLoanApplication from './NewLoanApplication'
 import OverdueLoans from './OverdueLoans'
 import LoanLedger from './LoanLedger'
 import '../styles/personal-loans.css'
-import type { LoanApplicationStatus, PersonalLoanApplicationDraft } from '../../applications/types'
+import type { LoanApplication, LoanApplicationStatus, PersonalLoanApplicationDraft } from '../../applications/types'
 
 type Props = {
   activePage: string
+  onNavigate: (label: string) => void
+  applications: LoanApplication[]
   onCreateApplication: (
     draft: PersonalLoanApplicationDraft,
     status: Extract<LoanApplicationStatus, 'Draft' | 'Pending Verification'>,
@@ -15,19 +17,52 @@ type Props = {
   ) => string
 }
 
-export default function PersonalLoansPage({ activePage, onCreateApplication }: Props) {
+const personalLoanPages = [
+  'All Loan Accounts',
+  'Loan Ledger',
+  'New Loan Application',
+  'Overdue Loans',
+  'Loan Calculator',
+]
+
+export default function PersonalLoansPage({ activePage, onNavigate, applications, onCreateApplication }: Props) {
+  let page
   switch (activePage) {
-    case 'All Loan Applications':
-      return <AllLoanApplications />
+    case 'All Loan Accounts':
+      page = <AllLoanAccounts applications={applications} />
+      break
     case 'Loan Ledger':
-      return <LoanLedger />
+      page = <LoanLedger />
+      break
     case 'New Loan Application':
-      return <NewLoanApplication onCreateApplication={onCreateApplication} />
+      page = <NewLoanApplication onCreateApplication={onCreateApplication} />
+      break
     case 'Overdue Loans':
-      return <OverdueLoans />
+      page = <OverdueLoans />
+      break
     case 'Loan Calculator':
-      return <LoanCalculator />
+      page = <LoanCalculator />
+      break
     default:
-      return <AllLoanApplications />
+      page = <AllLoanAccounts applications={applications} />
   }
+
+  return (
+    <>
+      <nav className="personal-loan-subnav" aria-label="Personal loan navigation">
+        {personalLoanPages.map((label) => (
+          <button
+            type="button"
+            className={activePage === label ? 'active' : ''}
+            aria-current={activePage === label ? 'page' : undefined}
+            key={label}
+            onClick={() => onNavigate(label)}
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
+      {page}
+    </>
+  )
 }

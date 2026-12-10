@@ -43,6 +43,11 @@ function createActivity(action: string, note?: string): LoanApplicationActivity 
   return { action, actor: 'Current user (demo)', date: new Date().toISOString(), note }
 }
 
+function getPenaltyPeriodLabel(frequency: PersonalLoanApplication['repayment']['frequency'], customIntervalDays?: number) {
+  if (frequency === 'Custom') return `${customIntervalDays ?? 1}-day period`
+  return { Daily: 'day', Weekly: 'week', Fortnightly: 'fortnight', Monthly: 'month' }[frequency]
+}
+
 export default function LoanApplicationsModule({ activeView, applications, onUpdate, onViewChange }: Props) {
   const selectedView = views.find(view => view.label === activeView)?.key ?? 'personal'
   const [query, setQuery] = useState('')
@@ -292,7 +297,7 @@ function PersonalDetails({ application }: { application: PersonalLoanApplication
           ['Product', application.loan.product],
           ['Purpose', application.purpose],
           ['Requested amount', formatLoanCurrency(application.requestedAmount)],
-          ['Tenure', `${application.loan.tenure} ${application.loan.tenureUnit}`],
+          ['Loan duration', `${application.loan.duration} ${application.loan.durationUnit.toLowerCase()}`],
           ['Application remarks', application.loan.remarks],
         ]} />
       </DetailSection>
@@ -303,7 +308,9 @@ function PersonalDetails({ application }: { application: PersonalLoanApplication
           ['Processing fee', formatLoanCurrency(application.interest.processingFee)],
           ['Insurance charge', formatLoanCurrency(application.interest.insuranceCharge)],
           ['Other charges', formatLoanCurrency(application.interest.otherCharges)],
-          ['Penalty configuration', application.interest.penaltyConfiguration],
+          ['Penalty configuration', application.interest.penaltyAmount > 0
+            ? `${formatLoanCurrency(application.interest.penaltyAmount)} per overdue ${getPenaltyPeriodLabel(application.repayment.frequency, application.repayment.customIntervalDays)}, after ${application.repayment.gracePeriod} grace`
+            : 'No penalty'],
           ['Estimated interest', formatLoanCurrency(application.interest.estimatedInterest)],
           ['Estimated repayment', formatLoanCurrency(application.interest.estimatedTotalRepayment)],
           ['Estimated instalment', formatLoanCurrency(application.interest.estimatedInstalment)],

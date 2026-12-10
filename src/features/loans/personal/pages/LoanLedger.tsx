@@ -33,7 +33,6 @@ export default function LoanLedger() {
   return (
     <div className="loan-ledger-page">
       <LoanPageHeader
-        eyebrow="PERSONAL LOANS"
         title="Loan Ledger"
         description="See the loan amount, interest, money paid back and amount still due for each account."
         action={

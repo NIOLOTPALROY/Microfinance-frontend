@@ -6,7 +6,7 @@ export function LoanPageHeader({
   description,
   action,
 }: {
-  eyebrow: string
+  eyebrow?: string
   title: string
   description: string
   action?: ReactNode
@@ -14,7 +14,7 @@ export function LoanPageHeader({
   return (
     <header className="loan-page-header">
       <div>
-        <p>{eyebrow}</p>
+        {eyebrow && <p>{eyebrow}</p>}
         <h1>{title}</h1>
         <span>{description}</span>
       </div>

@@ -62,7 +62,7 @@ export const dashboardNavigation: DashboardNavigationItem[] = [
     icon: HandCoins,
     badge: '18',
     children: [
-      'All Loan Applications',
+      'All Loan Accounts',
       'Loan Ledger',
       'New Loan Application',
       'Overdue Loans',

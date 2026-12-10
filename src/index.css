@@ -1,6 +1,17 @@
 
 @import "tailwindcss";
 
+:root {
+  --app-page-gutter: 24px;
+  --app-text-body: 13px;
+  --app-text-label: 12px;
+  --app-text-supporting: 11px;
+  --app-text-table-heading: 11px;
+  --app-text-page-title: 28px;
+  --app-text-section-title: 16px;
+  --app-text-subsection-title: 14px;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -22,4 +33,63 @@ body {
   background: #f9faf7;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+#root .micro-main > .micro-content:not(#dashboard) {
+  padding-inline: var(--app-page-gutter);
+}
+
+#root .micro-content {
+  font-size: var(--app-text-body);
+}
+
+#root .micro-content h1 {
+  font-size: var(--app-text-page-title);
+}
+
+#root .micro-content h2 {
+  font-size: var(--app-text-section-title);
+}
+
+#root .micro-content h3 {
+  font-size: var(--app-text-subsection-title);
+}
+
+#root .micro-content label {
+  font-size: var(--app-text-label);
+}
+
+#root .micro-content button {
+  font-size: var(--app-text-label);
+}
+
+#root .micro-content input,
+#root .micro-content select,
+#root .micro-content textarea {
+  font-size: var(--app-text-body);
+}
+
+#root .micro-content table th {
+  font-size: var(--app-text-table-heading);
+}
+
+#root .micro-content table td {
+  font-size: var(--app-text-body);
+}
+
+#root .micro-content small,
+#root .micro-content caption {
+  font-size: var(--app-text-supporting);
+}
+
+#root .company-page,
+#root .expense-page,
+#root .emi-page {
+  padding-inline: 0;
+}
+
+@media (max-width: 700px) {
+  :root {
+    --app-page-gutter: 16px;
+  }
 }

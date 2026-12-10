@@ -1,6 +1,6 @@
 import { useState, type FormEvent, type HTMLInputTypeAttribute, type InputHTMLAttributes } from 'react'
 import { ArrowLeft, FileText } from 'lucide-react'
-import type { MemberRecord } from '../types'
+import type { MemberDocument, MemberDocumentKind, MemberRecord } from '../types'
 import '../styles/member-registration.css'
 
 type FieldConfig = {
@@ -26,6 +26,7 @@ type FormSectionProps = {
   fields: FieldConfig[]
   initialValues?: Record<string, string>
   documents?: DocumentUploadConfig[]
+  initialDocuments?: MemberRecord['documents']
   addressFields?: AddressLookupFields
   onAddressFieldChange?: (field: AddressLookupField, value: string) => void
   pinLookupMessage?: string
@@ -33,7 +34,7 @@ type FormSectionProps = {
 
 type DocumentUploadConfig = {
   label: string
-  name: string
+  name: MemberDocumentKind
 }
 
 type AddressLookupField = 'villageTown' | 'postOffice' | 'district' | 'state' | 'pinCode'
@@ -50,8 +51,8 @@ function isAddressLookupField(name: string): name is AddressLookupField {
   return name === 'villageTown' || name === 'postOffice' || name === 'district' || name === 'state' || name === 'pinCode'
 }
 
-function DocumentUpload({ label, name }: DocumentUploadConfig) {
-  const [fileName, setFileName] = useState('')
+function DocumentUpload({ label, name, initialFileName }: DocumentUploadConfig & { initialFileName?: string }) {
+  const [fileName, setFileName] = useState(initialFileName ?? '')
 
   return (
     <label className="member-document-upload">
@@ -79,6 +80,7 @@ function FormSection({
   fields,
   initialValues = {},
   documents,
+  initialDocuments,
   addressFields,
   onAddressFieldChange,
   pinLookupMessage,
@@ -135,7 +137,9 @@ function FormSection({
         <div className="member-document-repository">
           <h3>Document Repository</h3>
           <div className="member-document-repository__grid">
-            {documents.map((document) => <DocumentUpload key={document.name} {...document} />)}
+            {documents.map((document) => (
+              <DocumentUpload key={document.name} {...document} initialFileName={initialDocuments?.[document.name]?.name} />
+            ))}
           </div>
         </div>
       )}
@@ -241,6 +245,21 @@ function getTodayDate() {
   return `${date.getFullYear()}-${month}-${day}`
 }
 
+function readDocument(file: File): Promise<MemberDocument> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => {
+      if (typeof reader.result !== 'string') {
+        reject(new Error('Selected file could not be read as an image.'))
+        return
+      }
+      resolve({ name: file.name, type: file.type, dataUrl: reader.result })
+    }
+    reader.onerror = () => reject(new Error('Selected file could not be read. Please choose it again.'))
+    reader.readAsDataURL(file)
+  })
+}
+
 function MemberRegistrationPage({ initialMember, memberId, onBack, onSave }: MemberRegistrationPageProps) {
   const [addressFields, setAddressFields] = useState<AddressLookupFields>(() => ({
     villageTown: initialMember?.villageTown ?? '',
@@ -250,6 +269,7 @@ function MemberRegistrationPage({ initialMember, memberId, onBack, onSave }: Mem
     pinCode: initialMember?.pinCode ?? '',
   }))
   const [pinLookupMessage, setPinLookupMessage] = useState('')
+  const [documentError, setDocumentError] = useState('')
   const initialValues: Record<string, string> = {
     firstName: initialMember?.firstName ?? '',
     lastName: initialMember?.lastName ?? '',
@@ -261,6 +281,8 @@ function MemberRegistrationPage({ initialMember, memberId, onBack, onSave }: Mem
     registrationDate: initialMember?.registrationDate ?? getTodayDate(),
     createdBy: initialMember?.createdBy ?? '',
     createdAt: initialMember?.createdAt ?? getTodayDate(),
+    maritalStatus: initialMember?.maritalStatus ?? '',
+    alternateMobile: initialMember?.alternateMobile ?? '',
     registrationBranch: initialMember?.branchName ?? '',
     villageTown: initialMember?.villageTown ?? '',
     postOffice: initialMember?.postOffice ?? '',
@@ -269,7 +291,23 @@ function MemberRegistrationPage({ initialMember, memberId, onBack, onSave }: Mem
     district: initialMember?.district ?? '',
     state: initialMember?.state ?? '',
     pinCode: initialMember?.pinCode ?? '',
+    residenceType: initialMember?.residenceType ?? '',
+    yearsAtAddress: initialMember?.yearsAtAddress ?? '',
     presentAddress: initialMember?.presentAddress ?? '',
+    aadhaarNumber: initialMember?.aadhaarNumber ?? '',
+    panNumber: initialMember?.panNumber ?? '',
+    voterId: initialMember?.voterId ?? '',
+    nrlmId: initialMember?.nrlmId ?? '',
+    nomineeName: initialMember?.nomineeName ?? '',
+    nomineeMobile: initialMember?.nomineeMobile ?? '',
+    nomineeAddress: initialMember?.nomineeAddress ?? '',
+    accountHolder: initialMember?.accountHolder ?? '',
+    bankName: initialMember?.bankName ?? '',
+    accountNumber: initialMember?.accountNumber ?? '',
+    ifscCode: initialMember?.ifscCode ?? '',
+    accountType: initialMember?.accountType ?? '',
+    bankVerification: initialMember?.bankVerification ?? '',
+    internalRemarks: initialMember?.internalRemarks ?? '',
   }
 
   function handleAddressFieldChange(field: AddressLookupField, value: string) {
@@ -295,10 +333,29 @@ function MemberRegistrationPage({ initialMember, memberId, onBack, onSave }: Mem
         : 'No local match for this PIN code. Enter the address details manually.')
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const formData = new FormData(event.currentTarget)
     const getValue = (name: string) => String(formData.get(name) ?? '').trim()
+    const documents: MemberRecord['documents'] = { ...initialMember?.documents }
+    const documentFields: MemberDocumentKind[] = [
+      'photograph',
+      'profilePhoto',
+      'signature',
+      'addressProof',
+      'idProof',
+      'bankDocument',
+    ]
+    try {
+      await Promise.all(documentFields.map(async (name) => {
+        const file = formData.get(name)
+        if (file instanceof File && file.size > 0) documents[name] = await readDocument(file)
+      }))
+    } catch (error) {
+      setDocumentError(error instanceof Error ? error.message : 'Unable to read the selected document.')
+      return
+    }
+    setDocumentError('')
     onSave({
       id: initialMember?.id ?? memberId,
       firstName: getValue('firstName'),
@@ -311,6 +368,8 @@ function MemberRegistrationPage({ initialMember, memberId, onBack, onSave }: Mem
       registrationDate: getValue('registrationDate') || getTodayDate(),
       createdBy: getValue('createdBy'),
       createdAt: getValue('createdAt') || getTodayDate(),
+      maritalStatus: getValue('maritalStatus'),
+      alternateMobile: getValue('alternateMobile'),
       branchName: getValue('registrationBranch') || initialMember?.branchName || '',
       status: initialMember?.status ?? 'Draft',
       villageTown: getValue('villageTown'),
@@ -320,7 +379,24 @@ function MemberRegistrationPage({ initialMember, memberId, onBack, onSave }: Mem
       district: getValue('district'),
       state: getValue('state'),
       pinCode: getValue('pinCode'),
+      residenceType: getValue('residenceType'),
+      yearsAtAddress: getValue('yearsAtAddress'),
       presentAddress: getValue('presentAddress'),
+      aadhaarNumber: getValue('aadhaarNumber'),
+      panNumber: getValue('panNumber'),
+      voterId: getValue('voterId'),
+      nrlmId: getValue('nrlmId'),
+      nomineeName: getValue('nomineeName'),
+      nomineeMobile: getValue('nomineeMobile'),
+      nomineeAddress: getValue('nomineeAddress'),
+      accountHolder: getValue('accountHolder'),
+      bankName: getValue('bankName'),
+      accountNumber: getValue('accountNumber'),
+      ifscCode: getValue('ifscCode'),
+      accountType: getValue('accountType'),
+      bankVerification: getValue('bankVerification'),
+      internalRemarks: getValue('internalRemarks'),
+      documents,
     })
   }
 
@@ -367,11 +443,14 @@ function MemberRegistrationPage({ initialMember, memberId, onBack, onSave }: Mem
             key={section.number}
             {...section}
             initialValues={initialValues}
+            initialDocuments={initialMember?.documents}
             addressFields={addressFields}
             onAddressFieldChange={handleAddressFieldChange}
             pinLookupMessage={pinLookupMessage}
           />
         ))}
+
+        {documentError && <p className="member-registration__error" role="alert">{documentError}</p>}
 
         <label className="member-form-field member-form-field--remarks">
           <span>Internal remarks</span>

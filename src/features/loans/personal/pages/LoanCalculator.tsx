@@ -18,7 +18,6 @@ export default function LoanCalculator() {
   return (
     <>
       <LoanPageHeader
-        eyebrow="ESTIMATION TOOL"
         title="Loan calculator"
         description="Estimate instalments and repayment totals for personal loans."
       />

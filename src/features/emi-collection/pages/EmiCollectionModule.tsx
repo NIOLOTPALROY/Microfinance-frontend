@@ -20,13 +20,14 @@ import {
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { demoAgents, demoCollections, demoOverdues, demoPayments, emiAgents, emiBranches } from '../data/demoEmiData'
+import type { LoanApplication, PersonalLoanApplication } from '../../loans/applications/types'
 import type { CollectionPayment, CollectionRecord, EmiStatus, PaymentMethod } from '../types'
-import { allocatePayment, formatEmiMoney } from '../utils/emiCalculations'
+import { allocatePayment, calculateOverduePenalty, formatEmiMoney } from '../utils/emiCalculations'
 import exportToPdf from '../../reports/utils/exportToPdf'
 import type { ReportColumn } from '../../reports/types/report'
 
 type EmiView = 'dashboard' | 'daily' | 'demand' | 'agents' | 'history' | 'receipts' | 'verification' | 'payment' | 'overdue' | 'reports'
-type Props = { view: EmiView }
+type Props = { view: EmiView; applications?: LoanApplication[] }
 
 const navItems: { label: string; path: string }[] = [
   { label: 'Dashboard', path: '/emi/dashboard' },
@@ -53,6 +54,31 @@ function statusTone(status: string): 'neutral' | 'green' | 'amber' | 'red' | 'bl
   return 'neutral'
 }
 
+function findLinkedPersonalApplication(record: CollectionRecord, applications: LoanApplication[]) {
+  const approved = applications.filter((application): application is PersonalLoanApplication => (
+    application.loanType === 'Personal' && application.status === 'Approved'
+  ))
+  const memberMatch = approved.find(application => application.memberId === record.memberId)
+  if (memberMatch) return memberMatch
+
+  const normalizedName = record.memberName.trim().toLocaleLowerCase()
+  return approved
+    .filter(application => application.applicantName.trim().toLocaleLowerCase() === normalizedName)
+    .sort((left, right) => right.submittedAt.localeCompare(left.submittedAt))[0]
+}
+
+function getPenaltyPeriodLabel(application: PersonalLoanApplication) {
+  if (application.repayment.frequency === 'Custom') {
+    return `${application.repayment.customIntervalDays ?? 1}-day period`
+  }
+  return {
+    Daily: 'day',
+    Weekly: 'week',
+    Fortnightly: 'fortnight',
+    Monthly: 'month',
+  }[application.repayment.frequency]
+}
+
 function Metric({ label, value, detail, icon: Icon, tone = 'blue' }: {
   label: string; value: string; detail: string; icon: typeof IndianRupee; tone?: 'blue' | 'green' | 'amber' | 'violet' | 'red'
 }) {
@@ -74,7 +100,7 @@ function ExportActions() {
   return <div className="emi-actions"><button type="button" className="emi-button emi-button--secondary" onClick={() => window.print()}><Printer size={15} /> Print</button><button type="button" className="emi-button emi-button--secondary" disabled title="Export is available after backend reporting integration"><Download size={15} /> Export</button></div>
 }
 
-export default function EmiCollectionModule({ view }: Props) {
+export default function EmiCollectionModule({ view, applications = [] }: Props) {
   const [paymentRecord, setPaymentRecord] = useState<CollectionRecord | null>(null)
   const [receipt, setReceipt] = useState<CollectionPayment | null>(null)
   const [toast, setToast] = useState('')
@@ -98,7 +124,7 @@ export default function EmiCollectionModule({ view }: Props) {
       {view === 'history' && <HistoryView onReceipt={setReceipt} />}
       {view === 'receipts' && <ReceiptView onReceipt={setReceipt} />}
       {view === 'verification' && <VerificationView />}
-      {view === 'payment' && <PaymentView onDraftCreated={payment => {
+      {view === 'payment' && <PaymentView applications={applications} onDraftCreated={payment => {
         setSubmittedPayments(current => [payment, ...current])
         setToast(`Demo repayment draft prepared: ${payment.transactionId}. No real payment was processed.`)
       }} />}
@@ -225,7 +251,10 @@ function DailyView({ onCollect }: { onCollect: (record: CollectionRecord) => voi
   </>
 }
 
-function PaymentView({ onDraftCreated }: { onDraftCreated: (payment: CollectionPayment) => void }) {
+function PaymentView({ applications, onDraftCreated }: {
+  applications: LoanApplication[]
+  onDraftCreated: (payment: CollectionPayment) => void
+}) {
   const payableInstallments = demoCollections.filter(record => record.outstanding > 0)
   const [selectedRecordId, setSelectedRecordId] = useState('')
   const selectedRecord = payableInstallments.find(record => record.id === selectedRecordId)
@@ -247,7 +276,18 @@ function PaymentView({ onDraftCreated }: { onDraftCreated: (payment: CollectionP
 
   const amountNumber = Number(amount)
   const safeAmount = Number.isFinite(amountNumber) && amountNumber > 0 ? amountNumber : 0
-  const lateFeeNumber = Number(lateFee)
+  const linkedApplication = selectedRecord ? findLinkedPersonalApplication(selectedRecord, applications) : undefined
+  const penaltyCalculation = selectedRecord && linkedApplication
+    ? calculateOverduePenalty(
+      linkedApplication.interest.penaltyAmount,
+      linkedApplication.repayment.frequency,
+      selectedRecord.dueDate,
+      paymentDateTime.slice(0, 10),
+      linkedApplication.repayment.gracePeriod,
+      linkedApplication.repayment.customIntervalDays,
+    )
+    : null
+  const lateFeeNumber = linkedApplication ? penaltyCalculation?.amount ?? Number.NaN : Number(lateFee)
   const safeLateFee = Number.isFinite(lateFeeNumber) && lateFeeNumber > 0 ? lateFeeNumber : 0
   const advanceBalance = selectedRecord?.advanceBalance ?? 0
   const overdueDue = selectedRecord?.status === 'Overdue' ? selectedRecord.outstanding : 0
@@ -279,12 +319,23 @@ function PaymentView({ onDraftCreated }: { onDraftCreated: (payment: CollectionP
   function selectRecord(recordId: string) {
     const record = payableInstallments.find(item => item.id === recordId)
     if (!record) return
+    const application = findLinkedPersonalApplication(record, applications)
+    const automaticPenalty = application
+      ? calculateOverduePenalty(
+        application.interest.penaltyAmount,
+        application.repayment.frequency,
+        record.dueDate,
+        paymentDateTime.slice(0, 10),
+        application.repayment.gracePeriod,
+        application.repayment.customIntervalDays,
+      )
+      : null
+    const feeDue = application ? automaticPenalty?.amount : record.lateFeeDue ?? 0
     setSelectedRecordId(recordId)
     setNameQuery(record.memberName)
     setShowNameSuggestions(false)
-    const feeDue = record.lateFeeDue ?? 0
-    const amountDue = Math.max(0, record.outstanding + feeDue - (record.advanceBalance ?? 0))
-    setLateFee(String(feeDue))
+    const amountDue = Math.max(0, record.outstanding + (feeDue ?? 0) - (record.advanceBalance ?? 0))
+    setLateFee(feeDue === undefined ? '' : String(feeDue))
     setAmount(amountDue.toFixed(2))
     setReference('')
     setAgent(record.agent)
@@ -323,6 +374,24 @@ function PaymentView({ onDraftCreated }: { onDraftCreated: (payment: CollectionP
       setAmount(Math.max(0, selectedRecord.outstanding + feeAmount - advanceBalance).toFixed(2))
     }
     setConfirm(false)
+    setNotice('')
+  }
+
+  function updatePaymentDateTime(value: string) {
+    setPaymentDateTime(value)
+    setConfirm(false)
+    if (!selectedRecord || !linkedApplication) return
+
+    const penalty = calculateOverduePenalty(
+      linkedApplication.interest.penaltyAmount,
+      linkedApplication.repayment.frequency,
+      selectedRecord.dueDate,
+      value.slice(0, 10),
+      linkedApplication.repayment.gracePeriod,
+      linkedApplication.repayment.customIntervalDays,
+    )
+    setLateFee(penalty ? String(penalty.amount) : '')
+    setAmount(Math.max(0, selectedRecord.outstanding + (penalty?.amount ?? 0) - advanceBalance).toFixed(2))
     setNotice('')
   }
 
@@ -458,7 +527,7 @@ function PaymentView({ onDraftCreated }: { onDraftCreated: (payment: CollectionP
       <div className="emi-payment-form__fields">
         <label className="emi-field emi-payment-date">
           <span>Date &amp; time *</span>
-          <input type="datetime-local" value={paymentDateTime} onChange={event => { setPaymentDateTime(event.target.value); setConfirm(false) }} />
+          <input type="datetime-local" value={paymentDateTime} onChange={event => updatePaymentDateTime(event.target.value)} />
         </label>
         <label className="emi-field emi-payment-amount">
           <span>Amount being collected (₹) *</span>
@@ -467,8 +536,19 @@ function PaymentView({ onDraftCreated }: { onDraftCreated: (payment: CollectionP
         </label>
         <label className="emi-field emi-payment-late-fee">
           <span>Late fee (₹)</span>
-          <input type="number" min="0" step="0.01" value={lateFee} onChange={event => updateLateFee(event.target.value)} />
-          <small>Change the fee to recalculate the suggested collection amount.</small>
+          <input
+            type="number"
+            min="0"
+            step="0.01"
+            value={linkedApplication ? penaltyCalculation?.amount.toFixed(2) ?? '' : lateFee}
+            readOnly={Boolean(linkedApplication)}
+            onChange={event => updateLateFee(event.target.value)}
+          />
+          <small>{linkedApplication
+            ? penaltyCalculation
+              ? `Automatic: ${penaltyCalculation.periods} full overdue ${getPenaltyPeriodLabel(linkedApplication)} × ${formatEmiMoney(linkedApplication.interest.penaltyAmount)} per period, after ${linkedApplication.repayment.gracePeriod} grace.`
+              : 'Unable to calculate the automatic penalty. Check the due date and saved grace period.'
+            : 'Change the fee to recalculate the suggested collection amount.'}</small>
         </label>
         <div className="emi-payment-secondary-fields">
           <label className="emi-field"><span>Payment method *</span><select value={method} onChange={event => { setMethod(event.target.value as PaymentMethod); setConfirm(false) }}><option value="Cash">Cash (Handover)</option>{['UPI', 'Bank Transfer', 'Cheque', 'Other'].map(item => <option key={item}>{item}</option>)}</select></label>
