@@ -1,17 +1,20 @@
 export type MemberRecord = {
   id: string
+  memberNumber: string
   firstName: string
   lastName: string
   guardianName: string
   dateOfBirth: string
   gender: string
+  maritalStatus?: string
   mobileNumber: string
+  alternateMobileNumber?: string
   email: string
+  photographReference: string | null
   registrationDate: string
+  branchId?: string
   branchName: string
   status: string
-  maritalStatus?: string
-  alternateMobile?: string
   createdBy?: string
   createdAt?: string
   villageTown?: string
@@ -24,33 +27,24 @@ export type MemberRecord = {
   residenceType?: string
   yearsAtAddress?: string
   presentAddress?: string
-  aadhaarNumber?: string
-  panNumber?: string
-  voterId?: string
-  nrlmId?: string
+  identityProofType?: string
+  identityProofNumberMasked?: string
+  nrlmIdMasked?: string
+  panMasked?: string
+  voterIdMasked?: string
+  kycDocumentReferences?: string[]
+  signatureReference?: string | null
+  addressProofFileReference?: string | null
+  idProofReference?: string | null
   nomineeName?: string
   nomineeMobile?: string
   nomineeAddress?: string
   accountHolder?: string
   bankName?: string
-  accountNumber?: string
+  bankAccountNumberMasked?: string
   ifscCode?: string
   accountType?: string
+  bankDocumentReference?: string
   bankVerification?: string
   internalRemarks?: string
-  documents?: Partial<Record<MemberDocumentKind, MemberDocument>>
-}
-
-export type MemberDocumentKind =
-  | 'photograph'
-  | 'profilePhoto'
-  | 'signature'
-  | 'addressProof'
-  | 'idProof'
-  | 'bankDocument'
-
-export type MemberDocument = {
-  name: string
-  type: string
-  dataUrl: string
 }

@@ -9,7 +9,7 @@
 .member-module-nav {
   position: sticky;
   top: 0;
-  z-index: 25;
+  z-index: 1;
   display: flex;
   align-items: center;
   gap: 5px;
@@ -112,6 +112,17 @@
   border-radius: 9px;
   background: #f5f9ff;
   color: #496381;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.member-directory__error {
+  margin-bottom: 14px;
+  padding: 11px 13px;
+  border: 1px solid #f0c9cc;
+  border-radius: 9px;
+  background: #fff5f5;
+  color: #a7333e;
   font-size: 11px;
   line-height: 1.5;
 }
@@ -222,6 +233,33 @@
 
 .member-directory__table-wrap {
   overflow-x: auto;
+}
+
+.member-directory__pagination {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 12px 16px;
+  border-top: 1px solid #e9eff7;
+  color: #74849c;
+  font-size: 11px;
+}
+
+.member-directory__pagination button {
+  min-height: 32px;
+  padding: 0 11px;
+  border: 1px solid #d6e1ef;
+  border-radius: 7px;
+  background: #fff;
+  color: #536782;
+  cursor: pointer;
+  font: inherit;
+}
+
+.member-directory__pagination button:disabled {
+  cursor: not-allowed;
+  opacity: .5;
 }
 
 .member-directory__table {
@@ -415,6 +453,20 @@
   font-size: 14px;
 }
 
+.member-profile__photo {
+  width: 52px;
+  height: 52px;
+  flex: 0 0 52px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.member-profile__photo-error {
+  margin: 12px 0 0;
+  color: #a7333e;
+  font-size: 11px;
+}
+
 .member-profile__id {
   color: #7a8aa3;
   font-size: 10px;
@@ -504,6 +556,11 @@
   margin-top: 20px;
 }
 
+.member-delete-dialog > p[role="alert"] {
+  margin-top: 10px;
+  color: #a7333e;
+}
+
 .micro-dashboard[data-theme="dark"] .member-directory {
   color: #dce8f8;
 }
@@ -520,6 +577,16 @@
 .micro-dashboard[data-theme="dark"] .member-profile__card {
   border-color: #273c5c;
   background: #122541;
+}
+
+.micro-dashboard[data-theme="dark"] .member-directory__pagination {
+  border-color: #273c5c;
+}
+
+.micro-dashboard[data-theme="dark"] .member-directory__pagination button {
+  border-color: #344967;
+  background: #0e1e35;
+  color: #c4d2e6;
 }
 
 .micro-dashboard[data-theme="dark"] .member-directory__table th {

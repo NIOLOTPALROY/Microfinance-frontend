@@ -58,6 +58,45 @@
   font-size: 11px;
 }
 
+.member-registration__branch-note {
+  align-self: center;
+  margin: 0;
+  color: #72819a;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.member-registration__error,
+.member-registration__success {
+  margin: 0;
+  padding: 11px 13px;
+  border-radius: 9px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.member-registration__error {
+  border: 1px solid #f0c9cc;
+  background: #fff5f5;
+  color: #a7333e;
+}
+
+.member-registration__success {
+  border: 1px solid #b9dfc7;
+  background: #f3fbf5;
+  color: #247043;
+}
+
+.member-registration__existing-image {
+  display: block;
+  width: min(100%, 220px);
+  max-height: 220px;
+  margin-bottom: 6px;
+  border: 1px solid #dce5f1;
+  border-radius: 8px;
+  object-fit: contain;
+}
+
 .member-registration__form {
   display: grid;
   gap: 16px;
@@ -316,6 +355,12 @@
   font-size: 12px;
   font-weight: 650;
   transition: transform .16s ease, box-shadow .16s ease;
+}
+
+.member-registration__reset:disabled,
+.member-registration__submit:disabled {
+  cursor: wait;
+  opacity: .7;
 }
 
 .member-registration__submit {
