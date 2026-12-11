@@ -37,6 +37,7 @@ type WorkflowFields = {
 
 export type PersonalLoanApplicationDraft = {
   loanType: 'Personal'
+  memberRecordId: string
   applicantName: string
   memberId: string
   mobileNumber: string
@@ -48,7 +49,7 @@ export type PersonalLoanApplicationDraft = {
   member: {
     registrationDate: string
     kycStatus: string
-    existingActiveLoans: number
+    existingActiveLoans?: number
     address: string
   }
   loan: {

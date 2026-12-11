@@ -14,7 +14,7 @@ type Props = {
     draft: PersonalLoanApplicationDraft,
     status: Extract<LoanApplicationStatus, 'Draft' | 'Pending Verification'>,
     existingId?: string,
-  ) => string
+  ) => Promise<string>
 }
 
 const personalLoanPages = [

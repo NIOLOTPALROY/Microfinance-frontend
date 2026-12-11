@@ -14,7 +14,7 @@ const stepDescriptions = [
   'Configure interest, fees and penalty conditions.',
   'Set the repayment schedule and instalment rounding.',
   'Capture guarantor information and verification status.',
-  'Review documents already saved to the selected member profile.',
+  'Review the selected member documents and any optional guarantor file metadata.',
   'Review all details before submitting the application.',
 ]
 
@@ -23,7 +23,7 @@ type Props = {
     draft: PersonalLoanApplicationDraft,
     status: Extract<LoanApplicationStatus, 'Draft' | 'Pending Verification'>,
     existingId?: string,
-  ) => string
+  ) => Promise<string>
 }
 
 type MemberDocumentEntry = {
@@ -249,6 +249,7 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
   } | null>(null)
   const [draftApplicationId, setDraftApplicationId] = useState<string | undefined>()
   const [submissionComplete, setSubmissionComplete] = useState(false)
+  const [isSaving, setIsSaving] = useState(false)
   const member = members.find(item => item.id === selectedMemberId) ?? null
   const memberName = member ? `${member.firstName} ${member.lastName}`.trim() : ''
   const memberAddress = member
@@ -436,8 +437,16 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
     })
   }
 
-  function saveApplication(status: Extract<LoanApplicationStatus, 'Draft' | 'Pending Verification'>) {
-    if (submissionComplete) return
+  async function saveApplication(status: Extract<LoanApplicationStatus, 'Draft' | 'Pending Verification'>) {
+    if (submissionComplete || isSaving) return
+    if (!member) {
+      setErrors(['Search for and select a member before saving this application.'])
+      setStep(0)
+      return
+    }
+    setIsSaving(true)
+    setErrors([])
+    setMessage('')
     const submittedAmount = amount
     const submittedRate = rate
     const submittedMethod = method
@@ -467,25 +476,25 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
     })
     const application: PersonalLoanApplicationDraft = {
       loanType: 'Personal',
+      memberRecordId: member.id,
       applicantName: formValue('member_name', memberName),
-      memberId: member?.id ?? '',
+      memberId: member.memberNumber,
       mobileNumber: formValue('mobile_number', member?.mobileNumber ?? ''),
       branch: formValue('branch', member?.branchName ?? ''),
       requestedAmount: submittedAmount,
-      purpose: formValue('loan_purpose', 'Working capital'),
+      purpose: formValue('loan_purpose', ''),
       applicationDate,
-      assignedEmployee: formValue('loan_officer', 'Priya Sen'),
+      assignedEmployee: formValue('loan_officer', 'Unassigned') || 'Unassigned',
       member: {
-        registrationDate: formValue('registration_date', member?.registrationDate ?? ''),
-        kycStatus: formValue('kyc_status', member?.status ?? ''),
-        existingActiveLoans: Number(formValue('existing_active_loans', '0')),
+        registrationDate: formValue('registration_date', member.registrationDate),
+        kycStatus: formValue('kyc_status', member.status),
         address: formValue('member_address', memberAddress),
       },
       loan: {
         product: formValue('loan_product', 'Micro Personal Loan'),
         duration: submittedDuration,
         durationUnit: getDurationUnit(submittedFrequency),
-        remarks: formValue('remarks', 'Application submitted for personal financing.'),
+        remarks: formValue('remarks', ''),
       },
       interest: {
         method: submittedMethod,
@@ -508,30 +517,38 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
         roundingMethod: submittedRoundingMethod,
       },
       guarantor: {
-        name: formValue('guarantor_name', 'Arup Roy'),
-        relationship: formValue('relationship', 'Spouse'),
-        mobileNumber: formValue('guarantor_mobile_number', '9800011223'),
-        address: formValue('address', '10 Lake View Road, Kolkata'),
-        identityVerificationStatus: formValue('identity_verification_status', 'Verified'),
+        name: formValue('guarantor_name', ''),
+        relationship: formValue('relationship', ''),
+        mobileNumber: formValue('guarantor_mobile_number', ''),
+        address: formValue('address', ''),
+        identityVerificationStatus: formValue('identity_verification_status', 'Pending'),
       },
       documents,
     }
-    const applicationId = onCreateApplication(application, status, draftApplicationId)
-    if (status === 'Draft') setDraftApplicationId(applicationId)
-    else setSubmissionComplete(true)
-    setErrors([])
-    setMessage(status === 'Draft' ? `Draft ${applicationId} saved in this dashboard session.` : `Application ${applicationId} submitted for verification.`)
+    try {
+      const applicationId = await onCreateApplication(application, status, draftApplicationId)
+      if (status === 'Draft') setDraftApplicationId(applicationId)
+      else setSubmissionComplete(true)
+      setMessage(status === 'Draft'
+        ? `Draft ${applicationId} saved on the server.`
+        : `Application ${applicationId} saved and submitted for verification.`)
+    } catch (error) {
+      setErrors([error instanceof Error ? error.message : 'Could not save the personal loan application.'])
+    } finally {
+      setIsSaving(false)
+    }
   }
 
   function submitApplication(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    saveApplication('Pending Verification')
+    void saveApplication('Pending Verification')
   }
 
   function next() {
     const nextErrors: string[] = []
     if (step === 0 && !member) nextErrors.push('Search for and select a member before continuing.')
-    if (step === 1 && (!Number.isFinite(amount) || amount < 1000)) nextErrors.push('Loan amount must be at least ₹1,000.')
+    if (step === 1 && (!Number.isFinite(amount) || amount < 1000 || amount > 999999999999.99)) nextErrors.push('Loan amount must be between ₹1,000 and ₹999,999,999,999.99.')
+    if (step === 1 && !formValue('loan_purpose', '').trim()) nextErrors.push('Enter the purpose of the loan.')
     if (step === 1 && (!Number.isInteger(duration) || duration < 1)) nextErrors.push(`Loan duration must be a whole number of at least one ${getDurationUnit(frequency).toLowerCase().replace(/s$/, '')}.`)
     if (step === 1 && frequency === 'Custom' && (!Number.isInteger(customIntervalDays) || customIntervalDays < 1)) nextErrors.push('Custom collection interval must be a whole number of at least one day.')
     if (step === 2 && (!Number.isFinite(rate) || rate < 0)) nextErrors.push('Interest rate must be a valid non-negative amount.')
@@ -584,18 +601,18 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
       ? `${formatLoanCurrency(penaltyAmount)} per overdue ${getPenaltyPeriodLabel(frequency, customIntervalDays)}`
       : 'No penalty'],
     ['Application date', applicationDate],
-    ['Assigned loan officer', formValue('loan_officer', 'Priya Sen')],
+    ['Assigned loan officer', formValue('loan_officer', 'Unassigned') || 'Unassigned'],
     ['First repayment date', firstRepaymentDate],
     ['Grace period', `${gracePeriodDays} days`],
     ['Non-working day adjustment', nonWorkingDayAdjustment],
     ['Instalment rounding', roundingMethod],
-    ['Guarantor', formValue('guarantor_name', 'Arup Roy')],
-    ['Guarantor relationship', formValue('relationship', 'Spouse')],
-    ['Guarantor mobile', formValue('guarantor_mobile_number', '9800011223')],
-    ['Guarantor address', formValue('address', '10 Lake View Road, Kolkata')],
-    ['Guarantor verification', formValue('identity_verification_status', 'Verified')],
-    ['Remarks', formValue('remarks', 'Application submitted for personal financing.')],
-    ['Supporting documents', documents.length ? documents.map(document => document.name).join(', ') : 'None uploaded'],
+    ['Guarantor', formValue('guarantor_name', '')],
+    ['Guarantor relationship', formValue('relationship', '')],
+    ['Guarantor mobile', formValue('guarantor_mobile_number', '')],
+    ['Guarantor address', formValue('address', '')],
+    ['Guarantor verification', formValue('identity_verification_status', 'Pending')],
+    ['Remarks', formValue('remarks', '')],
+    ['Supporting document file names', documents.length ? documents.map(document => document.name).join(', ') : 'None selected'],
   ]
   const summarySections = [
     { title: 'Applicant & member', items: summaryItems.slice(0, 7) },
@@ -727,7 +744,7 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
               <section className="loan-details-section">
                 <h3>Repayment Configuration</h3>
                 <div className="loan-form-grid">
-                  <label className="loan-span-2">Loan Amount (₹)<input name="requested_amount" type="number" min="1000" value={amountInput} onChange={event => setAmountInput(event.target.value)} /></label>
+                  <label className="loan-span-2">Loan Amount (₹)<input name="requested_amount" type="number" min="1000" max="999999999999.99" value={amountInput} onChange={event => setAmountInput(event.target.value)} /></label>
                   <label>Collection Frequency<select name="repayment_frequency" value={frequency} onChange={event => setFrequency(event.target.value as RepaymentFrequency)}><option>Daily</option><option>Weekly</option><option>Fortnightly</option><option>Monthly</option><option>Custom</option></select></label>
                   <label className="loan-duration-field">Loan Duration
                     <span className="loan-duration-input">
@@ -753,8 +770,8 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
                 <h3>Additional Details</h3>
                 <div className="loan-form-grid">
                   <label>Application Date<input name="application_date" type="date" value={applicationDate} onChange={event => setApplicationDate(event.target.value)} /></label>
-                  <label>Loan Officer<select name="loan_officer"><option>Priya Sen</option><option>Amit Paul</option><option>Debjani Roy</option></select></label>
-                  <label className="loan-span-2">Remarks<textarea name="remarks" defaultValue="Application submitted for personal financing." /></label>
+                  <label>Loan Officer<select name="loan_officer"><option value="">Unassigned</option></select></label>
+                  <label className="loan-span-2">Remarks<textarea name="remarks" /></label>
                 </div>
               </section>
             </div>
@@ -831,18 +848,18 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
                   <div><h3>Guarantor information</h3><p>Add a contact who can support this application if needed.</p></div>
                 </header>
                 <div className="loan-form-grid">
-                  {field('Guarantor Name', 'Arup Roy')}
-                  <label>Relationship<select name="relationship"><option>Spouse</option><option>Parent</option><option>Sibling</option><option>Friend</option></select></label>
-                  {field('Guarantor Mobile Number', '9800011223')}
-                  {field('Address', '10 Lake View Road, Kolkata')}
-                  <label>Identity Verification Status<select name="identity_verification_status"><option>Verified</option><option>Pending</option></select></label>
+                  {field('Guarantor Name', '')}
+                  <label>Relationship<select name="relationship"><option value="">Select relationship</option><option>Spouse</option><option>Parent</option><option>Sibling</option><option>Friend</option></select></label>
+                  {field('Guarantor Mobile Number', '')}
+                  {field('Address', '')}
+                  <label>Identity Verification Status<select name="identity_verification_status"><option>Pending</option><option>Verified</option></select></label>
                   <label className="loan-span-2">Additional Guarantor Documents<input name="supporting_documents" type="file" multiple /></label>
                 </div>
               </section>
               <aside className="loan-guarantor-note">
                 <span>GUARANTOR CHECKLIST</span>
                 <strong>Confirm the contact details</strong>
-                <p>Make sure the guarantor knows about the application and that the phone number and address are current.</p>
+                <p>Confirm the guarantor details before saving. Selected files are recorded as metadata only; the file contents are not uploaded.</p>
                 <div><span>Identity verification</span><b>Required before approval</b></div>
               </aside>
             </div>
@@ -875,7 +892,7 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
                   })}
                 </div>
               )}
-              {documents.length > 0 && <p className="loan-documents-note">{documents.length} optional guarantor document{documents.length === 1 ? '' : 's'} attached.</p>}
+              {documents.length > 0 && <p className="loan-documents-note">{documents.length} optional guarantor file name{documents.length === 1 ? '' : 's'} selected. File contents are not uploaded.</p>}
             </div>
           )}
 
@@ -963,8 +980,8 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
             <button type="button" className="loan-secondary" disabled={step === 0} onClick={previous}><ArrowLeft size={15} /> Previous</button>
             {step === 6 ? (
               <div>
-                <button type="button" className="loan-secondary" onClick={() => saveApplication('Draft')}>Save as Draft</button>
-                <button type="submit" className="loan-primary" disabled={submissionComplete}>Submit Application</button>
+                <button type="button" className="loan-secondary" disabled={isSaving || submissionComplete} onClick={() => void saveApplication('Draft')}>{isSaving ? 'Saving…' : 'Save as Draft'}</button>
+                <button type="submit" className="loan-primary" disabled={isSaving || submissionComplete}>{isSaving ? 'Submitting…' : 'Submit Application'}</button>
               </div>
             ) : (
               <button type="button" className="loan-primary" onClick={next}>Next Step <ArrowRight size={15} /></button>
