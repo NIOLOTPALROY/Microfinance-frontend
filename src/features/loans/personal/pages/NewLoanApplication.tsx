@@ -1,6 +1,7 @@
-import { useState, type ChangeEvent, type FormEvent } from 'react'
-import { ArrowLeft, ArrowRight, Check, UploadCloud } from 'lucide-react'
-import { demoMembers } from '../data/demoPersonalLoans'
+import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
+import { ArrowLeft, ArrowRight, Check, FileText } from 'lucide-react'
+import memberService from '../../../members/services/memberService'
+import type { MemberRecord } from '../../../members/types'
 import { LoanPageHeader } from '../components/LoanPageHeader'
 import { calculateLoan, type InterestMethod, type RepaymentFrequency } from '../utils/loanCalculations'
 import { formatLoanCurrency } from '../utils/loanFormatting'
@@ -13,7 +14,7 @@ const stepDescriptions = [
   'Configure interest, fees and penalty conditions.',
   'Set the repayment schedule and instalment rounding.',
   'Capture guarantor information and verification status.',
-  'Upload the required supporting documents.',
+  'Review documents already saved to the selected member profile.',
   'Review all details before submitting the application.',
 ]
 
@@ -23,6 +24,11 @@ type Props = {
     status: Extract<LoanApplicationStatus, 'Draft' | 'Pending Verification'>,
     existingId?: string,
   ) => string
+}
+
+type MemberDocumentEntry = {
+  label: string
+  key: string
 }
 
 function getDurationUnit(frequency: RepaymentFrequency) {
@@ -35,6 +41,39 @@ function getDurationUnit(frequency: RepaymentFrequency) {
 function getPenaltyPeriodLabel(frequency: RepaymentFrequency, customIntervalDays: number) {
   if (frequency === 'Custom') return customIntervalDays > 0 ? `${customIntervalDays}-day period` : 'custom collection period'
   return getDurationUnit(frequency).replace(/s$/, '').toLowerCase()
+}
+
+function getTodayDate() {
+  const date = new Date()
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
+
+function getNextRepaymentDate(applicationDate: string, frequency: RepaymentFrequency, customIntervalDays: number) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(applicationDate)
+  if (!match) return ''
+
+  const year = Number(match[1])
+  const month = Number(match[2])
+  const day = Number(match[3])
+  const date = new Date(year, month - 1, day)
+  if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) return ''
+
+  if (frequency === 'Monthly') {
+    const targetMonth = month
+    const targetYear = year + Math.floor(targetMonth / 12)
+    const normalizedMonth = targetMonth % 12
+    const lastDay = new Date(targetYear, normalizedMonth + 1, 0).getDate()
+    date.setFullYear(targetYear, normalizedMonth, Math.min(day, lastDay))
+  } else {
+    const intervalDays = frequency === 'Daily' ? 1
+      : frequency === 'Weekly' ? 7
+        : frequency === 'Fortnightly' ? 14
+          : customIntervalDays
+    if (!Number.isInteger(intervalDays) || intervalDays < 1) return ''
+    date.setDate(date.getDate() + intervalDays)
+  }
+
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 }
 
 function getInstallmentCount(duration: number, frequency: RepaymentFrequency, customIntervalDays: number) {
@@ -183,10 +222,17 @@ function formatInstalmentPrincipal(value: number) {
 
 export default function NewLoanApplication({ onCreateApplication }: Props) {
   const [step, setStep] = useState(0)
-  const [memberId, setMemberId] = useState(demoMembers[0].id)
+  const [members, setMembers] = useState<MemberRecord[]>([])
+  const [membersLoading, setMembersLoading] = useState(true)
+  const [membersError, setMembersError] = useState('')
+  const [memberSearch, setMemberSearch] = useState('')
+  const [selectedMemberId, setSelectedMemberId] = useState('')
+  const [memberPhoto, setMemberPhoto] = useState<{ memberId: string; url: string } | null>(null)
+  const [memberPhotoError, setMemberPhotoError] = useState<{ memberId: string; message: string } | null>(null)
   const [amountInput, setAmountInput] = useState('0')
   const [durationInput, setDurationInput] = useState('0')
   const [rateInput, setRateInput] = useState('0')
+  const [applicationDate, setApplicationDate] = useState(getTodayDate)
   const [penaltyAmountInput, setPenaltyAmountInput] = useState('0')
   const [gracePeriodDaysInput, setGracePeriodDaysInput] = useState('0')
   const [method, setMethod] = useState<InterestMethod>('Flat')
@@ -196,9 +242,49 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
   const [message, setMessage] = useState('')
   const [formValues, setFormValues] = useState<Record<string, string>>({})
   const [documents, setDocuments] = useState<LoanDocument[]>([])
+  const [memberDocumentState, setMemberDocumentState] = useState<{
+    memberId: string
+    documentSetKey: string
+    urls: Record<string, { url?: string; error?: string }>
+  } | null>(null)
   const [draftApplicationId, setDraftApplicationId] = useState<string | undefined>()
   const [submissionComplete, setSubmissionComplete] = useState(false)
-  const member = demoMembers.find(item => item.id === memberId) ?? demoMembers[0]
+  const member = members.find(item => item.id === selectedMemberId) ?? null
+  const memberName = member ? `${member.firstName} ${member.lastName}`.trim() : ''
+  const memberAddress = member
+    ? [member.presentAddress, member.villageTown, member.district, member.state, member.pinCode].filter(Boolean).join(', ')
+    : ''
+  const memberDocuments = useMemo<MemberDocumentEntry[]>(() => {
+    if (!member) return []
+    const entries: MemberDocumentEntry[] = [
+      ...(member.signatureReference ? [{ label: 'Signature', key: member.signatureReference }] : []),
+      ...(member.addressProofFileReference ? [{ label: 'Address Proof', key: member.addressProofFileReference }] : []),
+      ...(member.idProofReference ? [{ label: 'ID Proof', key: member.idProofReference }] : []),
+      ...(member.kycDocumentReferences ?? []).map((key, index) => ({ label: `Additional KYC Document ${index + 1}`, key })),
+    ]
+    return entries.filter((entry, index) => entries.findIndex(candidate => candidate.key === entry.key) === index)
+  }, [member])
+  const memberDocumentSetKey = memberDocuments.map(document => document.key).join('|')
+  const memberDocumentUrls = memberDocumentState && memberDocumentState.memberId === member?.id && memberDocumentState.documentSetKey === memberDocumentSetKey
+    ? memberDocumentState.urls
+    : {}
+  const memberDocumentsLoading = memberDocuments.length > 0 && Object.keys(memberDocumentUrls).length === 0
+  const memberPhotoUrl = member && memberPhoto?.memberId === member.id && memberPhotoError?.memberId !== member.id
+    ? memberPhoto.url
+    : ''
+  const selectedMemberPhotoError = member && memberPhotoError?.memberId === member.id ? memberPhotoError.message : ''
+  const matchingMembers = useMemo(() => {
+    const query = memberSearch.trim().toLocaleLowerCase()
+    if (!query) return []
+    const phoneQuery = query.replace(/\D/g, '')
+    return members.filter(item => (
+      `${item.id} ${item.memberNumber} ${item.firstName} ${item.lastName} ${item.mobileNumber} ${item.alternateMobileNumber ?? ''}`
+        .toLocaleLowerCase()
+        .includes(query)
+      || (phoneQuery.length >= 3 && [item.mobileNumber, item.alternateMobileNumber ?? '']
+        .some(phone => phone.replace(/\D/g, '').includes(phoneQuery)))
+    )).slice(0, 8)
+  }, [memberSearch, members])
   const amount = Number(amountInput)
   const duration = Number(durationInput)
   const rate = Number(rateInput)
@@ -206,11 +292,11 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
   const gracePeriodDays = Number(gracePeriodDaysInput)
   const customIntervalDays = Number(customIntervalDaysInput)
   const processingFee = Number(formValues.processing_fee ?? '0')
-  const insuranceCharge = Number(formValues.insurance_charge ?? '850')
+  const insuranceCharge = Number(formValues.insurance_charge ?? '0')
   const otherCharges = Number(formValues.other_charges ?? '0')
-  const firstRepaymentDate = formValues.first_repayment_date ?? '2027-01-08'
+  const firstRepaymentDate = getNextRepaymentDate(applicationDate, frequency, customIntervalDays)
   const roundingMethod = formValues.instalment_rounding_method ?? 'Nearest rupee'
-  const nonWorkingDayAdjustment = formValues.non_working_day_adjustment ?? 'Next working day'
+  const nonWorkingDayAdjustment = formValues.non_working_day_adjustment ?? 'No adjustment'
   const numberOfInstalments = getInstallmentCount(duration, frequency, customIntervalDays)
   const collectionAssumption = frequency === 'Daily'
     ? 'assuming daily collection on every calendar day'
@@ -237,6 +323,89 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
     nonWorkingDayAdjustment,
   })
 
+  useEffect(() => {
+    const controller = new AbortController()
+    async function loadMembers() {
+      setMembersLoading(true)
+      setMembersError('')
+      try {
+        const firstPage = await memberService.listMembers(1, 100, controller.signal)
+        const allMembers = [...firstPage.members]
+        for (let firstPageNumber = 2; firstPageNumber <= firstPage.totalPages; firstPageNumber += 5) {
+          const pageNumbers = Array.from(
+            { length: Math.min(5, firstPage.totalPages - firstPageNumber + 1) },
+            (_, index) => firstPageNumber + index,
+          )
+          const pages = await Promise.all(pageNumbers.map(pageNumber => (
+            memberService.listMembers(pageNumber, 100, controller.signal)
+          )))
+          allMembers.push(...pages.flatMap(page => page.members))
+        }
+        if (!controller.signal.aborted) setMembers(allMembers)
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          setMembersError(error instanceof Error ? error.message : 'Could not load members.')
+        }
+      } finally {
+        if (!controller.signal.aborted) setMembersLoading(false)
+      }
+    }
+
+    void loadMembers()
+    return () => controller.abort()
+  }, [])
+
+  useEffect(() => {
+    if (!member?.photographReference) return
+
+    let active = true
+    memberService.getMemberFileUrl(member.id, member.photographReference)
+      .then(url => {
+        if (active) {
+          setMemberPhoto({ memberId: member.id, url })
+          setMemberPhotoError(current => current?.memberId === member.id ? null : current)
+        }
+      })
+      .catch(error => {
+        if (active) {
+          setMemberPhotoError({
+            memberId: member.id,
+            message: error instanceof Error ? error.message : 'Could not load the member photo.',
+          })
+        }
+      })
+
+    return () => {
+      active = false
+    }
+  }, [member?.id, member?.photographReference])
+
+  useEffect(() => {
+    let active = true
+    if (!member || memberDocuments.length === 0) return () => { active = false }
+
+    void Promise.all(memberDocuments.map(async document => {
+      try {
+        return [document.key, { url: await memberService.getMemberFileUrl(member.id, document.key) }] as const
+      } catch (error) {
+        return [document.key, {
+          error: error instanceof Error ? error.message : `Could not load ${document.label.toLowerCase()}.`,
+        }] as const
+      }
+    })).then(results => {
+      if (!active) return
+      setMemberDocumentState({
+        memberId: member.id,
+        documentSetKey: memberDocuments.map(document => document.key).join('|'),
+        urls: Object.fromEntries(results),
+      })
+    })
+
+    return () => {
+      active = false
+    }
+  }, [member, memberDocuments])
+
   function captureFormChange(event: ChangeEvent<HTMLFormElement>) {
     const target = event.target
     if (!(target instanceof HTMLInputElement || target instanceof HTMLSelectElement || target instanceof HTMLTextAreaElement) || !target.name) return
@@ -255,6 +424,18 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
     return formValues[name] ?? fallback
   }
 
+  function selectMember(selectedMember: MemberRecord) {
+    setSelectedMemberId(selectedMember.id)
+    setMemberSearch(`${selectedMember.memberNumber} — ${selectedMember.firstName} ${selectedMember.lastName} · ${selectedMember.mobileNumber}`)
+    setFormValues(current => {
+      const next = { ...current }
+      for (const name of ['member_name', 'mobile_number', 'branch', 'registration_date', 'kyc_status', 'member_address']) {
+        delete next[name]
+      }
+      return next
+    })
+  }
+
   function saveApplication(status: Extract<LoanApplicationStatus, 'Draft' | 'Pending Verification'>) {
     if (submissionComplete) return
     const submittedAmount = amount
@@ -266,9 +447,9 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
     const submittedCustomIntervalDays = customIntervalDays
     const submittedNumberOfInstalments = getInstallmentCount(submittedDuration, submittedFrequency, submittedCustomIntervalDays)
     const submittedFees = Number(formValue('processing_fee', '0'))
-    const submittedInsurance = Number(formValue('insurance_charge', '850'))
+    const submittedInsurance = Number(formValue('insurance_charge', '0'))
     const submittedOtherCharges = Number(formValue('other_charges', '0'))
-    const submittedFirstRepaymentDate = formValue('first_repayment_date', '2027-01-08')
+    const submittedFirstRepaymentDate = firstRepaymentDate
     const submittedRoundingMethod = formValue('instalment_rounding_method', 'Nearest rupee')
     const submittedNonWorkingDayAdjustment = formValue('non_working_day_adjustment', 'Next working day')
     const submittedCalculation = calculateApplicationRepayment({
@@ -286,19 +467,19 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
     })
     const application: PersonalLoanApplicationDraft = {
       loanType: 'Personal',
-      applicantName: formValue('member_name', member.name),
-      memberId: formValue('member_id', member.id),
-      mobileNumber: formValue('mobile_number', member.mobile),
-      branch: formValue('branch', member.branch),
+      applicantName: formValue('member_name', memberName),
+      memberId: member?.id ?? '',
+      mobileNumber: formValue('mobile_number', member?.mobileNumber ?? ''),
+      branch: formValue('branch', member?.branchName ?? ''),
       requestedAmount: submittedAmount,
       purpose: formValue('loan_purpose', 'Working capital'),
-      applicationDate: formValue('application_date', '2026-12-03'),
+      applicationDate,
       assignedEmployee: formValue('loan_officer', 'Priya Sen'),
       member: {
-        registrationDate: formValue('registration_date', member.registration),
-        kycStatus: formValue('kyc_status', member.kyc),
-        existingActiveLoans: Number(formValue('existing_active_loans', String(member.activeLoans))),
-        address: formValue('member_address', member.address),
+        registrationDate: formValue('registration_date', member?.registrationDate ?? ''),
+        kycStatus: formValue('kyc_status', member?.status ?? ''),
+        existingActiveLoans: Number(formValue('existing_active_loans', '0')),
+        address: formValue('member_address', memberAddress),
       },
       loan: {
         product: formValue('loan_product', 'Micro Personal Loan'),
@@ -349,10 +530,11 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
 
   function next() {
     const nextErrors: string[] = []
+    if (step === 0 && !member) nextErrors.push('Search for and select a member before continuing.')
     if (step === 1 && (!Number.isFinite(amount) || amount < 1000)) nextErrors.push('Loan amount must be at least ₹1,000.')
     if (step === 1 && (!Number.isInteger(duration) || duration < 1)) nextErrors.push(`Loan duration must be a whole number of at least one ${getDurationUnit(frequency).toLowerCase().replace(/s$/, '')}.`)
     if (step === 1 && frequency === 'Custom' && (!Number.isInteger(customIntervalDays) || customIntervalDays < 1)) nextErrors.push('Custom collection interval must be a whole number of at least one day.')
-    if (step === 2 && (!Number.isFinite(rate) || rate <= 0 || rate > 36)) nextErrors.push('Interest rate must be between 1% and 36%.')
+    if (step === 2 && (!Number.isFinite(rate) || rate < 0)) nextErrors.push('Interest rate must be a valid non-negative amount.')
     if (step === 2 && [processingFee, insuranceCharge, otherCharges].some(value => !Number.isFinite(value) || value < 0)) nextErrors.push('Fees and charges must be zero or a positive amount.')
     if (step === 2 && (!penaltyAmountInput.trim() || !Number.isFinite(penaltyAmount) || penaltyAmount < 0)) nextErrors.push('Penalty amount must be zero or a positive amount.')
     if (step === 3 && !getInstallmentDate(firstRepaymentDate, frequency, 0, customIntervalDays, nonWorkingDayAdjustment)) nextErrors.push('Enter a valid first repayment date.')
@@ -375,14 +557,13 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
 
   const totalFees = processingFee + insuranceCharge + otherCharges
   const summaryItems: Array<[string, string]> = [
-    ['Applicant', formValue('member_name', member.name)],
-    ['Member ID', memberId],
-    ['Mobile number', formValue('mobile_number', member.mobile)],
-    ['Branch', formValue('branch', member.branch)],
-    ['Registration date', formValue('registration_date', member.registration)],
-    ['KYC status', formValue('kyc_status', member.kyc)],
-    ['Existing active loans', formValue('existing_active_loans', String(member.activeLoans))],
-    ['Member address', formValue('member_address', member.address)],
+    ['Applicant', formValue('member_name', memberName)],
+    ['Member ID', member?.memberNumber ?? ''],
+    ['Mobile number', formValue('mobile_number', member?.mobileNumber ?? '')],
+    ['Branch', formValue('branch', member?.branchName ?? '')],
+    ['Registration date', formValue('registration_date', member?.registrationDate ?? '')],
+    ['Member status', formValue('kyc_status', member?.status ?? '')],
+    ['Member address', formValue('member_address', memberAddress)],
     ['Product', formValue('loan_product', 'Micro Personal Loan')],
     ['Loan purpose', formValue('loan_purpose', 'Working capital')],
     ['Requested principal', formatLoanCurrency(amount)],
@@ -402,7 +583,7 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
     ['Penalty rule', penaltyAmount > 0
       ? `${formatLoanCurrency(penaltyAmount)} per overdue ${getPenaltyPeriodLabel(frequency, customIntervalDays)}`
       : 'No penalty'],
-    ['Application date', formValue('application_date', '2026-12-03')],
+    ['Application date', applicationDate],
     ['Assigned loan officer', formValue('loan_officer', 'Priya Sen')],
     ['First repayment date', firstRepaymentDate],
     ['Grace period', `${gracePeriodDays} days`],
@@ -416,7 +597,13 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
     ['Remarks', formValue('remarks', 'Application submitted for personal financing.')],
     ['Supporting documents', documents.length ? documents.map(document => document.name).join(', ') : 'None uploaded'],
   ]
-
+  const summarySections = [
+    { title: 'Applicant & member', items: summaryItems.slice(0, 7) },
+    { title: 'Loan terms', items: summaryItems.slice(7, 15) },
+    { title: 'Estimated repayment & charges', items: summaryItems.slice(15, 24) },
+    { title: 'Repayment schedule settings', items: summaryItems.slice(24, 30) },
+    { title: 'Guarantor & application notes', items: summaryItems.slice(30) },
+  ]
   return (
     <>
       <LoanPageHeader
@@ -446,32 +633,85 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
               <h2>{steps[step]}</h2>
               <p>{stepDescriptions[step]}</p>
             </div>
-            {step === 0 && <span className="loan-member-status">KYC Verified</span>}
+            {step === 0 && <span className="loan-member-status">{member?.status ?? 'Select a member'}</span>}
           </div>
 
           {step === 0 && (
-            <div className="loan-form-grid" key={memberId}>
-              <label>Existing Member ID
-                <select name="member_id" value={memberId} onChange={event => {
-                  setMemberId(event.target.value)
-                  setFormValues(current => {
-                    const next = { ...current }
-                    for (const name of ['member_name', 'mobile_number', 'branch', 'registration_date', 'kyc_status', 'existing_active_loans', 'member_address']) {
-                      delete next[name]
+            <div className="loan-form-grid" key={member?.id ?? 'member-search'}>
+              <label className="loan-span-2">Search member by ID, name, or phone number
+                <input
+                  type="search"
+                  value={memberSearch}
+                  onChange={event => {
+                    setMemberSearch(event.target.value)
+                    setSelectedMemberId('')
+                    setFormValues(current => {
+                      const next = { ...current }
+                      for (const name of ['member_name', 'mobile_number', 'branch', 'registration_date', 'kyc_status', 'member_address']) {
+                        delete next[name]
+                      }
+                      return next
+                    })
+                  }}
+                  onKeyDown={event => {
+                    if (event.key === 'Enter' && matchingMembers[0]) {
+                      event.preventDefault()
+                      selectMember(matchingMembers[0])
                     }
-                    return next
-                  })
-                }}>
-                  {demoMembers.map(item => <option key={item.id} value={item.id}>{item.id} — {item.name}</option>)}
-                </select>
+                  }}
+                  placeholder="Enter member ID, name, or phone number"
+                  aria-label="Search member by ID, name, or phone number"
+                  aria-expanded={matchingMembers.length > 0}
+                  aria-controls="loan-member-search-results"
+                />
               </label>
-              {field('Member Name', member.name)}
-              {field('Mobile Number', member.mobile)}
-              {field('Branch', member.branch)}
-              {field('Registration Date', member.registration)}
-              {field('KYC Status', member.kyc)}
-              {field('Existing Active Loans', String(member.activeLoans))}
-              {field('Member Address', member.address)}
+              {membersLoading && <p className="loan-member-search-message" role="status">Loading registered members…</p>}
+              {membersError && <p className="loan-member-search-message loan-member-search-message--error" role="alert">{membersError}</p>}
+              {!member && !membersLoading && !membersError && memberSearch.trim() && matchingMembers.length === 0 && (
+                <p className="loan-member-search-message">No member matches that ID, name, or phone number.</p>
+              )}
+              {matchingMembers.length > 0 && (
+                <div className="loan-member-search-results loan-span-2" id="loan-member-search-results" role="listbox" aria-label="Matching members">
+                  {matchingMembers.map(item => (
+                    <button
+                      type="button"
+                      key={item.id}
+                      role="option"
+                      aria-selected={item.id === selectedMemberId}
+                      onClick={() => selectMember(item)}
+                    >
+                      <strong>{item.firstName} {item.lastName}</strong>
+                      <span>{item.memberNumber} · {item.mobileNumber} · {item.branchName}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {member && (
+                <section className="loan-member-profile loan-span-2" aria-label="Selected member profile">
+                  <div className="loan-member-profile__avatar">
+                    {memberPhotoUrl
+                      ? <img src={memberPhotoUrl} alt={`${memberName} profile`} onError={() => setMemberPhotoError({ memberId: member.id, message: 'Could not display the member photo.' })} />
+                      : <span aria-hidden="true">{member.firstName.slice(0, 1)}{member.lastName.slice(0, 1)}</span>}
+                  </div>
+                  <div className="loan-member-profile__content">
+                    <header>
+                      <div>
+                        <span>SELECTED MEMBER</span>
+                        <h3>{memberName}</h3>
+                        <p>{member.memberNumber}</p>
+                      </div>
+                      <span className="loan-member-profile__status">{member.status}</span>
+                    </header>
+                    <dl>
+                      <div><dt>Phone</dt><dd>{member.mobileNumber || '—'}</dd></div>
+                      <div><dt>Branch</dt><dd>{member.branchName || '—'}</dd></div>
+                      <div><dt>Registered</dt><dd>{member.registrationDate || '—'}</dd></div>
+                      <div className="loan-member-profile__address"><dt>Address</dt><dd>{memberAddress || '—'}</dd></div>
+                    </dl>
+                    {selectedMemberPhotoError && <small className="loan-member-profile__photo-error">{selectedMemberPhotoError}</small>}
+                  </div>
+                </section>
+              )}
             </div>
           )}
 
@@ -512,7 +752,7 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
               <section className="loan-details-section">
                 <h3>Additional Details</h3>
                 <div className="loan-form-grid">
-                  <label>Application Date<input name="application_date" type="date" defaultValue="2026-12-03" /></label>
+                  <label>Application Date<input name="application_date" type="date" value={applicationDate} onChange={event => setApplicationDate(event.target.value)} /></label>
                   <label>Loan Officer<select name="loan_officer"><option>Priya Sen</option><option>Amit Paul</option><option>Debjani Roy</option></select></label>
                   <label className="loan-span-2">Remarks<textarea name="remarks" defaultValue="Application submitted for personal financing." /></label>
                 </div>
@@ -521,57 +761,172 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
           )}
 
           {step === 2 && (
-            <div className="loan-form-grid">
-              <label>Interest Method<select name="interest_method" value={method} onChange={event => setMethod(event.target.value as InterestMethod)}><option>Flat</option><option>Reducing Balance</option></select></label>
-              <label>Annual Interest Rate<input name="annual_interest_rate" type="number" min="0" step="0.01" value={rateInput} onChange={event => setRateInput(event.target.value)} /></label>
-              <label>Processing Fee (₹)<input name="processing_fee" type="number" min="0" step="0.01" defaultValue="0" /></label>
-              <label>Insurance Charge (₹)<input name="insurance_charge" type="number" min="0" step="0.01" defaultValue="850" /></label>
-              <label>Other Charges (₹)<input name="other_charges" type="number" min="0" step="0.01" defaultValue="0" /></label>
-              <label className="loan-span-2">Penalty amount per overdue period (₹)
-                <input name="penalty_amount" type="number" min="0" step="0.01" value={penaltyAmountInput} onChange={event => setPenaltyAmountInput(event.target.value)} />
-                <small>Charged once for each full {getPenaltyPeriodLabel(frequency, customIntervalDays)} elapsed after an instalment's grace period.</small>
-              </label>
+            <div className="loan-step-layout">
+              <section className="loan-step-panel">
+                <header className="loan-step-panel__heading">
+                  <span>03</span>
+                  <div><h3>Interest &amp; charges</h3><p>Choose how interest is calculated and enter applicable fees.</p></div>
+                </header>
+                <div className="loan-form-grid">
+                  <label>Interest Method<select name="interest_method" value={method} onChange={event => setMethod(event.target.value as InterestMethod)}><option>Flat</option><option>Reducing Balance</option></select></label>
+                  <label>Annual Interest Rate (%)<input name="annual_interest_rate" type="number" min="0" step="0.01" value={rateInput} onChange={event => setRateInput(event.target.value)} /></label>
+                  <label>Processing Fee (₹)<input name="processing_fee" type="number" min="0" step="0.01" defaultValue="0" /></label>
+                  <label>Insurance Charge (₹)<input name="insurance_charge" type="number" min="0" step="0.01" defaultValue="0" /></label>
+                  <label className="loan-span-2">Other Charges (₹)<input name="other_charges" type="number" min="0" step="0.01" defaultValue="0" /></label>
+                  <label className="loan-span-2">Penalty amount per overdue period (₹)
+                    <input name="penalty_amount" type="number" min="0" step="0.01" value={penaltyAmountInput} onChange={event => setPenaltyAmountInput(event.target.value)} />
+                    <small>Charged once for each full {getPenaltyPeriodLabel(frequency, customIntervalDays)} elapsed after an instalment's grace period.</small>
+                  </label>
+                </div>
+              </section>
+              <aside className="loan-live-estimate">
+                <span>LIVE ESTIMATE</span>
+                <p>Estimated instalment</p>
+                <strong>{formatLoanCurrency(result.instalment)}</strong>
+                <dl>
+                  <div><dt>Interest method</dt><dd>{method}</dd></div>
+                  <div><dt>Total interest</dt><dd>{formatLoanCurrency(result.totalInterest)}</dd></div>
+                  <div><dt>Total repayment</dt><dd>{formatLoanCurrency(result.totalRepayment)}</dd></div>
+                  <div><dt>Fees &amp; charges</dt><dd>{formatLoanCurrency(totalFees)}</dd></div>
+                  <div><dt>Net disbursement</dt><dd>{formatLoanCurrency(result.netDisbursement)}</dd></div>
+                </dl>
+                <small>Estimate updates from the loan amount and repayment terms entered.</small>
+              </aside>
             </div>
           )}
 
           {step === 3 && (
-            <div className="loan-form-grid">
-              <label>First Repayment Date<input type="date" name="first_repayment_date" defaultValue="2027-01-08" /></label>
-              <label>Grace Period (days)<input name="grace_period" type="number" min="0" step="1" value={gracePeriodDaysInput} onChange={event => setGracePeriodDaysInput(event.target.value)} /></label>
-              <label>Non-working Day Adjustment<select name="non_working_day_adjustment"><option>Next working day</option><option>Previous working day</option><option>No adjustment</option></select></label>
-              <label>Instalment Rounding Method<select name="instalment_rounding_method"><option>Nearest rupee</option><option>Round up</option><option>Round down</option></select></label>
+            <div className="loan-step-layout">
+              <section className="loan-step-panel">
+                <header className="loan-step-panel__heading">
+                  <span>04</span>
+                  <div><h3>Repayment schedule</h3><p>Set the first due date and how payments are handled on non-working days.</p></div>
+                </header>
+                <div className="loan-form-grid">
+                  <label>First Repayment Date<input type="date" name="first_repayment_date" value={firstRepaymentDate} readOnly /><small>Automatically calculated from the application date and collection frequency.</small></label>
+                  <label>Grace Period (days)<input name="grace_period" type="number" min="0" step="1" value={gracePeriodDaysInput} onChange={event => setGracePeriodDaysInput(event.target.value)} /></label>
+                  <label>Non-working Day Adjustment<select name="non_working_day_adjustment" defaultValue="No adjustment"><option>No adjustment</option><option>Next working day</option><option>Previous working day</option></select></label>
+                  <label>Instalment Rounding Method<select name="instalment_rounding_method"><option>Nearest rupee</option><option>Round up</option><option>Round down</option></select></label>
+                </div>
+              </section>
+              <aside className="loan-schedule-preview">
+                <span>SCHEDULE PREVIEW</span>
+                <strong>{numberOfInstalments || '—'} <small>instalments</small></strong>
+                <dl>
+                  <div><dt>Collection frequency</dt><dd>{frequency}</dd></div>
+                  <div><dt>First due date</dt><dd>{result.schedule[0]?.date ?? firstRepaymentDate}</dd></div>
+                  <div><dt>Final due date</dt><dd>{result.schedule[result.schedule.length - 1]?.date ?? '—'}</dd></div>
+                  <div><dt>Regular instalment</dt><dd>{formatLoanCurrency(result.instalment)}</dd></div>
+                </dl>
+                <small>Dates reflect the selected collection frequency and day adjustment.</small>
+              </aside>
             </div>
           )}
 
           {step === 4 && (
-            <div className="loan-form-grid">
-              {field('Guarantor Name', 'Arup Roy')}
-              <label>Relationship<select name="relationship"><option>Spouse</option><option>Parent</option><option>Sibling</option><option>Friend</option></select></label>
-              {field('Guarantor Mobile Number', '9800011223')}
-              {field('Address', '10 Lake View Road, Kolkata')}
-              <label>Identity Verification Status<select name="identity_verification_status"><option>Verified</option><option>Pending</option></select></label>
-              <label className="loan-span-2">Supporting Documents<input name="supporting_documents" type="file" multiple /></label>
+            <div className="loan-step-layout">
+              <section className="loan-step-panel">
+                <header className="loan-step-panel__heading">
+                  <span>05</span>
+                  <div><h3>Guarantor information</h3><p>Add a contact who can support this application if needed.</p></div>
+                </header>
+                <div className="loan-form-grid">
+                  {field('Guarantor Name', 'Arup Roy')}
+                  <label>Relationship<select name="relationship"><option>Spouse</option><option>Parent</option><option>Sibling</option><option>Friend</option></select></label>
+                  {field('Guarantor Mobile Number', '9800011223')}
+                  {field('Address', '10 Lake View Road, Kolkata')}
+                  <label>Identity Verification Status<select name="identity_verification_status"><option>Verified</option><option>Pending</option></select></label>
+                  <label className="loan-span-2">Additional Guarantor Documents<input name="supporting_documents" type="file" multiple /></label>
+                </div>
+              </section>
+              <aside className="loan-guarantor-note">
+                <span>GUARANTOR CHECKLIST</span>
+                <strong>Confirm the contact details</strong>
+                <p>Make sure the guarantor knows about the application and that the phone number and address are current.</p>
+                <div><span>Identity verification</span><b>Required before approval</b></div>
+              </aside>
             </div>
           )}
 
           {step === 5 && (
-            <div className="loan-upload-grid">
-              {['Member Photograph', 'Identity Proof', 'Address Proof', 'Income / Business Proof', 'Guarantor Documents', 'Other Supporting Documents'].map(name => (
-                <label className="loan-upload" key={name}>
-                  <UploadCloud size={22} />
-                  <strong>{name}</strong>
-                  <span>PDF, JPG or PNG · Max 5 MB</span>
-                  <input name={name.toLowerCase().replace(/[^a-z0-9]+/g, '_')} type="file" accept=".pdf,.jpg,.jpeg,.png" />
-                </label>
-              ))}
+            <div className="loan-documents-step">
+              <div className="loan-documents-intro">
+                <div><span>06</span><h3>Member document repository</h3><p>These files are reused from the selected member’s registration. You do not need to upload them again.</p></div>
+                <strong>{memberDocuments.length} file{memberDocuments.length === 1 ? '' : 's'} on file</strong>
+              </div>
+              {memberDocumentsLoading && <p className="loan-documents-note" role="status">Loading member documents…</p>}
+              {!memberDocumentsLoading && memberDocuments.length === 0 && (
+                <p className="loan-documents-empty">No signature, address proof, or ID proof is saved on this member profile.</p>
+              )}
+              {memberDocuments.length > 0 && (
+                <div className="loan-member-documents">
+                  {memberDocuments.map(document => {
+                    const file = memberDocumentUrls[document.key]
+                    return (
+                      <article className="loan-member-document" key={document.key}>
+                        <span className="loan-member-document__icon"><FileText size={18} aria-hidden="true" /></span>
+                        <div>
+                          <strong>{document.label}</strong>
+                          <small>{file?.error ?? (file?.url ? 'Available from member registration' : 'Loading secure document link…')}</small>
+                        </div>
+                        {file?.url && <a href={file.url} target="_blank" rel="noreferrer">View document</a>}
+                      </article>
+                    )
+                  })}
+                </div>
+              )}
+              {documents.length > 0 && <p className="loan-documents-note">{documents.length} optional guarantor document{documents.length === 1 ? '' : 's'} attached.</p>}
             </div>
           )}
 
           {step === 6 && (
-            <div className="loan-summary-grid">
-              {summaryItems.map(([label, value]) => <article key={label}><span>{label}</span><strong>{value}</strong></article>)}
+            <div className="loan-final-review">
+              <section className="loan-review-hero">
+                <div className="loan-review-hero__identity">
+                  <span className="loan-review-hero__avatar" aria-hidden="true">
+                    {memberName.split(/\s+/).filter(Boolean).map(part => part[0]).join('').slice(0, 2) || 'PL'}
+                  </span>
+                  <div>
+                    <span className="loan-review-hero__eyebrow">PERSONAL LOAN · FINAL REVIEW</span>
+                    <h3>{formValue('member_name', memberName) || 'Loan applicant'}</h3>
+                    <p>{member?.memberNumber ?? 'Member'} <i /> {formValue('loan_product', 'Micro Personal Loan')} <i /> {method} interest</p>
+                  </div>
+                </div>
+                <div className="loan-review-hero__amount">
+                  <span>ESTIMATED TOTAL REPAYMENT</span>
+                  <strong>{formatLoanCurrency(result.totalRepayment)}</strong>
+                  <small>{numberOfInstalments || '—'} instalments · {frequency}</small>
+                </div>
+              </section>
+              <div className="loan-review-caption">
+                <span>Review application</span>
+                <p>Check the loan terms and projected repayment schedule before submitting.</p>
+              </div>
+              <section className="loan-summary-highlights" aria-label="Loan estimate summary">
+                <article><span>Principal amount</span><strong>{formatLoanCurrency(amount)}</strong><small>Requested loan</small></article>
+                <article><span>Total interest</span><strong>{formatLoanCurrency(result.totalInterest)}</strong><small>{rate}% annual rate · {method}</small></article>
+                <article><span>Estimated instalment</span><strong>{formatLoanCurrency(result.instalment)}</strong><small>Per {frequency === 'Custom' ? `${customIntervalDays} days` : frequency.toLowerCase()}</small></article>
+                <article><span>Fees &amp; charges</span><strong>{formatLoanCurrency(totalFees)}</strong><small>Deducted from disbursement</small></article>
+              </section>
+              <div className="loan-summary-sections">
+                {summarySections.map((section, index) => (
+                  <section className="loan-summary-section" key={section.title}>
+                    <header>
+                      <span>{String(index + 1).padStart(2, '0')}</span>
+                      <h3>{section.title}</h3>
+                      <small>{section.items.length} details</small>
+                    </header>
+                    <dl>
+                      {section.items.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || '—'}</dd></div>)}
+                    </dl>
+                  </section>
+                ))}
+              </div>
               <section className="loan-span-2 loan-summary-schedule">
-                <h3>Repayment schedule ({result.schedule.length} instalments)</h3>
+                <header className="loan-summary-schedule__heading">
+                  <div><h3>Repayment schedule</h3><p>{result.schedule.length} scheduled payments · First due {result.schedule[0]?.date ?? '—'}</p></div>
+                  <span>{frequency === 'Custom' ? `Every ${customIntervalDays} days` : frequency}</span>
+                </header>
                 <div className="loan-table-scroll">
                   <table className="loan-schedule">
                     <thead><tr><th>#</th><th>Due date</th><th>Principal</th><th>Interest</th><th>Instalment</th><th>Balance</th></tr></thead>
@@ -588,9 +943,18 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
                       ))}
                       {!result.schedule.length && <tr><td colSpan={6}>Schedule unavailable. Check the duration and first repayment date.</td></tr>}
                     </tbody>
+                    {result.schedule.length > 0 && (
+                      <tfoot><tr>
+                        <th colSpan={2}>Schedule total</th>
+                        <td>{formatLoanCurrency(result.schedule.reduce((sum, row) => sum + row.principal, 0))}</td>
+                        <td>{formatLoanCurrency(result.totalInterest)}</td>
+                        <td>{formatLoanCurrency(result.totalRepayment)}</td>
+                        <td>—</td>
+                      </tr></tfoot>
+                    )}
                   </table>
                 </div>
-                <small>Fees are shown separately and deducted from disbursement. Penalties are not included in scheduled repayment.</small>
+                <p className="loan-summary-schedule__note">Fees are shown separately and deducted from disbursement. Penalties are not included in scheduled repayment.</p>
               </section>
             </div>
           )}

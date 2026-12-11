@@ -4,6 +4,13 @@ export const formatLoanCurrency = (value: number) => new Intl.NumberFormat('en-I
   maximumFractionDigits: 0,
 }).format(value)
 
+export const formatLoanCurrencyDetailed = (value: number) => new Intl.NumberFormat('en-IN', {
+  style: 'currency',
+  currency: 'INR',
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+}).format(value)
+
 export function exportLoanCsv(filename: string, rows: Record<string, string | number>[]) {
   if (!rows.length) return
 

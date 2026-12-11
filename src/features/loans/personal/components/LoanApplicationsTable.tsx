@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react'
 import { BadgeCheck, Download, Eye, FileText, Pencil, Search, Trash2, X } from 'lucide-react'
 import { demoApplications, type LoanApplication } from '../data/demoPersonalLoans'
 import { LoanPageHeader, LoanStatusBadge } from './LoanPageHeader'
-import RepaymentScheduleTable from './RepaymentScheduleTable'
 import { exportLoanCsv, formatLoanCurrency } from '../utils/loanFormatting'
 
 export default function LoanApplicationsTable({ overdue = false }: { overdue?: boolean }) {
@@ -174,7 +173,7 @@ function LoanDetailsDrawer({ loan, onClose }: { loan: LoanApplication; onClose: 
               <div className="loan-info-box"><BadgeCheck size={18} /><div><b>KYC and documents verified</b><span>Last checked 02 Dec 2026</span></div></div>
             </>
           ) : tab === 'Repayment Schedule' ? (
-            <RepaymentScheduleTable principal={loan.amount} />
+            <div className="loan-empty"><FileText size={24} /><strong>Schedule data unavailable</strong><span>This sample application does not include the repayment rate and frequency needed to build an accurate schedule.</span></div>
           ) : tab === 'Documents' ? (
             <div className="loan-document-list"><span><FileText size={17} />Identity Proof.pdf</span><span><FileText size={17} />Address Proof.pdf</span><span><FileText size={17} />Income Proof.pdf</span></div>
           ) : (
