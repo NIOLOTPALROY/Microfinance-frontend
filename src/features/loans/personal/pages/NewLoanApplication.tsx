@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from '
 import { ArrowLeft, ArrowRight, Check, FileText } from 'lucide-react'
 import memberService from '../../../members/services/memberService'
 import type { MemberRecord } from '../../../members/types'
+import personalLoanApplicationService, { type LoanOfficer } from '../../applications/services/personalLoanApplicationService'
 import { LoanPageHeader } from '../components/LoanPageHeader'
 import { calculateLoan, type InterestMethod, type RepaymentFrequency } from '../utils/loanCalculations'
 import { formatLoanCurrency } from '../utils/loanFormatting'
@@ -29,6 +30,7 @@ type Props = {
 type MemberDocumentEntry = {
   label: string
   key: string
+  previewType: 'image' | 'pdf' | 'file'
 }
 
 function getDurationUnit(frequency: RepaymentFrequency) {
@@ -226,7 +228,10 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
   const [membersLoading, setMembersLoading] = useState(true)
   const [membersError, setMembersError] = useState('')
   const [memberSearch, setMemberSearch] = useState('')
+  const [memberListPage, setMemberListPage] = useState(1)
   const [selectedMemberId, setSelectedMemberId] = useState('')
+  const [loanOfficers, setLoanOfficers] = useState<LoanOfficer[]>([])
+  const [loanOfficersError, setLoanOfficersError] = useState('')
   const [memberPhoto, setMemberPhoto] = useState<{ memberId: string; url: string } | null>(null)
   const [memberPhotoError, setMemberPhotoError] = useState<{ memberId: string; message: string } | null>(null)
   const [amountInput, setAmountInput] = useState('0')
@@ -257,13 +262,24 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
     : ''
   const memberDocuments = useMemo<MemberDocumentEntry[]>(() => {
     if (!member) return []
-    const entries: MemberDocumentEntry[] = [
+    const entries: Array<Omit<MemberDocumentEntry, 'previewType'>> = [
+      ...(member.photographReference ? [{ label: 'Member Photograph', key: member.photographReference }] : []),
       ...(member.signatureReference ? [{ label: 'Signature', key: member.signatureReference }] : []),
       ...(member.addressProofFileReference ? [{ label: 'Address Proof', key: member.addressProofFileReference }] : []),
       ...(member.idProofReference ? [{ label: 'ID Proof', key: member.idProofReference }] : []),
+      ...(member.bankDocumentReference ? [{ label: 'Bank Document', key: member.bankDocumentReference }] : []),
       ...(member.kycDocumentReferences ?? []).map((key, index) => ({ label: `Additional KYC Document ${index + 1}`, key })),
     ]
-    return entries.filter((entry, index) => entries.findIndex(candidate => candidate.key === entry.key) === index)
+    return entries
+      .filter((entry, index) => entries.findIndex(candidate => candidate.key === entry.key) === index)
+      .map(entry => ({
+        ...entry,
+        previewType: /\.pdf$/i.test(entry.key)
+          ? 'pdf'
+          : /\.(jpe?g|png|webp)$/i.test(entry.key)
+            ? 'image'
+            : 'file',
+      }))
   }, [member])
   const memberDocumentSetKey = memberDocuments.map(document => document.key).join('|')
   const memberDocumentUrls = memberDocumentState && memberDocumentState.memberId === member?.id && memberDocumentState.documentSetKey === memberDocumentSetKey
@@ -276,7 +292,7 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
   const selectedMemberPhotoError = member && memberPhotoError?.memberId === member.id ? memberPhotoError.message : ''
   const matchingMembers = useMemo(() => {
     const query = memberSearch.trim().toLocaleLowerCase()
-    if (!query) return []
+    if (!query || member?.id === selectedMemberId) return members
     const phoneQuery = query.replace(/\D/g, '')
     return members.filter(item => (
       `${item.id} ${item.memberNumber} ${item.firstName} ${item.lastName} ${item.mobileNumber} ${item.alternateMobileNumber ?? ''}`
@@ -284,8 +300,14 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
         .includes(query)
       || (phoneQuery.length >= 3 && [item.mobileNumber, item.alternateMobileNumber ?? '']
         .some(phone => phone.replace(/\D/g, '').includes(phoneQuery)))
-    )).slice(0, 8)
-  }, [memberSearch, members])
+    ))
+  }, [member?.id, memberSearch, members, selectedMemberId])
+  const memberListPageSize = 12
+  const memberListTotalPages = Math.max(1, Math.ceil(matchingMembers.length / memberListPageSize))
+  const visibleMembers = matchingMembers.slice(
+    (memberListPage - 1) * memberListPageSize,
+    memberListPage * memberListPageSize,
+  )
   const amount = Number(amountInput)
   const duration = Number(durationInput)
   const rate = Number(rateInput)
@@ -357,6 +379,18 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
   }, [])
 
   useEffect(() => {
+    const controller = new AbortController()
+    personalLoanApplicationService.listLoanOfficers(controller.signal)
+      .then(setLoanOfficers)
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) {
+          setLoanOfficersError(error instanceof Error ? error.message : 'Could not load active employees.')
+        }
+      })
+    return () => controller.abort()
+  }, [])
+
+  useEffect(() => {
     if (!member?.photographReference) return
 
     let active = true
@@ -387,7 +421,7 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
 
     void Promise.all(memberDocuments.map(async document => {
       try {
-        return [document.key, { url: await memberService.getMemberFileUrl(member.id, document.key) }] as const
+        return [document.key, { url: await memberService.getMemberFileUrl(member.id, document.key, true) }] as const
       } catch (error) {
         return [document.key, {
           error: error instanceof Error ? error.message : `Could not load ${document.label.toLowerCase()}.`,
@@ -419,6 +453,27 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
       return
     }
     setFormValues(current => ({ ...current, [target.name]: target.value }))
+  }
+
+  function markMemberDocumentPreviewUnavailable(key: string) {
+    if (!member) return
+    setMemberDocumentState(current => {
+      if (
+        !current
+        || current.memberId !== member.id
+        || current.documentSetKey !== memberDocumentSetKey
+      ) return current
+      return {
+        ...current,
+        urls: {
+          ...current.urls,
+          [key]: {
+            ...current.urls[key],
+            error: 'Could not preview this file. Open it separately to check access.',
+          },
+        },
+      }
+    })
   }
 
   function formValue(name: string, fallback: string) {
@@ -484,7 +539,7 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
       requestedAmount: submittedAmount,
       purpose: formValue('loan_purpose', ''),
       applicationDate,
-      assignedEmployee: formValue('loan_officer', 'Unassigned') || 'Unassigned',
+      assignedEmployee: formValue('loan_officer', 'Admin') || 'Admin',
       member: {
         registrationDate: formValue('registration_date', member.registrationDate),
         kycStatus: formValue('kyc_status', member.status),
@@ -601,7 +656,7 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
       ? `${formatLoanCurrency(penaltyAmount)} per overdue ${getPenaltyPeriodLabel(frequency, customIntervalDays)}`
       : 'No penalty'],
     ['Application date', applicationDate],
-    ['Assigned loan officer', formValue('loan_officer', 'Unassigned') || 'Unassigned'],
+    ['Assigned loan officer', formValue('loan_officer', 'Admin') || 'Admin'],
     ['First repayment date', firstRepaymentDate],
     ['Grace period', `${gracePeriodDays} days`],
     ['Non-working day adjustment', nonWorkingDayAdjustment],
@@ -662,6 +717,7 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
                   onChange={event => {
                     setMemberSearch(event.target.value)
                     setSelectedMemberId('')
+                    setMemberListPage(1)
                     setFormValues(current => {
                       const next = { ...current }
                       for (const name of ['member_name', 'mobile_number', 'branch', 'registration_date', 'kyc_status', 'member_address']) {
@@ -678,30 +734,45 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
                   }}
                   placeholder="Enter member ID, name, or phone number"
                   aria-label="Search member by ID, name, or phone number"
-                  aria-expanded={matchingMembers.length > 0}
+                  aria-expanded={!member && !membersLoading && visibleMembers.length > 0}
                   aria-controls="loan-member-search-results"
                 />
               </label>
               {membersLoading && <p className="loan-member-search-message" role="status">Loading registered members…</p>}
               {membersError && <p className="loan-member-search-message loan-member-search-message--error" role="alert">{membersError}</p>}
-              {!member && !membersLoading && !membersError && memberSearch.trim() && matchingMembers.length === 0 && (
+              {!member && !membersLoading && !membersError && matchingMembers.length === 0 && (
                 <p className="loan-member-search-message">No member matches that ID, name, or phone number.</p>
               )}
-              {matchingMembers.length > 0 && (
-                <div className="loan-member-search-results loan-span-2" id="loan-member-search-results" role="listbox" aria-label="Matching members">
-                  {matchingMembers.map(item => (
-                    <button
-                      type="button"
-                      key={item.id}
-                      role="option"
-                      aria-selected={item.id === selectedMemberId}
-                      onClick={() => selectMember(item)}
-                    >
-                      <strong>{item.firstName} {item.lastName}</strong>
-                      <span>{item.memberNumber} · {item.mobileNumber} · {item.branchName}</span>
-                    </button>
-                  ))}
-                </div>
+              {!member && visibleMembers.length > 0 && (
+                <>
+                  <div className="loan-member-list-heading loan-span-2">
+                    <strong>{memberSearch.trim() ? 'Matching members' : 'Registered members'}</strong>
+                    <span>{matchingMembers.length} member{matchingMembers.length === 1 ? '' : 's'}</span>
+                  </div>
+                  <div className="loan-member-search-results loan-span-2" id="loan-member-search-results" role="listbox" aria-label={memberSearch.trim() ? 'Matching members' : 'Registered members'}>
+                    {visibleMembers.map(item => (
+                      <button
+                        type="button"
+                        key={item.id}
+                        role="option"
+                        aria-selected={item.id === selectedMemberId}
+                        onClick={() => selectMember(item)}
+                      >
+                        <strong>{item.firstName} {item.lastName}</strong>
+                        <span>{item.memberNumber} · {item.mobileNumber} · {item.branchName}</span>
+                      </button>
+                    ))}
+                  </div>
+                  {memberListTotalPages > 1 && (
+                    <nav className="loan-member-list-pagination loan-span-2" aria-label="Registered member pages">
+                      <span>Page {memberListPage} of {memberListTotalPages}</span>
+                      <div>
+                        <button type="button" disabled={memberListPage <= 1} onClick={() => setMemberListPage(page => page - 1)}>Previous</button>
+                        <button type="button" disabled={memberListPage >= memberListTotalPages} onClick={() => setMemberListPage(page => page + 1)}>Next</button>
+                      </div>
+                    </nav>
+                  )}
+                </>
               )}
               {member && (
                 <section className="loan-member-profile loan-span-2" aria-label="Selected member profile">
@@ -770,7 +841,13 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
                 <h3>Additional Details</h3>
                 <div className="loan-form-grid">
                   <label>Application Date<input name="application_date" type="date" value={applicationDate} onChange={event => setApplicationDate(event.target.value)} /></label>
-                  <label>Loan Officer<select name="loan_officer"><option value="">Unassigned</option></select></label>
+                  <label>Loan Officer<select name="loan_officer" defaultValue="Admin">
+                    <option value="Admin">Admin (default)</option>
+                    {loanOfficers.map(officer => <option key={officer.id} value={officer.name}>{officer.name}</option>)}
+                  </select></label>
+                  {loanOfficersError && <p className="loan-member-search-message loan-member-search-message--error loan-span-2" role="alert">
+                    Could not load active employees: {loanOfficersError}. Admin will remain the default officer.
+                  </p>}
                   <label className="loan-span-2">Remarks<textarea name="remarks" /></label>
                 </div>
               </section>
@@ -873,7 +950,7 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
               </div>
               {memberDocumentsLoading && <p className="loan-documents-note" role="status">Loading member documents…</p>}
               {!memberDocumentsLoading && memberDocuments.length === 0 && (
-                <p className="loan-documents-empty">No signature, address proof, or ID proof is saved on this member profile.</p>
+                <p className="loan-documents-empty">No photograph or supporting documents are saved on this member profile.</p>
               )}
               {memberDocuments.length > 0 && (
                 <div className="loan-member-documents">
@@ -881,12 +958,32 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
                     const file = memberDocumentUrls[document.key]
                     return (
                       <article className="loan-member-document" key={document.key}>
-                        <span className="loan-member-document__icon"><FileText size={18} aria-hidden="true" /></span>
-                        <div>
-                          <strong>{document.label}</strong>
-                          <small>{file?.error ?? (file?.url ? 'Available from member registration' : 'Loading secure document link…')}</small>
+                        <div className="loan-member-document__preview">
+                          {file?.url && !file.error && document.previewType === 'image' && (
+                            <img
+                              src={file.url}
+                              alt={`${document.label} preview`}
+                              loading="lazy"
+                              onError={() => markMemberDocumentPreviewUnavailable(document.key)}
+                            />
+                          )}
+                          {file?.url && !file.error && document.previewType === 'pdf' && (
+                            <iframe
+                              src={file.url}
+                              title={`${document.label} preview`}
+                              loading="lazy"
+                              onError={() => markMemberDocumentPreviewUnavailable(document.key)}
+                            />
+                          )}
+                          {(!file?.url || file.error || document.previewType === 'file') && (
+                            <span className="loan-member-document__icon"><FileText size={18} aria-hidden="true" /></span>
+                          )}
                         </div>
-                        {file?.url && <a href={file.url} target="_blank" rel="noreferrer">View document</a>}
+                        <div className="loan-member-document__details">
+                          <strong>{document.label}</strong>
+                          <small>{file?.error ?? (file?.url ? 'Preview from member registration' : 'Loading secure document link…')}</small>
+                          {file?.url && <a href={file.url} target="_blank" rel="noreferrer">Open document</a>}
+                        </div>
                       </article>
                     )
                   })}

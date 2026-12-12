@@ -118,10 +118,20 @@
   color: #ad3f49;
 }
 
+.loan-member-list-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: #35485f;
+  font-size: 11px;
+}
+
+.loan-member-list-heading span {
+  color: #778393;
+}
+
 .loan-member-search-results {
   display: grid;
-  max-height: 260px;
-  overflow: auto;
   border: 1px solid #e1e5e9;
   border-radius: 8px;
   background: #fff;
@@ -155,6 +165,35 @@
 .loan-member-search-results button span {
   color: #778393;
   font-size: 10px;
+}
+
+.loan-member-list-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: #718092;
+  font-size: 11px;
+}
+
+.loan-member-list-pagination > div {
+  display: flex;
+  gap: 7px;
+}
+
+.loan-member-list-pagination button {
+  padding: 6px 10px;
+  border: 1px solid #dfe5eb;
+  border-radius: 6px;
+  background: #fff;
+  color: #35485f;
+  font: inherit;
+  cursor: pointer;
+}
+
+.loan-member-list-pagination button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
 }
 
 .loan-member-profile {
@@ -3270,59 +3309,76 @@
 }
 
 .loan-member-document {
-  display: flex;
+  display: grid;
   min-width: 0;
-  align-items: center;
-  gap: 10px;
-  padding: 12px;
+  grid-template-rows: 190px auto;
+  overflow: hidden;
   border: 1px solid #e3e8ec;
   border-radius: 10px;
   background: #fff;
 }
 
+.loan-member-document__preview {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  place-items: center;
+  overflow: hidden;
+  background: #f3f5f7;
+}
+
+.loan-member-document__preview img,
+.loan-member-document__preview iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  object-fit: contain;
+  background: #fff;
+}
+
 .loan-member-document__icon {
   display: grid;
-  width: 36px;
-  height: 36px;
-  flex: 0 0 36px;
+  width: 52px;
+  height: 52px;
   place-items: center;
   border-radius: 9px;
   background: #f5edf0;
   color: #805064;
 }
 
-.loan-member-document > div {
+.loan-member-document__details {
   display: grid;
   min-width: 0;
-  flex: 1;
-  gap: 4px;
+  gap: 5px;
+  padding: 11px 12px;
 }
 
-.loan-member-document > div strong {
+.loan-member-document__details strong {
   overflow: hidden;
   color: #39495e;
-  font-size: 10px;
+  font-size: 11px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.loan-member-document > div small {
+.loan-member-document__details small {
   overflow: hidden;
   color: #8793a0;
-  font-size: 8px;
+  font-size: 9px;
   line-height: 1.4;
   text-overflow: ellipsis;
 }
 
-.loan-member-document > a {
+.loan-member-document__details a {
   flex: 0 0 auto;
   color: #76283d;
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 700;
   text-decoration: none;
 }
 
-.loan-member-document > a:hover {
+.loan-member-document__details a:hover {
   text-decoration: underline;
 }
 

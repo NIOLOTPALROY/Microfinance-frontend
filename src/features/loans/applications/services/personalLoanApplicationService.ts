@@ -8,6 +8,11 @@ import type {
 
 type SaveStatus = Extract<LoanApplicationStatus, 'Draft' | 'Pending Verification'>
 
+export type LoanOfficer = {
+  id: string
+  name: string
+}
+
 function getErrorMessage(error: unknown): string {
   if (axios.isAxiosError(error)) {
     const response = error.response?.data as unknown
@@ -29,6 +34,18 @@ async function list(signal?: AbortSignal): Promise<PersonalLoanApplication[]> {
       { signal },
     )
     return response.data.data
+  } catch (error) {
+    throw new Error(getErrorMessage(error), { cause: error })
+  }
+}
+
+async function listLoanOfficers(signal?: AbortSignal): Promise<LoanOfficer[]> {
+  try {
+    const response = await apiClient.get<{ employees: LoanOfficer[] }>(
+      '/personal-loan-officers',
+      { signal },
+    )
+    return response.data.employees
   } catch (error) {
     throw new Error(getErrorMessage(error), { cause: error })
   }
@@ -56,4 +73,4 @@ async function save(
   }
 }
 
-export default { list, save }
+export default { list, listLoanOfficers, save }
