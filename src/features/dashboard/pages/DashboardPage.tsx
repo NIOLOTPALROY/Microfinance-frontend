@@ -19,6 +19,7 @@ import type {
   LoanApplicationStatus,
   PersonalLoanApplicationDraft,
 } from '../../loans/applications/types'
+import personalLoanApplicationService from '../../loans/applications/services/personalLoanApplicationService'
 import BranchPerformance from '../components/BranchPerformance'
 import DashboardDialog from '../components/DashboardDialog'
 import DashboardFooter from '../components/DashboardFooter'
@@ -124,6 +125,8 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
   const [memberBeingEdited, setMemberBeingEdited] = useState<MemberRecord | null>(null)
   const [memberFeedback, setMemberFeedback] = useState<string | null>(null)
   const [loanApplications, setLoanApplications] = useState<LoanApplication[]>([])
+  const [loanApplicationsLoading, setLoanApplicationsLoading] = useState(false)
+  const [loanApplicationsError, setLoanApplicationsError] = useState<string | null>(null)
   const nextLoanApplicationSequence = useRef(0)
   const canListBranches = currentUser.roles.includes('admin')
   const isMemberModuleActive = activeItem === 'View Member'
@@ -145,6 +148,25 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
       }
     } finally {
       if (!signal?.aborted) setMembersLoading(false)
+    }
+  }, [])
+  const loadPersonalLoanApplications = useCallback(async (signal?: AbortSignal) => {
+    setLoanApplicationsLoading(true)
+    setLoanApplicationsError(null)
+    try {
+      const personalApplications = await personalLoanApplicationService.list(signal)
+      if (!signal?.aborted) {
+        setLoanApplications(current => [
+          ...current.filter(application => application.loanType !== 'Personal'),
+          ...personalApplications,
+        ])
+      }
+    } catch (error) {
+      if (!signal?.aborted) {
+        setLoanApplicationsError(error instanceof Error ? error.message : 'Could not load personal loan applications.')
+      }
+    } finally {
+      if (!signal?.aborted) setLoanApplicationsLoading(false)
     }
   }, [])
   const activeReport = allReports.find(report => report.path === location.pathname)
@@ -197,6 +219,9 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
 
   function navigateTo(label: string) {
     setActiveItem(label)
+    if (loanApplicationItems.has(label)) {
+      void loadPersonalLoanApplications()
+    }
 
     const emiPath = emiCollectionItems.get(label)
     if (emiPath) {
@@ -388,6 +413,19 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
     return application.id
   }
 
+  async function savePersonalLoanApplication(
+    draft: PersonalLoanApplicationDraft,
+    status: Extract<LoanApplicationStatus, 'Draft' | 'Pending Verification'>,
+    existingId?: string,
+  ): Promise<string> {
+    const application = await personalLoanApplicationService.save(draft, status, existingId)
+    setLoanApplications(current => [
+      application,
+      ...current.filter(existing => existing.id !== application.id),
+    ])
+    return application.id
+  }
+
   function updateLoanApplication(updatedApplication: LoanApplication) {
     setLoanApplications((current) => current.map((application) => (
       application.id === updatedApplication.id ? updatedApplication : application
@@ -456,8 +494,14 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
             <LoanApplicationsModule
               activeView={activeItem}
               applications={loanApplications}
+              isLoading={loanApplicationsLoading}
+              loadError={loanApplicationsError}
+              onRetry={() => void loadPersonalLoanApplications()}
               onUpdate={updateLoanApplication}
-              onViewChange={setActiveItem}
+              onViewChange={(view) => {
+                setActiveItem(view)
+                void loadPersonalLoanApplications()
+              }}
             />
           </div>
         ) : groupLoanItems.has(activeItem) ? (
@@ -470,7 +514,7 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
               activePage={activeItem}
               onNavigate={navigateTo}
               applications={loanApplications}
-              onCreateApplication={(draft, status) => createLoanApplication(draft, status)}
+              onCreateApplication={(draft, status, existingId) => savePersonalLoanApplication(draft, status, existingId)}
             />
           </div>
         ) : activeItem === 'Register Member' || activeItem === 'View Member' ? (

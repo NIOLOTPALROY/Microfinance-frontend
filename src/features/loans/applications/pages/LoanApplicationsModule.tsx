@@ -24,6 +24,9 @@ const views: Array<{ key: ViewKey; label: string }> = [
 type Props = {
   activeView: string
   applications: LoanApplication[]
+  isLoading: boolean
+  loadError: string | null
+  onRetry: () => void
   onUpdate: (application: LoanApplication) => void
   onViewChange: (view: string) => void
 }
@@ -48,7 +51,15 @@ function getPenaltyPeriodLabel(frequency: PersonalLoanApplication['repayment']['
   return { Daily: 'day', Weekly: 'week', Fortnightly: 'fortnight', Monthly: 'month' }[frequency]
 }
 
-export default function LoanApplicationsModule({ activeView, applications, onUpdate, onViewChange }: Props) {
+export default function LoanApplicationsModule({
+  activeView,
+  applications,
+  isLoading,
+  loadError,
+  onRetry,
+  onUpdate,
+  onViewChange,
+}: Props) {
   const selectedView = views.find(view => view.label === activeView)?.key ?? 'personal'
   const [query, setQuery] = useState('')
   const [branch, setBranch] = useState('')
@@ -102,8 +113,13 @@ export default function LoanApplicationsModule({ activeView, applications, onUpd
       />
       <div className="loan-applications-notice">
         <ShieldCheck size={16} />
-        <span>Applications and workflow actions are demo-only in this dashboard session. No loan API or approval permissions are configured, and records clear on refresh.</span>
+        <span>Personal loan applications are saved on the server. Group loan applications and workflow status changes marked “demo” remain session-only.</span>
       </div>
+      {loadError && <div className="loan-application-load-error" role="alert">
+        <span>Could not load personal loan applications: {loadError}</span>
+        <button type="button" onClick={onRetry}>Retry</button>
+      </div>}
+      {isLoading && selectedView === 'personal' && <p className="loan-application-loading" role="status">Loading personal loan applications…</p>}
       <nav className="loan-application-tabs" aria-label="Loan application sections">
         {views.map(view => {
           const count = applications.filter(application => matchesView(application, view.key)).length
@@ -123,7 +139,7 @@ export default function LoanApplicationsModule({ activeView, applications, onUpd
 
       <section className="loan-application-list">
         <header className="loan-application-list__heading">
-          <div><h2>{views.find(view => view.key === selectedView)?.label}</h2><p>{isWorkflowView ? 'Applications progress between views when their workflow status changes.' : 'Submitted records from the existing loan application forms.'}</p></div>
+          <div><h2>{views.find(view => view.key === selectedView)?.label}</h2><p>{isWorkflowView ? 'Applications progress between views when their workflow status changes.' : 'Saved records from the existing loan application forms.'}</p></div>
         </header>
         <div className="loan-application-filters">
           <label className="loan-application-search"><Search size={16} /><input value={query} onChange={event => { setQuery(event.target.value); setPage(1) }} placeholder="Search application ID, applicant, member or group" /></label>
@@ -147,11 +163,11 @@ export default function LoanApplicationsModule({ activeView, applications, onUpd
               ))}
             </tbody>
           </table>
-          {!pageRows.length && (
+          {!pageRows.length && !isLoading && !loadError && (
             <div className="loan-application-empty">
               <ClipboardCheck size={28} />
               <strong>{applications.length ? 'No matching applications' : 'No applications submitted yet'}</strong>
-              <span>{applications.length ? 'Try adjusting your search or filters.' : 'Submit an application using the existing Personal Loans or Group Loans form to see it here.'}</span>
+              <span>{applications.length ? 'Try adjusting your search or filters.' : 'Submit a personal loan application from New Loan Application to see it here.'}</span>
             </div>
           )}
         </div>
@@ -224,12 +240,13 @@ function ApplicationDetails({
   onStatusChange: (application: LoanApplication, status: LoanApplicationStatus, action: string) => void
 }) {
   const isPersonal = application.loanType === 'Personal'
+  const statusDateLabel = application.status === 'Draft' ? 'Created' : 'Submitted'
 
   return (
     <div className="loan-application-detail-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) onClose() }}>
       <aside className="loan-application-detail" aria-label="Loan application details">
         <header className="loan-application-detail__header">
-          <div><span>{application.id} · {application.loanType} Loan</span><h2>{applicationName(application)}</h2><p>{application.branch} · Submitted {application.submittedAt.slice(0, 10)}</p></div>
+          <div><span>{application.id} · {application.loanType} Loan</span><h2>{applicationName(application)}</h2><p>{application.branch} · {statusDateLabel} {application.submittedAt.slice(0, 10)}</p></div>
           <button type="button" onClick={onClose} aria-label="Close application details"><X size={18} /></button>
         </header>
         <div className="loan-application-detail__scroll">
@@ -239,7 +256,7 @@ function ApplicationDetails({
               ['Loan type', `${application.loanType} Loan`],
               ['Status', application.status],
               ['Application date', application.applicationDate],
-              ['Submission date', application.submittedAt.slice(0, 10)],
+              [`${statusDateLabel} date`, application.submittedAt.slice(0, 10)],
               ['Assigned employee', application.assignedEmployee],
             ]} />
           </DetailSection>
@@ -288,7 +305,7 @@ function PersonalDetails({ application }: { application: PersonalLoanApplication
           ['Branch', application.branch],
           ['Registration date', application.member.registrationDate],
           ['KYC status', application.member.kycStatus],
-          ['Existing active loans', application.member.existingActiveLoans],
+          ['Existing active loans', application.member.existingActiveLoans ?? 'Not assessed'],
           ['Address', application.member.address],
         ]} />
       </DetailSection>

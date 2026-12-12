@@ -480,11 +480,11 @@ const memberService = {
     }
   },
 
-  async getMemberFileUrl(memberId: string, key: string): Promise<string> {
+  async getMemberFileUrl(memberId: string, key: string, inline = false): Promise<string> {
     try {
       const response = await apiClient.get<{ url: string; expires_in: number }>(
         `/members/${encodeURIComponent(memberId)}/files/download`,
-        { params: { key } },
+        { params: { key, ...(inline ? { inline: true } : {}) } },
       )
       return response.data.url
     } catch (error) {
