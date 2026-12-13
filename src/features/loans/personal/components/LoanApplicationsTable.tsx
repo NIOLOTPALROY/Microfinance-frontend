@@ -39,6 +39,7 @@ export default function LoanApplicationsTable({ overdue = false }: { overdue?: b
   return (
     <>
       <LoanPageHeader
+        eyebrow={overdue ? 'COLLECTION MONITORING' : 'APPLICATION PIPELINE'}
         title={title}
         description={overdue ? 'Prioritize collection activity by aging bucket.' : 'Search, review and manage personal loan records.'}
         action={

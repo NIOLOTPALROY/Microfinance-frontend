@@ -123,6 +123,7 @@ export default function LoanCalculator() {
   return (
     <>
       <LoanPageHeader
+        eyebrow="REPAYMENT PLANNING"
         title="Loan calculator"
         description="Build a clear repayment estimate from your loan terms and collection schedule."
       />

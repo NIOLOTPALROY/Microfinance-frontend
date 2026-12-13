@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowLeft, Eye, Pencil, Search, Trash2, Users, X } from 'lucide-react'
+import { ArrowLeft, Eye, LayoutGrid, List, Pencil, Search, Trash2, Users, X } from 'lucide-react'
 import memberService, { type MemberSearchResult } from '../services/memberService'
 import type { MemberRecord } from '../types'
 import '../styles/member-directory.css'
@@ -44,6 +44,7 @@ function MemberDirectoryPage({
   onRegister,
 }: MemberDirectoryPageProps) {
   const [query, setQuery] = useState('')
+  const [viewMode, setViewMode] = useState<'list' | 'cards'>('cards')
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null)
   const [selectedMember, setSelectedMember] = useState<MemberRecord | null>(null)
   const [selectedMemberLoading, setSelectedMemberLoading] = useState(false)
@@ -145,10 +146,6 @@ function MemberDirectoryPage({
 
   return (
     <main className="member-directory">
-      <div className="member-directory__notice">
-        Member profiles are loaded from the server. Permanent deletion is available to administrators only.
-      </div>
-
       {feedback && (
         <div className="member-directory__feedback" role="status">
           <span>{feedback}</span>
@@ -234,6 +231,15 @@ function MemberDirectoryPage({
         </section>
       ) : (
         <>
+          <section className="member-directory__hero" aria-label="Member directory introduction">
+            <span className="member-directory__hero-icon" aria-hidden="true"><Users size={25} /></span>
+            <div className="member-directory__hero-copy">
+              <span>MEMBER MANAGEMENT</span>
+              <h1>View members</h1>
+              <p>Find profiles, check membership status, and manage member records.</p>
+            </div>
+          </section>
+
           <section className="member-directory__stats" aria-label="Member summary">
             <article><span>Total members</span><strong>{totalMembers}</strong></article>
             <article><span>Approved on this page</span><strong>{activeCount}</strong></article>
@@ -246,64 +252,134 @@ function MemberDirectoryPage({
                 <h2>Member directory</h2>
                 <span>{filteredMembers.length} of {members.length} members on this page</span>
               </div>
-              <label className="member-directory__search">
-                <Search size={16} />
-                <input
-                  type="search"
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                  placeholder="Search this page by name, ID, mobile or branch"
-                  aria-label="Search members on this page"
-                />
-              </label>
+              <div className="member-directory__controls">
+                <label className="member-directory__search">
+                  <Search size={16} />
+                  <input
+                    type="search"
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                    placeholder="Search this page by name, ID, mobile or branch"
+                    aria-label="Search members on this page"
+                  />
+                </label>
+                <div className="member-directory__view-toggle" role="group" aria-label="Member display">
+                  <button
+                    type="button"
+                    className={viewMode === 'list' ? 'is-active' : ''}
+                    aria-label="List view"
+                    aria-pressed={viewMode === 'list'}
+                    onClick={() => setViewMode('list')}
+                  >
+                    <List size={17} />
+                  </button>
+                  <button
+                    type="button"
+                    className={viewMode === 'cards' ? 'is-active' : ''}
+                    aria-label="Card view"
+                    aria-pressed={viewMode === 'cards'}
+                    onClick={() => setViewMode('cards')}
+                  >
+                    <LayoutGrid size={17} />
+                  </button>
+                </div>
+              </div>
             </div>
 
             {filteredMembers.length ? (
-              <div className="member-directory__table-wrap">
-                <table className="member-directory__table">
-                  <thead>
-                    <tr>
-                      <th>Member</th>
-                      <th>Mobile</th>
-                      <th>Branch</th>
-                      <th>Registered</th>
-                      <th>Status</th>
-                      <th><span className="sr-only">Actions</span></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredMembers.map((member) => (
-                      <tr key={member.id}>
-                        <td>
-                          <button type="button" className="member-directory__name" onClick={() => openMember(member.id)}>
-                            <span className="member-directory__avatar">{member.firstName.slice(0, 1)}{member.lastName.slice(0, 1)}</span>
-                            <span><strong>{member.firstName} {member.lastName}</strong><small>{member.memberNumber}</small></span>
-                          </button>
-                        </td>
-                        <td>{member.mobileNumber}</td>
-                        <td>{member.branchName}</td>
-                        <td>{formatDate(member.registrationDate)}</td>
-                        <td><span className={`member-status member-status--${member.status.toLowerCase().replaceAll(' ', '-')}`}>{member.status}</span></td>
-                        <td>
-                          <div className="member-directory__row-actions">
-                            <button type="button" onClick={() => openMember(member.id)} aria-label={`View ${member.firstName} ${member.lastName}`}>
-                              <Eye size={15} /><span>View</span>
-                            </button>
-                            <button type="button" onClick={() => onEdit(member.id)} aria-label={`Edit ${member.firstName} ${member.lastName}`}>
-                              <Pencil size={15} /><span>Edit</span>
-                            </button>
-                            {canDelete && (
-                              <button type="button" onClick={() => setMemberToDelete(member)} aria-label={`Delete ${member.firstName} ${member.lastName}`}>
-                                <Trash2 size={15} /><span>Delete</span>
-                              </button>
-                            )}
-                          </div>
-                        </td>
+              viewMode === 'list' ? (
+                <div className="member-directory__table-wrap">
+                  <table className="member-directory__table">
+                    <thead>
+                      <tr>
+                        <th>Member</th>
+                        <th>Mobile</th>
+                        <th>Branch</th>
+                        <th>Registered</th>
+                        <th>Status</th>
+                        <th><span className="sr-only">Actions</span></th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody>
+                      {filteredMembers.map((member) => (
+                        <tr key={member.id}>
+                          <td>
+                            <button type="button" className="member-directory__name" onClick={() => openMember(member.id)}>
+                              <span className="member-directory__avatar">{member.firstName.slice(0, 1)}{member.lastName.slice(0, 1)}</span>
+                              <span><strong>{member.firstName} {member.lastName}</strong><small>{member.memberNumber}</small></span>
+                            </button>
+                          </td>
+                          <td>{member.mobileNumber}</td>
+                          <td>{member.branchName}</td>
+                          <td>{formatDate(member.registrationDate)}</td>
+                          <td><span className={`member-status member-status--${member.status.toLowerCase().replaceAll(' ', '-')}`}>{member.status}</span></td>
+                          <td>
+                            <div className="member-directory__row-actions">
+                              <button type="button" onClick={() => openMember(member.id)} aria-label={`View ${member.firstName} ${member.lastName}`}>
+                                <Eye size={15} /><span>View</span>
+                              </button>
+                              <button type="button" onClick={() => onEdit(member.id)} aria-label={`Edit ${member.firstName} ${member.lastName}`}>
+                                <Pencil size={15} /><span>Edit</span>
+                              </button>
+                              {canDelete && (
+                                <button type="button" onClick={() => setMemberToDelete(member)} aria-label={`Delete ${member.firstName} ${member.lastName}`}>
+                                  <Trash2 size={15} /><span>Delete</span>
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="member-directory__cards">
+                  {filteredMembers.map((member) => (
+                    <article className="member-card" key={member.id}>
+                      <button
+                        type="button"
+                        className="member-card__identity"
+                        onClick={() => openMember(member.id)}
+                      >
+                        <span className="member-avatar member-avatar--card">
+                          {member.firstName.slice(0, 1)}{member.lastName.slice(0, 1)}
+                        </span>
+                        <span className="member-card__identity-copy">
+                          <strong>{member.firstName} {member.lastName}</strong>
+                          <small>{member.memberNumber}</small>
+                        </span>
+                        <span className={`member-status member-status--${member.status.toLowerCase().replaceAll(' ', '-')}`}>
+                          {member.status}
+                        </span>
+                      </button>
+                      <div className="member-card__details">
+                        <div><span>Mobile</span><strong>{member.mobileNumber}</strong></div>
+                        <div><span>Branch</span><strong>{member.branchName || '—'}</strong></div>
+                        <div><span>Registered</span><strong>{formatDate(member.registrationDate)}</strong></div>
+                      </div>
+                      <div className="member-card__actions">
+                        <button type="button" onClick={() => openMember(member.id)} aria-label={`View ${member.firstName} ${member.lastName}`}>
+                          <Eye size={15} /> View
+                        </button>
+                        <button type="button" onClick={() => onEdit(member.id)} aria-label={`Edit ${member.firstName} ${member.lastName}`}>
+                          <Pencil size={15} /> Edit
+                        </button>
+                        {canDelete && (
+                          <button
+                            type="button"
+                            className="member-card__delete"
+                            onClick={() => setMemberToDelete(member)}
+                            aria-label={`Delete ${member.firstName} ${member.lastName}`}
+                          >
+                            <Trash2 size={15} /> Delete
+                          </button>
+                        )}
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )
             ) : (
               <div className="member-directory__empty">
                 <Users size={25} />

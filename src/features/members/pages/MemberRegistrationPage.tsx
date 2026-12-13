@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type HTMLInputTypeAttribute, type InputHTMLAttributes } from 'react'
-import { ArrowLeft, FileText } from 'lucide-react'
+import { ArrowLeft, FileText, Users } from 'lucide-react'
 import memberService, { type MemberBranch } from '../services/memberService'
 import type { MemberRecord } from '../types'
 import '../styles/member-registration.css'
@@ -454,6 +454,15 @@ function MemberRegistrationPage({ initialMember, branches, branchError, onBack, 
         <span className="member-registration__office-label"><FileText size={15} /> Member ID · {displayMemberNumber}</span>
         <span className="member-registration__required">* Required fields</span>
       </div>
+
+      <section className="member-registration__hero" aria-label="Member registration">
+        <span className="member-registration__hero-icon" aria-hidden="true"><Users size={24} /></span>
+        <div>
+          <span>MEMBER MANAGEMENT</span>
+          <h1>{initialMember ? 'Update member profile' : 'Register a member'}</h1>
+          <p>Complete member details and supporting documents in one place.</p>
+        </div>
+      </section>
 
       <form key={formResetVersion} className="member-registration__form" onSubmit={handleSubmit}>
         <section className="member-form-section member-form-section--office">

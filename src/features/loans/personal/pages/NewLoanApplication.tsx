@@ -721,6 +721,7 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
   return (
     <>
       <LoanPageHeader
+        eyebrow="NEW CREDIT REQUEST"
         title="Personal loan application"
         description="Complete all required details before submitting for approval."
       />
