@@ -2,6 +2,7 @@ import axios from 'axios'
 import apiClient from '../../../../services/apiClient'
 import type {
   LoanApplicationStatus,
+  LoanDisbursementProof,
   PersonalLoanApplication,
   PersonalLoanApplicationDraft,
 } from '../types'
@@ -73,4 +74,80 @@ async function save(
   }
 }
 
-export default { list, listLoanOfficers, save }
+async function verify(
+  applicationId: string,
+  decision: 'pass' | 'return',
+  note?: string,
+): Promise<PersonalLoanApplication> {
+  try {
+    const response = await apiClient.post<{ application: PersonalLoanApplication }>(
+      `/personal-loan-applications/${encodeURIComponent(applicationId)}/verify`,
+      { decision, note },
+    )
+    return response.data.application
+  } catch (error) {
+    throw new Error(getErrorMessage(error), { cause: error })
+  }
+}
+
+async function decide(
+  applicationId: string,
+  decision: 'accept' | 'reject',
+  note?: string,
+): Promise<PersonalLoanApplication> {
+  try {
+    const response = await apiClient.post<{ application: PersonalLoanApplication }>(
+      `/personal-loan-applications/${encodeURIComponent(applicationId)}/decision`,
+      { decision, note },
+    )
+    return response.data.application
+  } catch (error) {
+    throw new Error(getErrorMessage(error), { cause: error })
+  }
+}
+
+async function rejectDisbursement(applicationId: string, note: string): Promise<PersonalLoanApplication> {
+  try {
+    const response = await apiClient.post<{ application: PersonalLoanApplication }>(
+      `/personal-loan-applications/${encodeURIComponent(applicationId)}/disbursement-rejection`,
+      { note },
+    )
+    return response.data.application
+  } catch (error) {
+    throw new Error(getErrorMessage(error), { cause: error })
+  }
+}
+
+async function disburse(applicationId: string, disbursementDate?: string): Promise<string> {
+  try {
+    const response = await apiClient.post<{ account: { id: string } }>(
+      `/personal-loan-applications/${encodeURIComponent(applicationId)}/disburse`,
+      { disbursementDate },
+    )
+    return response.data.account.id
+  } catch (error) {
+    throw new Error(getErrorMessage(error), { cause: error })
+  }
+}
+
+async function getDisbursementProof(applicationId: string): Promise<LoanDisbursementProof | null> {
+  try {
+    const response = await apiClient.get<{ proof: LoanDisbursementProof | null }>(
+      `/personal-loan-applications/${encodeURIComponent(applicationId)}/disbursement-proof`,
+    )
+    return response.data.proof
+  } catch (error) {
+    throw new Error(getErrorMessage(error), { cause: error })
+  }
+}
+
+export default {
+  list,
+  listLoanOfficers,
+  save,
+  verify,
+  decide,
+  rejectDisbursement,
+  getDisbursementProof,
+  disburse,
+}

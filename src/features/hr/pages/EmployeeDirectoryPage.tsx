@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Eye, Plus, Search, Users } from 'lucide-react'
+import { Download, Eye, Plus, Search, Users } from 'lucide-react'
 import type { EmployeeDirectoryFilters, EmployeeDirectoryRecord } from '../types'
 
 type Props = {
@@ -9,6 +9,7 @@ type Props = {
   onAddEmployee: () => void
   onViewProfile: (employee: EmployeeDirectoryRecord) => void
   onSetStatus: (employee: EmployeeDirectoryRecord, status: 'active' | 'inactive') => Promise<void>
+  onDownloadDocument: (employeeId: string, type: 'offer' | 'joining') => Promise<string>
 }
 
 const pageSize = 10
@@ -28,6 +29,7 @@ export default function EmployeeDirectoryPage({
   onAddEmployee,
   onViewProfile,
   onSetStatus,
+  onDownloadDocument,
 }: Props) {
   const [filters, setFilters] = useState<EmployeeDirectoryFilters>({
     query: '',
@@ -41,6 +43,8 @@ export default function EmployeeDirectoryPage({
   const [page, setPage] = useState(1)
   const [savingEmployeeId, setSavingEmployeeId] = useState<string | null>(null)
   const [statusError, setStatusError] = useState('')
+  const [downloadingDocument, setDownloadingDocument] = useState<string | null>(null)
+  const [documentError, setDocumentError] = useState('')
 
   const filteredEmployees = useMemo(() => employees.filter(employee => {
     const searchText = `${employee.employeeId} ${employee.firstName} ${employee.lastName} ${employee.mobileNumber} ${employee.email}`.toLowerCase()
@@ -79,6 +83,27 @@ export default function EmployeeDirectoryPage({
     }
   }
 
+  async function downloadDocument(employee: EmployeeDirectoryRecord, type: 'offer' | 'joining') {
+    const popup = window.open('', '_blank')
+    if (!popup) {
+      setDocumentError('Allow pop-ups to open employee letters.')
+      return
+    }
+
+    popup.opener = null
+    const key = `${employee.id}:${type}`
+    setDownloadingDocument(key)
+    setDocumentError('')
+    try {
+      popup.location.href = await onDownloadDocument(employee.id, type)
+    } catch (requestError) {
+      popup.close()
+      setDocumentError(requestError instanceof Error ? requestError.message : 'Could not open this employee letter.')
+    } finally {
+      setDownloadingDocument(null)
+    }
+  }
+
   const branchOptions = [...new Map(
     employees
       .filter(employee => employee.branchId)
@@ -102,7 +127,7 @@ export default function EmployeeDirectoryPage({
         <Users size={17} aria-hidden="true" />
         <span>Employee records are loaded from the server. Select an employee to load the full profile.</span>
       </div>
-      {(error || statusError) && <div className="hr-form-error" role="alert">{error || statusError}</div>}
+      {(error || statusError || documentError) && <div className="hr-form-error" role="alert">{error || statusError || documentError}</div>}
 
       <section className="hr-directory-summary">
         <div><span>Total employees</span><strong>{loading ? '—' : employees.length}</strong></div>
@@ -127,11 +152,17 @@ export default function EmployeeDirectoryPage({
 
         <div className="hr-table-scroll">
           <table className="hr-employee-table">
-            <thead><tr><th>Employee</th><th>Designation</th><th>Department</th><th>Branch</th><th>Mobile</th><th>Joining date</th><th>Status</th><th><span className="hr-sr-only">Actions</span></th></tr></thead>
+            <thead><tr><th>Employee</th><th>Designation</th><th>Department</th><th>Branch</th><th>Mobile</th><th>Joining date</th><th>Offer letter</th><th>Joining letter</th><th>Status</th><th><span className="hr-sr-only">Actions</span></th></tr></thead>
             <tbody>{visibleEmployees.map(employee => (
               <tr key={employee.id}>
                 <td><button className="hr-employee-identity hr-employee-identity--button" type="button" onClick={() => onViewProfile(employee)} aria-label={`Open ${employee.firstName} ${employee.lastName} profile`}><i>{employee.firstName.slice(0, 1)}{employee.lastName.slice(0, 1)}</i><span><strong>{employee.firstName} {employee.lastName}</strong><small>{employee.employeeId}</small></span></button></td>
                 <td>{employee.designation || '—'}</td><td>{employee.department || '—'}</td><td>{employee.branchName || 'Unassigned'}</td><td>{employee.mobileNumber || '—'}</td><td>{formatDate(employee.joiningDate)}</td>
+                <td>{employee.offerLetterAvailable
+                  ? <button className="hr-row-action" type="button" disabled={downloadingDocument === `${employee.id}:offer`} onClick={() => void downloadDocument(employee, 'offer')}><Download size={13} /> {downloadingDocument === `${employee.id}:offer` ? 'Opening…' : 'Download PDF'}</button>
+                  : <span className="hr-status hr-status--inactive">Not generated</span>}</td>
+                <td>{employee.joiningLetterAvailable
+                  ? <button className="hr-row-action" type="button" disabled={downloadingDocument === `${employee.id}:joining`} onClick={() => void downloadDocument(employee, 'joining')}><Download size={13} /> {downloadingDocument === `${employee.id}:joining` ? 'Opening…' : 'Download PDF'}</button>
+                  : <span className="hr-status hr-status--inactive">Not generated</span>}</td>
                 <td><span className={`hr-status hr-status--${employee.status}`}>{employee.status === 'active' ? 'Active' : 'Inactive'}</span></td>
                 <td className="hr-employee-actions">
                   <button className="hr-row-action" type="button" onClick={() => onViewProfile(employee)}><Eye size={14} /> View</button>

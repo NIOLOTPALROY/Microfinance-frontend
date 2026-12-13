@@ -1,19 +1,16 @@
 import { useState, type FormEvent } from 'react'
-import { ArrowLeft, BadgeCheck, Banknote, CalendarDays, ChevronDown, ClipboardList, Download, FileText, HandCoins, ShieldCheck, X } from 'lucide-react'
-import type { PersonalLoanLedgerEntry } from '../data/demoPersonalLoanLedger'
-import type { PersonalLoanApplication } from '../../applications/types'
+import { ArrowLeft, BadgeCheck, Banknote, CalendarDays, ChevronDown, ClipboardList, Download, FileText, HandCoins, X } from 'lucide-react'
 import { exportLoanCsv, formatLoanCurrency } from '../utils/loanFormatting'
-import LoanAccountDocumentPreview, { type LoanAccountDocumentType, type LoanAccountTransaction } from '../components/LoanAccountDocumentPreview'
+import LoanAccountDocumentPreview, { type LoanAccountDocumentType } from '../components/LoanAccountDocumentPreview'
+import type { LoanAccount, RepaymentInput } from '../services/personalLoanAccountService'
 
 type Props = {
-  account: PersonalLoanLedgerEntry
-  application?: PersonalLoanApplication
-  transactions: LoanAccountTransaction[]
+  account: LoanAccount
   onBack: () => void
-  onRecordRepayment: (amount: number) => void
+  onRecordRepayment: (input: RepaymentInput) => Promise<void>
 }
 
-type AccountAction = 'repayment' | 'foreclosure' | null
+type AccountAction = 'repayment' | 'settlement' | null
 
 const accountDocuments: { type: LoanAccountDocumentType; label: string; icon: typeof CalendarDays }[] = [
   { type: 'repayment-schedule', label: 'Repayment Schedule', icon: CalendarDays },
@@ -21,10 +18,6 @@ const accountDocuments: { type: LoanAccountDocumentType; label: string; icon: ty
   { type: 'standard-agreement', label: 'Loan Agreement (Standard)', icon: FileText },
   { type: 'account-summary', label: 'Account Summary', icon: ClipboardList },
 ]
-
-function getAccountStatus(due: number) {
-  return due > 0 ? 'Active' : 'Closed'
-}
 
 function getInitials(name: string) {
   return name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase()
@@ -38,14 +31,18 @@ function formatAccountDate(date: string) {
   }).format(new Date(`${date}T00:00:00`))
 }
 
-export default function LoanAccountDetails({ account, application, transactions, onBack, onRecordRepayment }: Props) {
+export default function LoanAccountDetails({ account, onBack, onRecordRepayment }: Props) {
   const [action, setAction] = useState<AccountAction>(null)
   const [repaymentAmount, setRepaymentAmount] = useState('')
+  const [paymentMethod, setPaymentMethod] = useState<RepaymentInput['paymentMethod']>('Cash')
+  const [reference, setReference] = useState('')
+  const [notes, setNotes] = useState('')
   const [repaymentError, setRepaymentError] = useState('')
-  const [foreclosureRequested, setForeclosureRequested] = useState(false)
+  const [repaymentPending, setRepaymentPending] = useState(false)
   const [vaultMenuOpen, setVaultMenuOpen] = useState(false)
   const [documentType, setDocumentType] = useState<LoanAccountDocumentType | null>(null)
-  const status = getAccountStatus(account.due)
+  const transactions = account.transactions
+  const status = account.status
   const paidPercent = account.payable ? Math.min(100, Math.round((account.payment / account.payable) * 100)) : 0
 
   function downloadStatement() {
@@ -66,7 +63,7 @@ export default function LoanAccountDetails({ account, application, transactions,
       ...transactions.map(transaction => ({
         LoanAccountNo: account.accountNo,
         MemberName: account.customerName,
-        EntryType: 'Demo session repayment',
+        EntryType: 'Repayment',
         Date: transaction.date,
         Principal: '',
         Interest: '',
@@ -74,43 +71,59 @@ export default function LoanAccountDetails({ account, application, transactions,
         AmountPaid: transaction.amount,
         Outstanding: '',
         TransactionID: transaction.id,
-        Status: 'Recorded in this session only',
+        PaymentMethod: transaction.paymentMethod,
+        Reference: transaction.reference ?? '',
+        ReceivedBy: transaction.receivedBy,
       })),
     ]
     exportLoanCsv(`loan-statement-${account.accountNo}.csv`, statementRows)
   }
 
   function downloadPayoffEstimate() {
-    exportLoanCsv(`foreclosure-estimate-${account.accountNo}.csv`, [{
+    exportLoanCsv(`settlement-estimate-${account.accountNo}.csv`, [{
       LoanAccountNo: account.accountNo,
       MemberName: account.customerName,
       OutstandingBalance: account.due,
-      AdditionalFees: 'Not available in demo data',
-      EstimateNote: 'Estimate only; confirm final settlement with the branch.',
+      AdditionalFees: 'Confirm against the approved loan terms',
+      EstimateNote: 'Estimate only; confirm the final settlement amount with the branch.',
     }])
   }
 
-  function submitRepayment(event: FormEvent<HTMLFormElement>) {
+  async function submitRepayment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const amount = Number(repaymentAmount)
-    if (!Number.isSafeInteger(amount) || amount <= 0) {
-      setRepaymentError('Enter a whole-rupee repayment amount greater than zero.')
+    if (!Number.isFinite(amount) || amount <= 0 || !Number.isSafeInteger(Math.round(amount * 100))) {
+      setRepaymentError('Enter a valid repayment amount greater than zero.')
       return
     }
     if (amount > account.due) {
       setRepaymentError(`The amount cannot exceed the outstanding balance of ${formatLoanCurrency(account.due)}.`)
       return
     }
-    onRecordRepayment(amount)
-    setRepaymentAmount('')
+    setRepaymentPending(true)
     setRepaymentError('')
-    setAction(null)
+    try {
+      await onRecordRepayment({
+        amount,
+        paymentMethod,
+        reference: reference.trim() || undefined,
+        notes: notes.trim() || undefined,
+      })
+      setRepaymentAmount('')
+      setReference('')
+      setNotes('')
+      setAction(null)
+    } catch (error) {
+      setRepaymentError(error instanceof Error ? error.message : 'Could not record this repayment.')
+    } finally {
+      setRepaymentPending(false)
+    }
   }
 
   function closeAction() {
+    if (repaymentPending) return
     setAction(null)
     setRepaymentError('')
-    setForeclosureRequested(false)
   }
 
   return (
@@ -159,7 +172,7 @@ export default function LoanAccountDetails({ account, application, transactions,
           </div>
           <button type="button" className="loan-account-action-primary" disabled={account.due <= 0} onClick={() => setAction('repayment')}><Banknote size={15} /> Repayment</button>
           <button type="button" onClick={downloadStatement}><FileText size={15} /> Statement</button>
-          <button type="button" className="loan-account-action-foreclose" disabled={account.due <= 0} onClick={() => setAction('foreclosure')}><ShieldCheck size={15} /> Foreclose</button>
+          <button type="button" className="loan-account-action-foreclose" disabled={account.due <= 0} onClick={() => { setRepaymentAmount(account.due.toFixed(2)); setAction('settlement') }}><BadgeCheck size={15} /> Settle account</button>
         </div>
       </header>
 
@@ -215,17 +228,44 @@ export default function LoanAccountDetails({ account, application, transactions,
           </section>
           <section className="loan-account-detail-panel loan-account-guarantor">
             <header><div><span>SUPPORTING DETAILS</span><h2>Guarantor</h2></div></header>
-            <div><span>No guarantor information is available for this demo account.</span></div>
+            <div className="loan-account-breakdown">
+              <div><span>Name</span><strong>{account.guarantor.name || 'Not recorded'}</strong></div>
+              <div><span>Relationship</span><strong>{account.guarantor.relationship || '—'}</strong></div>
+              <div><span>Mobile</span><strong>{account.guarantor.mobileNumber || '—'}</strong></div>
+              <div><span>Identity verification</span><strong>{account.guarantor.identityVerificationStatus || '—'}</strong></div>
+            </div>
           </section>
         </aside>
       </div>
 
       <section className="loan-account-detail-panel loan-account-transactions">
-        <header><div><span>ACCOUNT ACTIVITY</span><h2>Transaction history</h2></div><small>{transactions.length} session {transactions.length === 1 ? 'entry' : 'entries'}</small></header>
+        <header><div><span>APPROVED TERMS</span><h2>Repayment schedule</h2></div><small>{account.schedule.length} instalments</small></header>
+        {account.schedule.length ? (
+          <div className="loan-table-scroll">
+            <table className="loan-table loan-account-transaction-table">
+              <thead><tr><th scope="col">No.</th><th scope="col">Due date</th><th scope="col">Installment</th><th scope="col">Paid</th><th scope="col">Status</th></tr></thead>
+              <tbody>
+                {account.schedule.map(installment => (
+                  <tr key={installment.installmentNumber}>
+                    <td>{installment.installmentNumber}</td>
+                    <td>{formatAccountDate(installment.dueDate)}</td>
+                    <td>{formatLoanCurrency(installment.amount)}</td>
+                    <td>{formatLoanCurrency(installment.paidAmount)}</td>
+                    <td><span className={`loan-status loan-status--${installment.status.toLowerCase()}`}>{installment.status}</span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : <div className="loan-account-transaction-empty"><strong>No installment schedule was returned for this account.</strong></div>}
+      </section>
+
+      <section className="loan-account-detail-panel loan-account-transactions">
+        <header><div><span>ACCOUNT ACTIVITY</span><h2>Transaction history</h2></div><small>{transactions.length} {transactions.length === 1 ? 'entry' : 'entries'}</small></header>
         {transactions.length ? (
           <div className="loan-table-scroll">
             <table className="loan-table loan-account-transaction-table">
-              <thead><tr><th scope="col">SL No.</th><th scope="col">Date</th><th scope="col">Transaction ID</th><th scope="col">Amount</th><th scope="col">Type</th><th scope="col">Status</th></tr></thead>
+              <thead><tr><th scope="col">SL No.</th><th scope="col">Date</th><th scope="col">Transaction ID</th><th scope="col">Amount</th><th scope="col">Method</th><th scope="col">Reference</th><th scope="col">Received by</th></tr></thead>
               <tbody>
                 {transactions.map((transaction, index) => (
                   <tr key={transaction.id}>
@@ -233,8 +273,9 @@ export default function LoanAccountDetails({ account, application, transactions,
                     <td>{formatAccountDate(transaction.date)}</td>
                     <td><strong>{transaction.id}</strong></td>
                     <td>{formatLoanCurrency(transaction.amount)}</td>
-                    <td>Repayment</td>
-                    <td><span className="loan-account-local-status">Session only</span></td>
+                    <td>{transaction.paymentMethod}</td>
+                    <td>{transaction.reference || '—'}</td>
+                    <td>{transaction.receivedBy}</td>
                   </tr>
                 ))}
               </tbody>
@@ -244,42 +285,37 @@ export default function LoanAccountDetails({ account, application, transactions,
           <div className="loan-account-transaction-empty">
             <FileText size={21} aria-hidden="true" />
             <strong>No transaction history recorded</strong>
-            <span>Repayment transactions will appear here after they are entered in this demo session.</span>
+            <span>Persisted repayment transactions will appear here when recorded.</span>
           </div>
         )}
       </section>
 
-      <p className="loan-account-demo-note">Demo account view. Repayment entries are held in this page session only and are not sent to a backend.</p>
-
       {action === 'repayment' && (
         <div className="loan-account-modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) closeAction() }}>
           <section className="loan-account-modal" role="dialog" aria-modal="true" aria-labelledby="loan-account-repayment-title">
-            <header><div><span>DEMO SESSION ONLY</span><h2 id="loan-account-repayment-title">Record repayment</h2></div><button type="button" onClick={closeAction} aria-label="Close repayment dialog"><X size={18} /></button></header>
-            <p>Enter a payment for loan account <strong>{account.accountNo}</strong>. This updates the account in this page session only.</p>
+            <header><div><span>ACCOUNT PAYMENT</span><h2 id="loan-account-repayment-title">Record repayment</h2></div><button type="button" onClick={closeAction} aria-label="Close repayment dialog"><X size={18} /></button></header>
+            <p>Record a received payment for loan account <strong>{account.accountNo}</strong>.</p>
             <div className="loan-account-modal-balance"><span>Outstanding balance</span><strong>{formatLoanCurrency(account.due)}</strong></div>
             <form onSubmit={submitRepayment}>
-              <label>Repayment amount<input type="number" min="1" max={account.due} step="1" value={repaymentAmount} onChange={event => setRepaymentAmount(event.target.value)} autoFocus required /></label>
+              <label>Repayment amount<input type="number" min="0.01" max={account.due} step="0.01" value={repaymentAmount} onChange={event => setRepaymentAmount(event.target.value)} autoFocus required /></label>
+              <label>Payment method<select value={paymentMethod} onChange={event => setPaymentMethod(event.target.value as RepaymentInput['paymentMethod'])}><option>Cash</option><option>Bank transfer</option><option>UPI</option><option>Cheque</option></select></label>
+              <label>Reference (optional)<input type="text" maxLength={100} value={reference} onChange={event => setReference(event.target.value)} /></label>
+              <label>Notes (optional)<input type="text" maxLength={500} value={notes} onChange={event => setNotes(event.target.value)} /></label>
               {repaymentError && <p className="loan-account-modal-error" role="alert">{repaymentError}</p>}
-              <footer><button type="button" className="loan-account-modal-secondary" onClick={closeAction}>Cancel</button><button type="submit" className="loan-account-modal-submit">Record repayment</button></footer>
+              <footer><button type="button" className="loan-account-modal-secondary" onClick={closeAction} disabled={repaymentPending}>Cancel</button><button type="submit" className="loan-account-modal-submit" disabled={repaymentPending}>{repaymentPending ? 'Saving…' : 'Record repayment'}</button></footer>
             </form>
           </section>
         </div>
       )}
 
-      {action === 'foreclosure' && (
+      {action === 'settlement' && (
         <div className="loan-account-modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) closeAction() }}>
           <section className="loan-account-modal" role="dialog" aria-modal="true" aria-labelledby="loan-account-foreclosure-title">
-            <header><div><span>SETTLEMENT REVIEW</span><h2 id="loan-account-foreclosure-title">Foreclosure estimate</h2></div><button type="button" onClick={closeAction} aria-label="Close foreclosure dialog"><X size={18} /></button></header>
-            <p>Review the current balance before contacting the branch. Any applicable fees are not available in this demo.</p>
+            <header><div><span>ACCOUNT SETTLEMENT</span><h2 id="loan-account-foreclosure-title">Settle account</h2></div><button type="button" onClick={closeAction} aria-label="Close settlement dialog"><X size={18} /></button></header>
+            <p>Record the confirmed full outstanding amount to close this account. Confirm any applicable settlement terms with the branch before accepting payment.</p>
             <div className="loan-account-modal-balance"><span>Estimated outstanding</span><strong>{formatLoanCurrency(account.due)}</strong></div>
-            {foreclosureRequested ? (
-              <div className="loan-account-foreclosure-success" role="status"><BadgeCheck size={18} /> Request noted in this session. No payment or backend action was performed.</div>
-            ) : (
-              <footer>
-                <button type="button" className="loan-account-modal-secondary" onClick={downloadPayoffEstimate}>Download estimate</button>
-                <button type="button" className="loan-account-modal-submit" onClick={() => setForeclosureRequested(true)}>Request foreclosure</button>
-              </footer>
-            )}
+            <button type="button" className="loan-account-modal-secondary" onClick={downloadPayoffEstimate}>Download estimate</button>
+            <button type="button" className="loan-account-modal-submit" onClick={() => { setRepaymentAmount(account.due.toFixed(2)); setAction('repayment') }}>Record settlement payment</button>
           </section>
         </div>
       )}
@@ -287,7 +323,6 @@ export default function LoanAccountDetails({ account, application, transactions,
       {documentType && (
         <LoanAccountDocumentPreview
           account={account}
-          application={application}
           transactions={transactions}
           documentType={documentType}
           onClose={() => setDocumentType(null)}

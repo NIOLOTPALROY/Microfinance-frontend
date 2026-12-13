@@ -4,12 +4,12 @@ import NewLoanApplication from './NewLoanApplication'
 import OverdueLoans from './OverdueLoans'
 import LoanLedger from './LoanLedger'
 import '../styles/personal-loans.css'
-import type { LoanApplication, LoanApplicationStatus, PersonalLoanApplicationDraft } from '../../applications/types'
+import type { LoanApplicationStatus, PersonalLoanApplication, PersonalLoanApplicationDraft } from '../../applications/types'
 
 type Props = {
   activePage: string
   onNavigate: (label: string) => void
-  applications: LoanApplication[]
+  correctionApplication?: PersonalLoanApplication
   onCreateApplication: (
     draft: PersonalLoanApplicationDraft,
     status: Extract<LoanApplicationStatus, 'Draft' | 'Pending Verification'>,
@@ -25,17 +25,26 @@ const personalLoanPages = [
   'Loan Calculator',
 ]
 
-export default function PersonalLoansPage({ activePage, onNavigate, applications, onCreateApplication }: Props) {
+export default function PersonalLoansPage({
+  activePage,
+  onNavigate,
+  correctionApplication,
+  onCreateApplication,
+}: Props) {
   let page
   switch (activePage) {
     case 'All Loan Accounts':
-      page = <AllLoanAccounts applications={applications} />
+      page = <AllLoanAccounts />
       break
     case 'Loan Ledger':
       page = <LoanLedger />
       break
     case 'New Loan Application':
-      page = <NewLoanApplication onCreateApplication={onCreateApplication} />
+      page = <NewLoanApplication
+        key={correctionApplication?.id ?? 'new'}
+        initialApplication={correctionApplication}
+        onCreateApplication={onCreateApplication}
+      />
       break
     case 'Overdue Loans':
       page = <OverdueLoans />
@@ -44,7 +53,7 @@ export default function PersonalLoansPage({ activePage, onNavigate, applications
       page = <LoanCalculator />
       break
     default:
-      page = <AllLoanAccounts applications={applications} />
+      page = <AllLoanAccounts />
   }
 
   return (

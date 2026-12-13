@@ -15,6 +15,9 @@ export type MemberRecord = {
   branchId?: string
   branchName: string
   status: string
+  registeredByEmployeeId?: string
+  registeredByEmployeeName?: string
+  registeredByEmployeeNumber?: string
   createdBy?: string
   createdAt?: string
   villageTown?: string

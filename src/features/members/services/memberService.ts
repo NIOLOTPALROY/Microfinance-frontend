@@ -9,6 +9,13 @@ export type MemberBranch = {
   is_active: boolean
 }
 
+export type MemberRegistrationAgent = {
+  id: string
+  employee_number: string
+  first_name: string
+  last_name: string
+}
+
 export type MemberPage = {
   members: MemberSearchResult[]
   page: number
@@ -26,6 +33,8 @@ export type MemberSearchResult = {
   registrationDate: string
   status: string
   branchName: string
+  registeredByEmployeeName?: string
+  registeredByEmployeeNumber?: string
 }
 
 type MemberApiRecord = {
@@ -44,6 +53,9 @@ type MemberApiRecord = {
   registration_date?: string | null
   registration_status?: string | null
   member_status?: string | null
+  registered_by_employee_id?: string | null
+  registered_by_employee_name?: string | null
+  registered_by_employee_number?: string | null
   branch_id?: string
   branch_name?: string
   village_town?: string | null
@@ -92,6 +104,7 @@ type MemberPayload = {
   registration_date?: string
   registration_status?: string
   member_status?: string
+  registered_by_employee_id?: string | null
   branch_id?: string
   village_town?: string | null
   post_office?: string | null
@@ -145,6 +158,8 @@ type MemberListResponse = {
     registration_date: string | null
     status: string
     branch_name: string
+    registered_by_employee_name: string | null
+    registered_by_employee_number: string | null
   }>
   page: number
   limit: number
@@ -164,6 +179,8 @@ function mapMemberSummary(member: MemberListResponse['data'][number]): MemberSea
     registrationDate: member.registration_date ?? '',
     status: member.status.replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase()),
     branchName: member.branch_name,
+    registeredByEmployeeName: member.registered_by_employee_name ?? '',
+    registeredByEmployeeNumber: member.registered_by_employee_number ?? '',
   }
 }
 
@@ -185,6 +202,9 @@ function mapMember(member: MemberApiRecord): MemberRecord {
     registrationDate: member.registration_date ?? '',
     branchId: member.branch_id,
     branchName: member.branch_name ?? '',
+    registeredByEmployeeId: member.registered_by_employee_id ?? '',
+    registeredByEmployeeName: member.registered_by_employee_name ?? '',
+    registeredByEmployeeNumber: member.registered_by_employee_number ?? '',
     status: status.replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase()),
     villageTown: member.village_town ?? '',
     postOffice: member.post_office ?? '',
@@ -285,6 +305,10 @@ async function buildPayload(
     ifsc_code: optionalValue(formData, 'ifscCode'),
     bank_account_type: optionalValue(formData, 'accountType'),
     internal_remarks: optionalValue(formData, 'internalRemarks'),
+  }
+  const registeredByEmployeeId = getValue(formData, 'registeredByEmployeeId')
+  if (!existingMember || registeredByEmployeeId !== (existingMember.registeredByEmployeeId ?? '')) {
+    payload.registered_by_employee_id = registeredByEmployeeId || null
   }
 
   const yearsAtAddress = getValue(formData, 'yearsAtAddress')
@@ -492,6 +516,18 @@ const memberService = {
   async listBranches(signal?: AbortSignal): Promise<MemberBranch[]> {
     try {
       const { data } = await apiClient.get<{ data: MemberBranch[] }>('/branches', { signal })
+      return data.data
+    } catch (error) {
+      throw apiError(error)
+    }
+  },
+
+  async listRegistrationAgents(signal?: AbortSignal): Promise<MemberRegistrationAgent[]> {
+    try {
+      const { data } = await apiClient.get<{ data: MemberRegistrationAgent[] }>(
+        '/members/registration-agents',
+        { signal },
+      )
       return data.data
     } catch (error) {
       throw apiError(error)

@@ -266,6 +266,7 @@ function MemberDirectoryPage({
                       <th>Member</th>
                       <th>Mobile</th>
                       <th>Branch</th>
+                      <th>Added by</th>
                       <th>Registered</th>
                       <th>Status</th>
                       <th><span className="sr-only">Actions</span></th>
@@ -282,6 +283,7 @@ function MemberDirectoryPage({
                         </td>
                         <td>{member.mobileNumber}</td>
                         <td>{member.branchName}</td>
+                        <td>{member.registeredByEmployeeName || '—'}{member.registeredByEmployeeNumber && <small>{member.registeredByEmployeeNumber}</small>}</td>
                         <td>{formatDate(member.registrationDate)}</td>
                         <td><span className={`member-status member-status--${member.status.toLowerCase().replaceAll(' ', '-')}`}>{member.status}</span></td>
                         <td>

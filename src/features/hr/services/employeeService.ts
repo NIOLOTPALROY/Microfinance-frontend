@@ -19,6 +19,8 @@ type EmployeeApiSummary = {
   department: string | null
   designation: string | null
   status: 'active' | 'inactive'
+  offer_letter_available?: boolean
+  joining_letter_available?: boolean
 }
 
 type EmployeeApiRecord = EmployeeApiSummary & {
@@ -34,6 +36,12 @@ type EmployeeApiRecord = EmployeeApiSummary & {
   reporting_manager: string | null
   employment_type: string | null
   probation_period: string | null
+  bank_name: string | null
+  bank_branch_name: string | null
+  bank_account_holder_name: string | null
+  bank_account_number: string | null
+  bank_account_type: string | null
+  bank_ifsc_code: string | null
   permissions: string[]
 }
 
@@ -54,6 +62,8 @@ function mapDirectoryRecord(employee: EmployeeApiSummary): EmployeeDirectoryReco
     branchId: employee.branch_id ?? '',
     branchName: employee.branch_name ?? '',
     status: employee.status,
+    offerLetterAvailable: employee.offer_letter_available ?? false,
+    joiningLetterAvailable: employee.joining_letter_available ?? false,
   }
 }
 
@@ -71,6 +81,12 @@ function mapEmployee(employee: EmployeeApiRecord): EmployeeRecord {
     reportingManager: employee.reporting_manager ?? '',
     employmentType: employee.employment_type ?? '',
     probationPeriod: employee.probation_period ?? '',
+    bankName: employee.bank_name ?? '',
+    bankBranchName: employee.bank_branch_name ?? '',
+    bankAccountHolderName: employee.bank_account_holder_name ?? '',
+    bankAccountNumber: employee.bank_account_number ?? '',
+    bankAccountType: employee.bank_account_type ?? '',
+    bankIfscCode: employee.bank_ifsc_code ?? '',
     permissions: employee.permissions,
   }
 }
@@ -96,6 +112,12 @@ function toApiPayload(input: EmployeeWriteInput) {
     reporting_manager: input.reportingManager || null,
     employment_type: input.employmentType.trim(),
     probation_period: input.probationPeriod || null,
+    bank_name: input.bankName || null,
+    bank_branch_name: input.bankBranchName || null,
+    bank_account_holder_name: input.bankAccountHolderName || null,
+    bank_account_number: input.bankAccountNumber || null,
+    bank_account_type: input.bankAccountType || null,
+    bank_ifsc_code: input.bankIfscCode || null,
     ...(input.password ? { password: input.password } : {}),
     ...(input.status ? { status: input.status } : {}),
     permissions: input.permissions,
@@ -164,6 +186,17 @@ const employeeService = {
         { status },
       )
       return mapEmployee(data.employee)
+    } catch (error) {
+      throw apiError(error)
+    }
+  },
+
+  async getEmployeeDocumentDownloadUrl(id: string, type: 'offer' | 'joining'): Promise<string> {
+    try {
+      const { data } = await apiClient.get<{ url: string }>(
+        `/employees/${encodeURIComponent(id)}/documents/${type}/download`,
+      )
+      return data.url
     } catch (error) {
       throw apiError(error)
     }

@@ -611,6 +611,7 @@
 }
 
 .loan-status--pending,
+.loan-status--partial,
 .loan-status--authorized {
   border-color: #f0dfaf;
   background: #fff7df;
@@ -619,6 +620,7 @@
 
 .loan-status--approved,
 .loan-status--disbursed,
+.loan-status--paid,
 .loan-status--active {
   border-color: #cfe2d3;
   background: #edf6ef;
@@ -946,17 +948,6 @@
 
 .loan-ledger-page {
   min-width: 0;
-}
-
-.loan-ledger-demo-notice {
-  margin: -4px 0 14px;
-  padding: 9px 11px;
-  border: 1px solid #d6e5f4;
-  border-radius: 8px;
-  background: #f3f8fd;
-  color: #5d7087;
-  font-size: 10px;
-  line-height: 1.5;
 }
 
 .loan-ledger-summary {
@@ -1488,6 +1479,41 @@
   text-align: center !important;
 }
 
+.loan-account-load-error,
+.loan-account-loading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0;
+  padding: 12px 14px;
+  border: 1px solid #efcfd2;
+  border-radius: 9px;
+  background: #fdf0f1;
+  color: #9f4550;
+  font-size: 12px;
+}
+
+.loan-account-load-error p {
+  margin: 0;
+}
+
+.loan-account-load-error button {
+  padding: 6px 10px;
+  border: 1px solid #dcb4b8;
+  border-radius: 6px;
+  background: #fff;
+  color: #873a44;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+}
+
+.loan-account-loading {
+  border-color: #dce5ef;
+  background: #f7f9fc;
+  color: #5e6f83;
+}
+
 .loan-account-detail {
   min-width: 0;
   color: #293849;
@@ -1990,18 +2016,6 @@
   font-size: 12px;
 }
 
-.loan-account-local-status {
-  display: inline-flex;
-  min-height: 24px;
-  align-items: center;
-  padding: 0 8px;
-  border-radius: 99px;
-  background: #eef4fa;
-  color: #54708f;
-  font-size: 10px;
-  font-weight: 700;
-}
-
 .loan-account-transaction-empty {
   display: grid;
   min-height: 140px;
@@ -2024,13 +2038,6 @@
 
 .loan-account-transaction-empty span {
   font-size: 11px;
-}
-
-.loan-account-demo-note {
-  margin: 12px 2px 0;
-  color: #84909d;
-  font-size: 10px;
-  text-align: right;
 }
 
 .loan-account-modal-backdrop {
@@ -2119,25 +2126,56 @@
 .loan-account-modal form > label {
   display: grid;
   gap: 6px;
+  margin-top: 10px;
   color: #56667a;
   font-size: 12px;
   font-weight: 700;
 }
 
-.loan-account-modal form input {
+.loan-account-modal form input,
+.loan-account-modal form select {
+  width: 100%;
   height: 42px;
   padding: 0 11px;
   border: 1px solid #dce2e9;
   border-radius: 8px;
+  background: #fff;
   color: #35465a;
   font: inherit;
   font-size: 14px;
 }
 
-.loan-account-modal form input:focus {
+.loan-account-modal form input:focus,
+.loan-account-modal form select:focus {
   border-color: #6592c2;
   box-shadow: 0 0 0 3px rgb(67 126 186 / 12%);
   outline: none;
+}
+
+.loan-account-modal > .loan-account-modal-secondary,
+.loan-account-modal > .loan-account-modal-submit {
+  min-height: 38px;
+  margin-right: 8px;
+  padding: 0 13px;
+  border: 1px solid #dce2e9;
+  border-radius: 8px;
+  background: #fff;
+  color: #596a7e;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.loan-account-modal > .loan-account-modal-submit {
+  border-color: #2869b3;
+  background: #2869b3;
+  color: #fff;
+}
+
+.loan-account-modal button:disabled {
+  cursor: not-allowed;
+  opacity: .6;
 }
 
 .loan-account-modal-error {

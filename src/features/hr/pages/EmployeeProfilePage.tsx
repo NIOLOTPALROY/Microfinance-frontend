@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   BriefcaseBusiness,
   CalendarDays,
+  CreditCard,
   Download,
   LockKeyhole,
   Printer,
@@ -11,7 +12,7 @@ import {
 import type { EmployeeRecord } from '../types'
 import '../styles/employee-profile.css'
 
-const tabs = ['Overview', 'Personal Details', 'Employment Details', 'Access & Permissions'] as const
+const tabs = ['Overview', 'Personal Details', 'Employment Details', 'Bank Details', 'Access & Permissions'] as const
 
 type Props = {
   employee: EmployeeRecord
@@ -121,6 +122,14 @@ export default function EmployeeProfilePage({
     ['Probation period', employee.probationPeriod],
     ['Employment status', status === 'active' ? 'Active' : 'Inactive'],
   ]
+  const bankValues: Array<[string, string]> = [
+    ['Bank name', employee.bankName],
+    ['Bank branch', employee.bankBranchName],
+    ['Account holder', employee.bankAccountHolderName],
+    ['Account number', employee.bankAccountNumber],
+    ['Account type', employee.bankAccountType],
+    ['IFSC code', employee.bankIfscCode],
+  ]
 
   return (
     <main className="hr-page employee-profile-page">
@@ -156,7 +165,7 @@ export default function EmployeeProfilePage({
       {statusError && <div className="hr-form-error" role="alert">{statusError}</div>}
 
       <nav className="employee-profile-tabs" role="tablist" aria-label="Employee profile sections">
-        {tabs.map((tab, index) => <button
+        {tabs.map(tab => <button
           type="button"
           role="tab"
           aria-selected={activeTab === tab}
@@ -164,9 +173,10 @@ export default function EmployeeProfilePage({
           key={tab}
           onClick={() => setActiveTab(tab)}
         >
-          {index === 0 && <UserRound size={14} />}
-          {index === 2 && <CalendarDays size={14} />}
-          {index === 3 && <LockKeyhole size={14} />}
+          {tab === 'Overview' && <UserRound size={14} />}
+          {tab === 'Employment Details' && <CalendarDays size={14} />}
+          {tab === 'Bank Details' && <CreditCard size={14} />}
+          {tab === 'Access & Permissions' && <LockKeyhole size={14} />}
           {tab}
         </button>)}
       </nav>
@@ -197,6 +207,8 @@ export default function EmployeeProfilePage({
         {activeTab === 'Personal Details' && <DetailCard title="Personal and contact details"><DetailGrid values={personalValues} /></DetailCard>}
 
         {activeTab === 'Employment Details' && <DetailCard title="Employment information"><DetailGrid values={employmentValues} /></DetailCard>}
+
+        {activeTab === 'Bank Details' && <DetailCard title="Bank information"><DetailGrid values={bankValues} /></DetailCard>}
 
         {activeTab === 'Access & Permissions' && <DetailCard title="Assigned permissions">
           {employee.permissions?.length

@@ -177,6 +177,7 @@ export default function EmployeeManagementPage({ activePage, onNavigate }: Props
       onAddEmployee={() => onNavigate('Add Employee')}
       onViewProfile={employee => { void openProfile(employee) }}
       onSetStatus={(employee, status) => setEmployeeStatus(employee.id, status)}
+      onDownloadDocument={(employeeId, type) => employeeService.getEmployeeDocumentDownloadUrl(employeeId, type)}
     />
   }
 

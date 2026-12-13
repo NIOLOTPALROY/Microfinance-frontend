@@ -261,10 +261,79 @@
   color: #243f63;
 }
 
+.loan-application-table td small.loan-disbursement-member-id {
+  display: block;
+  margin-top: 3px;
+  color: #8491a2;
+  font-size: 9px;
+}
+
+.loan-disbursement-row-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.loan-disbursement-row-actions button {
+  min-height: 28px;
+  padding: 0 8px;
+  border-radius: 5px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.loan-disbursement-row-actions button:disabled {
+  cursor: not-allowed;
+  opacity: .5;
+}
+
+.loan-disbursement-proof {
+  display: grid;
+  justify-items: start;
+  gap: 7px;
+  margin-top: 12px;
+  color: #64758a;
+  font-size: 10px;
+}
+
+.loan-disbursement-proof img {
+  display: block;
+  max-width: 100%;
+  max-height: 280px;
+  border: 1px solid #dfe7ef;
+  border-radius: 7px;
+  object-fit: contain;
+}
+
+.loan-disbursement-proof p {
+  margin: 0;
+  color: #304c6c;
+}
+
+.loan-disbursement-row-actions .loan-primary {
+  border: 1px solid #2365a8;
+  background: #2365a8;
+  color: #fff;
+}
+
+.loan-disbursement-row-actions .loan-secondary {
+  border: 1px solid #d9e2ec;
+  background: #fff;
+  color: #536981;
+}
+
 .loan-status--pending-verification,
-.loan-status--pending-approval {
+.loan-status--pending-approval,
+.loan-status--pending-disbursement {
   background: #fff3d9;
   color: #94690e;
+}
+
+.loan-status--approved,
+.loan-status--disbursed {
+  background: #e7f4e8;
+  color: #397348;
 }
 
 .loan-status--returned-for-correction {
@@ -273,6 +342,11 @@
 }
 
 .loan-status--rejected {
+  background: #fdebec;
+  color: #aa3d49;
+}
+
+.loan-status--disbursement-rejected {
   background: #fdebec;
   color: #aa3d49;
 }
@@ -562,6 +636,32 @@
   margin-top: 14px;
 }
 
+.loan-review-note {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+  color: #64758a;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.loan-review-note textarea {
+  min-height: 72px;
+  padding: 8px 10px;
+  border: 1px solid #d9e2ec;
+  border-radius: 6px;
+  color: #435670;
+  font: inherit;
+  font-weight: 400;
+  resize: vertical;
+}
+
+.loan-review-note-error {
+  margin: 8px 0 0;
+  color: #a23e49;
+  font-size: 10px;
+}
+
 .loan-workflow-actions .loan-primary,
 .loan-workflow-actions .loan-secondary {
   min-height: 34px;
@@ -583,6 +683,18 @@
   border: 1px solid #d9e2ec;
   background: #fff;
   color: #536981;
+}
+
+.loan-workflow-actions button:disabled {
+  cursor: not-allowed;
+  opacity: .6;
+}
+
+.loan-detail-success {
+  margin: 12px 0 0;
+  color: #397348;
+  font-size: 11px;
+  font-weight: 700;
 }
 
 @media (max-width: 950px) {
