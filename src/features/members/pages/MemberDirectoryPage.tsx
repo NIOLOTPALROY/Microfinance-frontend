@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ArrowLeft, Eye, Pencil, Search, Trash2, Users, X } from 'lucide-react'
-import memberService from '../services/memberService'
+import memberService, { type MemberSearchResult } from '../services/memberService'
 import type { MemberRecord } from '../types'
 import '../styles/member-directory.css'
 
 type MemberDirectoryPageProps = {
-  members: MemberRecord[]
+  members: MemberSearchResult[]
   totalMembers: number
   currentPage: number
   totalPages: number
@@ -14,7 +14,7 @@ type MemberDirectoryPageProps = {
   isLoading: boolean
   canDelete: boolean
   onClearFeedback: () => void
-  onEdit: (member: MemberRecord) => void
+  onEdit: (memberId: string) => void
   onDelete: (memberId: string) => Promise<void>
   onPageChange: (page: number) => void
   onRegister: () => void
@@ -45,7 +45,11 @@ function MemberDirectoryPage({
 }: MemberDirectoryPageProps) {
   const [query, setQuery] = useState('')
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null)
-  const [memberToDelete, setMemberToDelete] = useState<MemberRecord | null>(null)
+  const [selectedMember, setSelectedMember] = useState<MemberRecord | null>(null)
+  const [selectedMemberLoading, setSelectedMemberLoading] = useState(false)
+  const [selectedMemberError, setSelectedMemberError] = useState<string | null>(null)
+  const [selectedMemberLoadAttempt, setSelectedMemberLoadAttempt] = useState(0)
+  const [memberToDelete, setMemberToDelete] = useState<MemberSearchResult | null>(null)
   const [photograph, setPhotograph] = useState<{ memberId: string; url: string } | null>(null)
   const [photographError, setPhotographError] = useState<{ memberId: string; message: string } | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
@@ -62,7 +66,6 @@ function MemberDirectoryPage({
     ))
   }, [members, query])
 
-  const selectedMember = members.find((member) => member.id === selectedMemberId) ?? null
   const selectedPhotograph = selectedMember && photograph?.memberId === selectedMember.id
     ? photograph.url
     : null
@@ -78,7 +81,10 @@ function MemberDirectoryPage({
     setIsDeleting(true)
     try {
       await onDelete(memberToDelete.id)
-      if (selectedMemberId === memberToDelete.id) setSelectedMemberId(null)
+      if (selectedMemberId === memberToDelete.id) {
+        setSelectedMemberId(null)
+        setSelectedMember(null)
+      }
       setMemberToDelete(null)
     } catch (error) {
       setDeleteError(error instanceof Error ? error.message : 'Could not permanently delete this member.')
@@ -86,6 +92,33 @@ function MemberDirectoryPage({
       setIsDeleting(false)
     }
   }
+
+  function openMember(memberId: string) {
+    setSelectedMemberId(memberId)
+    setSelectedMember(null)
+    setSelectedMemberError(null)
+    setSelectedMemberLoading(true)
+  }
+
+  useEffect(() => {
+    if (!selectedMemberId) return
+
+    const controller = new AbortController()
+    memberService.getMember(selectedMemberId, controller.signal)
+      .then((member) => {
+        if (!controller.signal.aborted) setSelectedMember(member)
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) {
+          setSelectedMemberError(error instanceof Error ? error.message : 'Could not load member details.')
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setSelectedMemberLoading(false)
+      })
+
+    return () => controller.abort()
+  }, [selectedMemberId, selectedMemberLoadAttempt])
 
   useEffect(() => {
     if (!selectedMember?.photographReference) return
@@ -126,14 +159,30 @@ function MemberDirectoryPage({
 
       {isLoading ? (
         <div className="member-directory__empty" role="status">Loading members…</div>
+      ) : selectedMemberId && selectedMemberLoading ? (
+        <div className="member-directory__empty" role="status">Loading member profile…</div>
+      ) : selectedMemberId && selectedMemberError ? (
+        <div className="member-directory__empty" role="alert">
+          <strong>Could not load this member</strong>
+          <span>{selectedMemberError}</span>
+          <button type="button" onClick={() => {
+            setSelectedMemberError(null)
+            setSelectedMemberLoading(true)
+            setSelectedMemberLoadAttempt((attempt) => attempt + 1)
+          }}>Retry</button>
+          <button type="button" onClick={() => setSelectedMemberId(null)}>Back to members</button>
+        </div>
       ) : selectedMember ? (
         <section className="member-profile">
           <div className="member-profile__top">
-            <button type="button" className="member-directory__back" onClick={() => setSelectedMemberId(null)}>
+            <button type="button" className="member-directory__back" onClick={() => {
+              setSelectedMemberId(null)
+              setSelectedMember(null)
+            }}>
               <ArrowLeft size={16} /> All members
             </button>
             <div className="member-profile__actions">
-              <button type="button" className="member-directory__secondary" onClick={() => onEdit(selectedMember)}>
+              <button type="button" className="member-directory__secondary" onClick={() => onEdit(selectedMember.id)}>
                 <Pencil size={15} /> Edit
               </button>
               {canDelete && (
@@ -226,7 +275,7 @@ function MemberDirectoryPage({
                     {filteredMembers.map((member) => (
                       <tr key={member.id}>
                         <td>
-                          <button type="button" className="member-directory__name" onClick={() => setSelectedMemberId(member.id)}>
+                          <button type="button" className="member-directory__name" onClick={() => openMember(member.id)}>
                             <span className="member-directory__avatar">{member.firstName.slice(0, 1)}{member.lastName.slice(0, 1)}</span>
                             <span><strong>{member.firstName} {member.lastName}</strong><small>{member.memberNumber}</small></span>
                           </button>
@@ -237,10 +286,10 @@ function MemberDirectoryPage({
                         <td><span className={`member-status member-status--${member.status.toLowerCase().replaceAll(' ', '-')}`}>{member.status}</span></td>
                         <td>
                           <div className="member-directory__row-actions">
-                            <button type="button" onClick={() => setSelectedMemberId(member.id)} aria-label={`View ${member.firstName} ${member.lastName}`}>
+                            <button type="button" onClick={() => openMember(member.id)} aria-label={`View ${member.firstName} ${member.lastName}`}>
                               <Eye size={15} /><span>View</span>
                             </button>
-                            <button type="button" onClick={() => onEdit(member)} aria-label={`Edit ${member.firstName} ${member.lastName}`}>
+                            <button type="button" onClick={() => onEdit(member.id)} aria-label={`Edit ${member.firstName} ${member.lastName}`}>
                               <Pencil size={15} /><span>Edit</span>
                             </button>
                             {canDelete && (

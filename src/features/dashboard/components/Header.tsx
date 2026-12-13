@@ -13,7 +13,6 @@ import {
 } from 'lucide-react'
 import type { AuthUser } from '../../auth/types'
 import {
-  dashboardBranchesForSelector,
   dashboardSearchEntries,
 } from '../data/demoDashboardData'
 import type { DashboardAction, DashboardTheme } from '../types'
@@ -21,6 +20,7 @@ import type { DashboardAction, DashboardTheme } from '../types'
 type HeaderProps = {
   user: AuthUser
   onAction: DashboardAction
+  branchOptions: string[]
   onMenuClick: () => void
   onSelectBranch: (branch: string) => void
   onSignOut: () => void
@@ -42,6 +42,7 @@ type OpenMenu = 'branch' | 'notifications' | 'profile' | null
 function Header({
   user,
   onAction,
+  branchOptions,
   onMenuClick,
   onSelectBranch,
   onSignOut,
@@ -162,50 +163,53 @@ function Header({
       </div>
 
       <div className="topbar-actions">
-        <div className="topbar-menu">
-          <button
-            className="branch-select"
-            type="button"
-            onClick={() => toggleMenu('branch')}
-            aria-expanded={openMenu === 'branch'}
-            aria-haspopup="menu"
-          >
-            <Building2 size={17} /><span>{selectedBranch}</span><ChevronDown size={14} />
-          </button>
-          {openMenu === 'branch' && (
-            <div className="topbar-dropdown branch-dropdown" role="menu" aria-label="Select branch">
-              <strong className="topbar-dropdown__heading">Your branches</strong>
-              {dashboardBranchesForSelector.map((branch) => (
-                <button
-                  type="button"
-                  role="menuitemradio"
-                  aria-checked={selectedBranch === branch}
-                  key={branch}
-                  onClick={() => {
-                    onSelectBranch(branch)
-                    setOpenMenu(null)
-                  }}
-                >
-                  <Building2 size={15} />
-                  <span>{branch}</span>
-                  {selectedBranch === branch && <Check size={15} />}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+        {branchOptions.length > 0 && (
+          <div className="topbar-menu">
+            <button
+              className="branch-select"
+              type="button"
+              onClick={() => toggleMenu('branch')}
+              aria-expanded={openMenu === 'branch'}
+              aria-haspopup="menu"
+              disabled={branchOptions.length < 2}
+            >
+              <Building2 size={17} /><span>{selectedBranch}</span>
+              {branchOptions.length > 1 && <ChevronDown size={14} />}
+            </button>
+            {openMenu === 'branch' && branchOptions.length > 1 && (
+              <div className="topbar-dropdown branch-dropdown" role="menu" aria-label="Select branch">
+                <strong className="topbar-dropdown__heading">Your branches</strong>
+                {branchOptions.map((branch) => (
+                  <button
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={selectedBranch === branch}
+                    key={branch}
+                    onClick={() => {
+                      onSelectBranch(branch)
+                      setOpenMenu(null)
+                    }}
+                  >
+                    <Building2 size={15} />
+                    <span>{branch}</span>
+                    {selectedBranch === branch && <Check size={15} />}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         <div className="topbar-menu">
           <button
             className="topbar-icon topbar-notifications"
             type="button"
             onClick={() => toggleMenu('notifications')}
-            aria-label={`Notifications, ${unreadIds.size} unread`}
+            aria-label="Notifications"
             aria-expanded={openMenu === 'notifications'}
             aria-haspopup="menu"
           >
             <Bell size={19} />
-            {unreadIds.size > 0 && <i>{unreadIds.size}</i>}
           </button>
           {openMenu === 'notifications' && (
             <div className="topbar-dropdown notifications-dropdown" role="menu" aria-label="Notifications">

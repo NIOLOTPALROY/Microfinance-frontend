@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import {
   ArrowDownToLine,
   BadgeCheck,
@@ -15,83 +15,71 @@ import {
   X,
 } from 'lucide-react'
 import useAuth from '../../auth/hooks/useAuth'
-import {
-  demoJoiningLetters,
-  demoOfferLetters,
-  type DemoJoiningLetter,
-  type DemoOfferLetter,
-  type HrWorkflowPageName,
-} from '../data/demoHrWorkflows'
-import type { EmployeeLeaveRecord, EmployeeRecord, EmployeeSalarySlip } from '../types'
+import type { MemberBranch } from '../../members/services/memberService'
+import type { EmployeeDirectoryRecord } from '../types'
+import hrWorkflowService, {
+  type AttendanceRecord,
+  type HrReport,
+  type JoiningLetterRecord,
+  type LeaveRequestRecord,
+  type OfferLetterRecord,
+  type SalaryComponent,
+  type SalaryRecord,
+  type SalarySlip,
+} from '../services/hrWorkflowService'
+import type { HrWorkflowPageName } from '../data/hrWorkflowPages'
 import '../styles/hr-workflows.css'
 
 const salaryViewPermission = 'hr.salary.view'
-
 type Props = {
   activePage: HrWorkflowPageName
-  employees: EmployeeRecord[]
-  onUpdateEmployees: (employees: EmployeeRecord[]) => void
-  onViewProfile: (employee: EmployeeRecord) => void
+  employees: EmployeeDirectoryRecord[]
+  branches: MemberBranch[]
+  branchError: string
+  onViewProfile: (employee: EmployeeDirectoryRecord) => void
 }
 
 type LetterPreview = {
-  id: string
-  employeeName: string
-  employeeId: string
+  number: string
+  name: string
+  employeeNumber: string
   designation: string
-  branchName: string
-  letterType: 'Offer Letter' | 'Joining Letter'
-  letterDate: string
+  branch: string
+  type: string
+  issueDate: string
   joiningDate: string
 }
 
-type SlipPreview = {
-  employee: EmployeeRecord
-  slip: EmployeeSalarySlip
+function currentMonth() {
+  return new Date().toISOString().slice(0, 7)
 }
 
-function fullName(employee: EmployeeRecord) {
-  return `${employee.firstName} ${employee.lastName}`
+function today() {
+  return new Date().toISOString().slice(0, 10)
 }
 
 function formatCurrency(value: number) {
   return new Intl.NumberFormat('en-IN', {
     style: 'currency',
     currency: 'INR',
-    maximumFractionDigits: 0,
+    maximumFractionDigits: 2,
   }).format(value)
 }
 
-function formatDate(value: string) {
-  if (!value || value === '—') return value || '—'
+function formatDate(value: string | null | undefined) {
+  if (!value) return '—'
   const date = new Date(`${value.slice(0, 10)}T00:00:00`)
   return Number.isNaN(date.getTime())
     ? value
     : date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
-function statusClass(value: string) {
-  return value.toLowerCase().replaceAll(' ', '-')
-}
-
-function nameMatches(query: string, ...values: string[]) {
-  return values.join(' ').toLowerCase().includes(query.trim().toLowerCase())
+function label(value: string) {
+  return value.replaceAll('_', ' ').replace(/\b\w/g, character => character.toUpperCase())
 }
 
 function StatusBadge({ children }: { children: string }) {
-  return <span className={`hr-status hr-status--${statusClass(children)}`}>{children}</span>
-}
-
-function PageHeader({ title, description }: { title: string; description: string }) {
-  return (
-    <>
-      <header className="hr-page-header">
-        <div><p>PEOPLE OPERATIONS</p><h1>{title}</h1><span>{description}</span></div>
-        <span className="hr-page-header__tag"><span className="hr-demo-dot" /> DEMO DATA</span>
-      </header>
-      <div className="hr-data-notice" role="note">Fictional frontend sample data. Review actions update this browser session only; no HR API or database is connected.</div>
-    </>
-  )
+  return <span className={`hr-status hr-status--${children.toLowerCase().replaceAll(' ', '-')}`}>{children}</span>
 }
 
 function SummaryCards({ items }: { items: Array<{ label: string; value: string | number; hint: string; icon: ReactNode }> }) {
@@ -103,370 +91,495 @@ function SummaryCards({ items }: { items: Array<{ label: string; value: string |
   ))}</section>
 }
 
-function AccessRestricted() {
-  return (
-    <section className="hr-workflow-restricted" role="status">
-      <LockKeyhole size={25} />
-      <h2>Salary access restricted</h2>
-      <p>Your account needs the <code>{salaryViewPermission}</code> permission to view salary information or salary slips.</p>
-    </section>
-  )
-}
-
 function LetterPreviewDialog({ letter, onClose }: { letter: LetterPreview; onClose: () => void }) {
   return (
     <div className="hr-letter-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) onClose() }}>
       <article className="hr-letter-preview" role="dialog" aria-modal="true" aria-labelledby="hr-letter-title">
         <header>
-          <div className="hr-letter-brand"><span>D</span><div><strong>DoorToDoor Microfinance</strong><small>PEOPLE OPERATIONS · DEMO DOCUMENT</small></div></div>
+          <div className="hr-letter-brand"><span>D</span><div><strong>DoorToDoor Microfinance</strong><small>PEOPLE OPERATIONS</small></div></div>
           <button type="button" className="hr-icon-button" onClick={onClose} aria-label="Close preview"><X size={18} /></button>
         </header>
         <div className="hr-letter-paper">
-          <p>{formatDate(letter.letterDate)}</p>
-          <h2 id="hr-letter-title">{letter.letterType}</h2>
-          <p>To,<br /><strong>{letter.employeeName}</strong><br />{letter.employeeId}</p>
-          <p>Dear {letter.employeeName.split(' ')[0]},</p>
-          <p>This is a sample {letter.letterType.toLowerCase()} for the position of <strong>{letter.designation}</strong> at our <strong>{letter.branchName}</strong>. The joining date recorded in this demo is <strong>{formatDate(letter.joiningDate)}</strong>.</p>
-          <p>This preview uses fictional demo data and is not an official employment document.</p>
+          <p>{formatDate(letter.issueDate)} · {letter.number}</p>
+          <h2 id="hr-letter-title">{letter.type}</h2>
+          <p>To,<br /><strong>{letter.name}</strong><br />{letter.employeeNumber}</p>
+          <p>Dear {letter.name.split(' ')[0]},</p>
+          <p>This letter confirms your position as <strong>{letter.designation || 'Employee'}</strong> at the <strong>{letter.branch || 'assigned branch'}</strong>, with a joining date of <strong>{formatDate(letter.joiningDate)}</strong>.</p>
           <p className="hr-letter-signoff">Regards,<br /><strong>Human Resources</strong><br />DoorToDoor Microfinance</p>
         </div>
-        <footer><span>DEMO PREVIEW · Not an official letter</span><button type="button" className="hr-secondary-button" onClick={() => window.print()}><Printer size={14} /> Print</button></footer>
+        <footer><span>Generated from stored HR records</span><button type="button" className="hr-secondary-button" onClick={() => window.print()}><Printer size={14} /> Print / Save PDF</button></footer>
       </article>
     </div>
   )
 }
 
-function SalarySlipDialog({ preview, onClose }: { preview: SlipPreview; onClose: () => void }) {
-  const { employee, slip } = preview
+function SalarySlipDialog({ slip, onClose }: { slip: SalarySlip; onClose: () => void }) {
   return (
     <div className="hr-slip-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) onClose() }}>
       <article className="hr-slip-preview" role="dialog" aria-modal="true" aria-labelledby="hr-slip-title">
         <header>
-          <div className="hr-letter-brand"><span>D</span><div><strong>DoorToDoor Microfinance</strong><small>SALARY STATEMENT · DEMO DATA</small></div></div>
+          <div className="hr-letter-brand"><span>D</span><div><strong>DoorToDoor Microfinance</strong><small>SALARY STATEMENT</small></div></div>
           <button type="button" className="hr-icon-button" onClick={onClose} aria-label="Close salary slip"><X size={18} /></button>
         </header>
         <section>
-          <h2 id="hr-slip-title">Salary slip · {slip.month}</h2>
+          <h2 id="hr-slip-title">Salary slip · {slip.salary_month.slice(0, 7)}</h2>
           <dl>
-            <div><dt>Employee</dt><dd>{fullName(employee)}</dd></div>
-            <div><dt>Employee ID</dt><dd>{employee.employeeId}</dd></div>
-            <div><dt>Branch</dt><dd>{employee.branchName}</dd></div>
-            <div><dt>Paid days</dt><dd>{slip.paidDays}</dd></div>
-            <div><dt>Payment date</dt><dd>{formatDate(slip.paymentDate)}</dd></div>
-            <div><dt>Payment status</dt><dd>{slip.paymentStatus}</dd></div>
-            <div><dt>Gross salary</dt><dd>{formatCurrency(slip.grossSalary)}</dd></div>
-            <div><dt>Net salary</dt><dd>{formatCurrency(slip.netSalary)}</dd></div>
+            <div><dt>Employee</dt><dd>{slip.employee_name}</dd></div>
+            <div><dt>Employee ID</dt><dd>{slip.employee_number}</dd></div>
+            <div><dt>Branch</dt><dd>{slip.branch_name ?? '—'}</dd></div>
+            <div><dt>Paid days</dt><dd>{slip.paid_days}</dd></div>
+            <div><dt>Payment date</dt><dd>{formatDate(slip.payment_date)}</dd></div>
+            <div><dt>Payment status</dt><dd>{label(slip.payment_status)}</dd></div>
+            <div><dt>Basic salary</dt><dd>{formatCurrency(slip.basic_salary)}</dd></div>
+            {slip.allowances.map(item => <div key={`allowance-${item.name}`}><dt>{item.name}</dt><dd>{formatCurrency(item.amount)}</dd></div>)}
+            <div><dt>Gross salary</dt><dd>{formatCurrency(slip.gross_salary)}</dd></div>
+            {slip.deductions.map(item => <div key={`deduction-${item.name}`}><dt>{item.name}</dt><dd>−{formatCurrency(item.amount)}</dd></div>)}
+            <div><dt>Net salary</dt><dd>{formatCurrency(slip.net_salary)}</dd></div>
           </dl>
-          <p>Fictional salary statement for frontend demonstration only. This is not a payroll document.</p>
         </section>
-        <footer><span>DEMO DATA · Not an official salary statement</span><button type="button" className="hr-secondary-button" onClick={() => window.print()}><Printer size={14} /> Print / Save PDF</button></footer>
+        <footer><span>Generated from stored payroll records</span><button type="button" className="hr-secondary-button" onClick={() => window.print()}><Printer size={14} /> Print / Save PDF</button></footer>
       </article>
     </div>
   )
 }
 
-export default function HrWorkflowPage({ activePage, employees, onUpdateEmployees, onViewProfile }: Props) {
+function SearchTools({
+  query,
+  onQueryChange,
+  branch,
+  onBranchChange,
+  branches,
+}: {
+  query: string
+  onQueryChange: (value: string) => void
+  branch: string
+  onBranchChange: (value: string) => void
+  branches: string[]
+}) {
+  return (
+    <div className="hr-workflow-tools">
+      <label className="hr-search"><Search size={16} /><input type="search" value={query} onChange={event => onQueryChange(event.target.value)} placeholder="Search name, ID, or record" aria-label="Search HR records" /></label>
+      <label className="hr-workflow-branch"><span className="hr-sr-only">Branch</span><select value={branch} onChange={event => onBranchChange(event.target.value)}><option value="">All branches</option>{branches.map(name => <option key={name}>{name}</option>)}</select></label>
+    </div>
+  )
+}
+
+function Empty({ children }: { children: string }) {
+  return <div className="hr-empty-state"><FileText size={24} /><strong>{children}</strong><span>Records created in HR management appear here.</span></div>
+}
+
+function sumComponents(components: SalaryComponent[]) {
+  return components.reduce((total, component) => total + Number(component.amount), 0)
+}
+
+function parseComponent(name: string, amount: string): SalaryComponent[] {
+  return name.trim() && Number(amount) > 0 ? [{ name: name.trim(), amount: Number(amount) }] : []
+}
+
+export default function HrWorkflowPage({ activePage, employees, branches: branchRecords, branchError, onViewProfile }: Props) {
+  const { hasPermission, hasRole } = useAuth()
+  const canViewSalary = hasRole('admin') || hasPermission(salaryViewPermission)
   const [query, setQuery] = useState('')
   const [selectedBranch, setSelectedBranch] = useState('')
+  const [month, setMonth] = useState(currentMonth)
+  const [loadedKey, setLoadedKey] = useState('')
+  const [reloadToken, setReloadToken] = useState(0)
+  const [saving, setSaving] = useState(false)
+  const [loadError, setLoadError] = useState<{ key: string; message: string } | null>(null)
   const [notice, setNotice] = useState('')
   const [previewLetter, setPreviewLetter] = useState<LetterPreview | null>(null)
-  const [previewSlip, setPreviewSlip] = useState<SlipPreview | null>(null)
-  const { hasPermission } = useAuth()
-  const canViewSalary = hasPermission(salaryViewPermission)
-  const activeEmployees = employees.filter(employee => employee.status.toLowerCase() === 'active')
-  const branches = [...new Set(employees.map(employee => employee.branchName))]
-  const reportAttendanceCounts = [
-    ['Present', employees.reduce((sum, employee) => sum + (employee.attendance?.presentDays ?? 0), 0)],
-    ['Absent', employees.reduce((sum, employee) => sum + (employee.attendance?.absentDays ?? 0), 0)],
-    ['Half day', employees.reduce((sum, employee) => sum + (employee.attendance?.halfDays ?? 0), 0)],
-    ['Approved leave', employees.reduce((sum, employee) => sum + (employee.attendance?.approvedLeaveDays ?? 0), 0)],
-  ] as const
+  const [previewSlip, setPreviewSlip] = useState<SalarySlip | null>(null)
+  const [offers, setOffers] = useState<OfferLetterRecord[]>([])
+  const [joiningLetters, setJoiningLetters] = useState<JoiningLetterRecord[]>([])
+  const [attendance, setAttendance] = useState<AttendanceRecord[]>([])
+  const [leaveRequests, setLeaveRequests] = useState<LeaveRequestRecord[]>([])
+  const [salaryRecords, setSalaryRecords] = useState<SalaryRecord[]>([])
+  const [salarySlips, setSalarySlips] = useState<SalarySlip[]>([])
+  const [report, setReport] = useState<HrReport | null>(null)
+  const [salaryEditId, setSalaryEditId] = useState('')
+  const [offerForm, setOfferForm] = useState({
+    candidate_name: '', candidate_email: '', mobile_number: '', designation: '',
+    department: '', branch_id: '', issue_date: today(), joining_date: today(), offered_salary: '',
+  })
+  const [joiningForm, setJoiningForm] = useState({ employee_id: '', issue_date: today(), joining_date: today() })
+  const [attendanceForm, setAttendanceForm] = useState({
+    employee_id: '', attendance_date: today(), status: 'present' as AttendanceRecord['status'],
+    check_in: '', check_out: '', notes: '',
+  })
+  const [leaveForm, setLeaveForm] = useState({
+    employee_id: '', leave_type: '', start_date: today(), end_date: today(), days: '1', reason: '',
+  })
+  const [salaryForm, setSalaryForm] = useState({
+    employee_id: '', salary_method: 'fixed_monthly' as SalaryRecord['salary_method'],
+    basic_salary: '', allowance_name: '', allowance_amount: '',
+    deduction_name: '', deduction_amount: '', effective_date: today(), notes: '',
+  })
+
+  const branchNames = useMemo(() => [...new Set([
+    ...branchRecords.map(branch => branch.name),
+    ...employees.map(employee => employee.branchName).filter(Boolean),
+  ])].sort(), [branchRecords, employees])
   const queryValue = query.trim().toLowerCase()
-
-  const leaveRows = useMemo(() => employees.flatMap(employee =>
-    (employee.leaveHistory ?? []).map((leave, index) => ({
-      employee,
-      leave,
-      key: `${employee.id}-${leave.startDate}-${index}`,
-    })),
-  ).sort((a, b) => b.leave.startDate.localeCompare(a.leave.startDate)), [employees])
-
-  const filteredLeaveRows = leaveRows.filter(({ employee, leave }) =>
-    (!selectedBranch || employee.branchName === selectedBranch) &&
-    (!queryValue || nameMatches(queryValue, fullName(employee), employee.employeeId, leave.type, leave.status)),
+  const loadKey = `${activePage}:${month}:${canViewSalary}:${reloadToken}`
+  const loading = loadedKey !== loadKey
+  const error = loadError?.key === loadKey ? loadError.message : ''
+  const filtered = <T extends { employee_name?: string; employee_number?: string; branch_name?: string | null }>(rows: T[]) =>
+    rows.filter(row =>
+      (!selectedBranch || row.branch_name === selectedBranch) &&
+      (!queryValue || `${row.employee_name ?? ''} ${row.employee_number ?? ''}`.toLowerCase().includes(queryValue)),
+    )
+  const filteredOffers = offers.filter(row =>
+    (!selectedBranch || row.branch_name === selectedBranch) &&
+    (!queryValue || `${row.offer_number} ${row.candidate_name} ${row.designation} ${row.status}`.toLowerCase().includes(queryValue)),
   )
-
-  const filteredEmployees = employees.filter(employee =>
-    (!selectedBranch || employee.branchName === selectedBranch) &&
-    (!queryValue || nameMatches(queryValue, fullName(employee), employee.employeeId, employee.designation, employee.department)),
+  const filteredJoining = joiningLetters.filter(row =>
+    (!selectedBranch || row.branch_name === selectedBranch) &&
+    (!queryValue || `${row.letter_number} ${row.employee_name} ${row.employee_number} ${row.status}`.toLowerCase().includes(queryValue)),
   )
+  const filteredLeaves = filtered(leaveRequests)
+  const filteredSalary = filtered(salaryRecords)
+  const filteredSlips = filtered(salarySlips)
 
-  const offers = demoOfferLetters.filter(letter =>
-    (!selectedBranch || letter.branchName === selectedBranch) &&
-    (!queryValue || nameMatches(queryValue, letter.id, letter.employeeName, letter.employeeId, letter.designation, letter.status)),
-  )
-  const joiningLetters = demoJoiningLetters.filter(letter =>
-    (!selectedBranch || letter.branchName === selectedBranch) &&
-    (!queryValue || nameMatches(queryValue, letter.id, letter.employeeName, letter.employeeId, letter.designation, letter.status)),
-  )
-  const salarySlips = employees.flatMap(employee => (employee.salarySlips ?? []).map(slip => ({
-    employee,
-    slip,
-  }))).filter(({ employee, slip }) =>
-    (!selectedBranch || employee.branchName === selectedBranch) &&
-    (!queryValue || nameMatches(queryValue, fullName(employee), employee.employeeId, slip.month, slip.paymentStatus)),
-  ).sort((a, b) => new Date(`${b.slip.month} 1`).getTime() - new Date(`${a.slip.month} 1`).getTime())
+  useEffect(() => {
+    let active = true
+    const load = async () => {
+      try {
+        switch (activePage) {
+          case 'Offer Letters':
+            setOffers(await hrWorkflowService.listOfferLetters())
+            break
+          case 'Joining Letters':
+            setJoiningLetters(await hrWorkflowService.listJoiningLetters())
+            break
+          case 'Attendance':
+            setAttendance(await hrWorkflowService.listAttendance(month))
+            break
+          case 'Leave Management':
+            setLeaveRequests(await hrWorkflowService.listLeaveRequests())
+            break
+          case 'Salary Management':
+            if (canViewSalary) setSalaryRecords(await hrWorkflowService.listSalaryRecords())
+            break
+          case 'Salary Slips':
+            if (canViewSalary) setSalarySlips(await hrWorkflowService.listSalarySlips(month))
+            break
+          case 'HR Reports':
+            setReport(await hrWorkflowService.getReport(month))
+            break
+        }
+        if (active) setLoadError(null)
+      } catch (requestError) {
+        if (active) {
+          setLoadError({
+            key: loadKey,
+            message: requestError instanceof Error ? requestError.message : 'Could not load HR records.',
+          })
+        }
+      } finally {
+        if (active) setLoadedKey(loadKey)
+      }
+    }
+    void load()
+    return () => { active = false }
+  }, [activePage, canViewSalary, loadKey, month])
 
-  function createLetterPreview(letter: DemoOfferLetter | DemoJoiningLetter, letterType: LetterPreview['letterType']) {
+  async function perform(action: () => Promise<void>, successMessage: string) {
+    setSaving(true)
+    setNotice('')
+    try {
+      await action()
+      setLoadError(null)
+      setNotice(successMessage)
+    } catch (requestError) {
+      setLoadError({
+        key: loadKey,
+        message: requestError instanceof Error ? requestError.message : 'The HR request could not be completed.',
+      })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function reloadList() {
+    switch (activePage) {
+      case 'Offer Letters': setOffers(await hrWorkflowService.listOfferLetters()); break
+      case 'Joining Letters': setJoiningLetters(await hrWorkflowService.listJoiningLetters()); break
+      case 'Attendance': setAttendance(await hrWorkflowService.listAttendance(month)); break
+      case 'Leave Management': setLeaveRequests(await hrWorkflowService.listLeaveRequests()); break
+      case 'Salary Management': setSalaryRecords(await hrWorkflowService.listSalaryRecords()); break
+      case 'Salary Slips': setSalarySlips(await hrWorkflowService.listSalarySlips(month)); break
+      case 'HR Reports': setReport(await hrWorkflowService.getReport(month)); break
+    }
+  }
+
+  function submit(handler: (event: FormEvent<HTMLFormElement>) => void) {
+    return (event: FormEvent<HTMLFormElement>) => {
+      event.preventDefault()
+      handler(event)
+    }
+  }
+
+  function previewOffer(offer: OfferLetterRecord) {
     setPreviewLetter({
-      id: letter.id,
-      employeeName: letter.employeeName,
-      employeeId: letter.employeeId,
-      designation: letter.designation,
-      branchName: letter.branchName,
-      letterType,
-      letterDate: letter.issueDate,
-      joiningDate: letter.joiningDate,
+      number: offer.offer_number, name: offer.candidate_name,
+      employeeNumber: offer.employee_id ?? 'Candidate', designation: offer.designation,
+      branch: offer.branch_name, type: 'Offer Letter',
+      issueDate: offer.issue_date, joiningDate: offer.joining_date,
     })
   }
 
-  function updateLeaveStatus(employeeId: string, leave: EmployeeLeaveRecord, status: 'Approved' | 'Rejected') {
-    const updatedEmployees = employees.map(employee => employee.id !== employeeId ? employee : {
-      ...employee,
-      leaveHistory: employee.leaveHistory?.map(record =>
-        record.startDate === leave.startDate && record.type === leave.type ? { ...record, status } : record,
-      ),
+  function previewJoining(letter: JoiningLetterRecord) {
+    setPreviewLetter({
+      number: letter.letter_number, name: letter.employee_name,
+      employeeNumber: letter.employee_number, designation: letter.designation ?? '',
+      branch: letter.branch_name ?? '', type: 'Joining Letter',
+      issueDate: letter.issue_date, joiningDate: letter.joining_date,
     })
-    onUpdateEmployees(updatedEmployees)
-    setNotice(`${leave.type} request ${status.toLowerCase()} in this demo session only.`)
   }
 
   function downloadReport() {
-    const report: Record<string, unknown> = {
-      demoData: true,
-      generatedAt: new Date().toISOString(),
-      headcount: employees.length,
-      activeHeadcount: activeEmployees.length,
-      employeesByBranch: branches.map(branchName => ({
-        branchName,
-        count: employees.filter(employee => employee.branchName === branchName).length,
-      })),
-      attendance: {
-        present: employees.reduce((total, employee) => total + (employee.attendance?.presentDays ?? 0), 0),
-        absent: employees.reduce((total, employee) => total + (employee.attendance?.absentDays ?? 0), 0),
-        halfDays: employees.reduce((total, employee) => total + (employee.attendance?.halfDays ?? 0), 0),
-      },
-    }
-    if (canViewSalary) {
-      report.salary = {
-        monthlyGross: employees.reduce((total, employee) => total + (employee.salaryInfo?.grossSalary ?? 0), 0),
-        monthlyNet: employees.reduce((total, employee) => total + (employee.salaryInfo?.netSalary ?? 0), 0),
-      }
-    }
+    if (!report) return
     const url = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' }))
     const link = document.createElement('a')
     link.href = url
-    link.download = 'hr-demo-report.json'
+    link.download = `hr-report-${report.month}.json`
     link.click()
     window.setTimeout(() => URL.revokeObjectURL(url), 0)
   }
 
   const searchTools = (
-    <div className="hr-workflow-tools">
-      <label className="hr-search"><Search size={16} /><input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search name, ID, or record" aria-label="Search HR records" /></label>
-      <label className="hr-workflow-branch"><span className="hr-sr-only">Branch</span><select value={selectedBranch} onChange={event => setSelectedBranch(event.target.value)}><option value="">All branches</option>{branches.map(branch => <option key={branch}>{branch}</option>)}</select></label>
-    </div>
+    <SearchTools query={query} onQueryChange={setQuery} branch={selectedBranch}
+      onBranchChange={setSelectedBranch} branches={branchNames} />
   )
-
-  const titleDescription: Record<HrWorkflowPageName, string> = {
-    'Offer Letters': 'Review and preview sample employee offers and candidate offers.',
-    'Joining Letters': 'Track sample joining letters issued to new employees.',
-    Attendance: 'Review monthly attendance summaries for the demo team.',
-    'Leave Management': 'Review and process sample employee leave requests.',
-    'Salary Management': 'Review demo compensation records and effective dates.',
-    'Salary Slips': 'Review sample salary statements and payment status.',
-    'HR Reports': 'Explore headcount, attendance, and permitted payroll summaries.',
+  const descriptions: Record<HrWorkflowPageName, string> = {
+    'Offer Letters': 'Create, track, and preview candidate offer letters.',
+    'Joining Letters': 'Issue and track employee joining letters.',
+    Attendance: 'Record and review monthly employee attendance.',
+    'Leave Management': 'Record employee leave and approve or reject requests.',
+    'Salary Management': 'Maintain effective-dated compensation records.',
+    'Salary Slips': 'Generate monthly payroll snapshots and track payments.',
+    'HR Reports': 'Review and export monthly headcount, attendance, leave, and payroll reports.',
   }
 
   return (
     <main className="hr-page hr-workflow-page">
-      <PageHeader title={activePage} description={titleDescription[activePage]} />
+      <header className="hr-page-header"><div><p>PEOPLE OPERATIONS</p><h1>{activePage}</h1><span>{descriptions[activePage]}</span></div><span className="hr-page-header__tag"><span className="hr-demo-dot" /> LIVE HR DATA</span></header>
+      {error && <div className="hr-form-error" role="alert">{error} <button type="button" className="hr-secondary-button" onClick={() => setReloadToken(token => token + 1)}>Retry</button></div>}
+      {branchError && activePage === 'Offer Letters' && <div className="hr-form-error" role="alert">{branchError}</div>}
       {notice && <div className="hr-data-notice hr-workflow-feedback" role="status">{notice}</div>}
-
-      {activePage === 'Offer Letters' && <>
-        <SummaryCards items={[
-          { label: 'Total offers', value: demoOfferLetters.length, hint: 'All demo records', icon: <FileText size={17} /> },
-          { label: 'Awaiting response', value: demoOfferLetters.filter(letter => letter.status === 'Awaiting Response').length, hint: 'Candidate follow-up', icon: <Clock3 size={17} /> },
-          { label: 'Accepted offers', value: demoOfferLetters.filter(letter => letter.status === 'Accepted').length, hint: 'Offer accepted', icon: <BadgeCheck size={17} /> },
-        ]} />
-        <section className="hr-card hr-workflow-card">
-          <header className="hr-workflow-card-header"><div><h2>Offer letter register</h2><span>{offers.length} matching records</span></div>{searchTools}</header>
-          <div className="hr-table-scroll"><table className="hr-employee-table hr-workflow-table">
-            <thead><tr><th>Offer ID</th><th>Candidate / employee</th><th>Position</th><th>Branch</th><th>Issue date</th><th>Joining date</th><th>Status</th><th>Action</th></tr></thead>
-            <tbody>{offers.map(letter => <tr key={letter.id}>
-              <td>{letter.id}</td><td><strong>{letter.employeeName}</strong><small className="hr-table-subline">{letter.employeeId}</small></td>
-              <td>{letter.designation}</td><td>{letter.branchName}</td><td>{formatDate(letter.issueDate)}</td><td>{formatDate(letter.joiningDate)}</td>
-              <td><StatusBadge>{letter.status}</StatusBadge></td>
-              <td><button className="hr-row-action" type="button" onClick={() => createLetterPreview(letter, 'Offer Letter')}><FileText size={14} /> Preview</button></td>
-            </tr>)}</tbody>
-          </table>{!offers.length && <div className="hr-empty-state"><FileText size={24} /><strong>No matching offer letters</strong><span>Try another name, ID, or branch.</span></div>}</div>
-        </section>
-      </>}
-
-      {activePage === 'Joining Letters' && <>
-        <SummaryCards items={[
-          { label: 'Joining letters', value: demoJoiningLetters.length, hint: 'All demo records', icon: <FileCheck2 size={17} /> },
-          { label: 'Acknowledged', value: demoJoiningLetters.filter(letter => letter.status === 'Acknowledged').length, hint: 'Received by employee', icon: <Check size={17} /> },
-          { label: 'Awaiting acknowledgement', value: demoJoiningLetters.filter(letter => letter.status === 'Issued').length, hint: 'Follow-up required', icon: <Clock3 size={17} /> },
-        ]} />
-        <section className="hr-card hr-workflow-card">
-          <header className="hr-workflow-card-header"><div><h2>Joining letter register</h2><span>{joiningLetters.length} matching records</span></div>{searchTools}</header>
-          <div className="hr-table-scroll"><table className="hr-employee-table hr-workflow-table">
-            <thead><tr><th>Letter ID</th><th>Employee</th><th>Designation</th><th>Branch</th><th>Issue date</th><th>Joining date</th><th>Status</th><th>Action</th></tr></thead>
-            <tbody>{joiningLetters.map(letter => <tr key={letter.id}>
-              <td>{letter.id}</td><td><strong>{letter.employeeName}</strong><small className="hr-table-subline">{letter.employeeId}</small></td>
-              <td>{letter.designation}</td><td>{letter.branchName}</td><td>{formatDate(letter.issueDate)}</td><td>{formatDate(letter.joiningDate)}</td>
-              <td><StatusBadge>{letter.status}</StatusBadge></td>
-              <td><button className="hr-row-action" type="button" onClick={() => createLetterPreview(letter, 'Joining Letter')}><FileText size={14} /> Preview</button></td>
-            </tr>)}</tbody>
-          </table>{!joiningLetters.length && <div className="hr-empty-state"><FileText size={24} /><strong>No matching joining letters</strong><span>Try another name, ID, or branch.</span></div>}</div>
-        </section>
-      </>}
-
-      {activePage === 'Attendance' && <>
-        <SummaryCards items={[
-          { label: 'Active employees', value: activeEmployees.length, hint: 'Current demo team', icon: <Users size={17} /> },
-          { label: 'Present days', value: employees.reduce((total, employee) => total + (employee.attendance?.presentDays ?? 0), 0), hint: 'This demo month', icon: <Check size={17} /> },
-          { label: 'Absent days', value: employees.reduce((total, employee) => total + (employee.attendance?.absentDays ?? 0), 0), hint: 'This demo month', icon: <CalendarDays size={17} /> },
-          { label: 'Half days', value: employees.reduce((total, employee) => total + (employee.attendance?.halfDays ?? 0), 0), hint: 'This demo month', icon: <Clock3 size={17} /> },
-        ]} />
-        <section className="hr-card hr-workflow-card">
-          <header className="hr-workflow-card-header"><div><h2>Monthly attendance summary</h2><span>Attendance period: December 2026 · DEMO DATA</span></div>{searchTools}</header>
-          <div className="hr-table-scroll"><table className="hr-employee-table hr-workflow-table">
-            <thead><tr><th>Employee</th><th>Branch</th><th>Present</th><th>Absent</th><th>Half day</th><th>Approved leave</th><th>Attendance rate</th><th>Action</th></tr></thead>
-            <tbody>{filteredEmployees.map(employee => {
-              const record = employee.attendance
-              const scheduledDays = (record?.presentDays ?? 0) + (record?.absentDays ?? 0) + (record?.halfDays ?? 0)
-              const rate = scheduledDays ? Math.round(((record?.presentDays ?? 0) / scheduledDays) * 100) : 0
-              return <tr key={employee.id}>
-                <td><strong>{fullName(employee)}</strong><small className="hr-table-subline">{employee.employeeId}</small></td>
-                <td>{employee.branchName}</td><td>{record?.presentDays ?? 0}</td><td>{record?.absentDays ?? 0}</td><td>{record?.halfDays ?? 0}</td><td>{record?.approvedLeaveDays ?? 0}</td>
-                <td><span className="hr-attendance-meter"><i><b style={{ width: `${rate}%` }} /></i>{rate}%</span></td>
-                <td><button className="hr-row-action" type="button" onClick={() => onViewProfile(employee)}><Users size={14} /> Profile</button></td>
-              </tr>
-            })}</tbody>
-          </table>{!filteredEmployees.length && <div className="hr-empty-state"><Users size={24} /><strong>No matching employees</strong><span>Try another name or branch.</span></div>}</div>
-        </section>
-      </>}
-
-      {activePage === 'Leave Management' && <>
-        <SummaryCards items={[
-          { label: 'Leave requests', value: leaveRows.length, hint: 'All recorded requests', icon: <CalendarDays size={17} /> },
-          { label: 'Pending review', value: leaveRows.filter(row => row.leave.status === 'Pending').length, hint: 'Action required', icon: <Clock3 size={17} /> },
-          { label: 'Approved', value: leaveRows.filter(row => row.leave.status === 'Approved').length, hint: 'Approved demo records', icon: <Check size={17} /> },
-          { label: 'Rejected', value: leaveRows.filter(row => row.leave.status === 'Rejected').length, hint: 'Rejected demo records', icon: <X size={17} /> },
-        ]} />
-        <section className="hr-card hr-workflow-card">
-          <header className="hr-workflow-card-header"><div><h2>Leave register</h2><span>{filteredLeaveRows.length} matching requests</span></div>{searchTools}</header>
-          <div className="hr-table-scroll"><table className="hr-employee-table hr-workflow-table">
-            <thead><tr><th>Employee</th><th>Branch</th><th>Leave type</th><th>Start date</th><th>End date</th><th>Days</th><th>Status</th><th>Actions</th></tr></thead>
-            <tbody>{filteredLeaveRows.map(({ employee, leave, key }) => <tr key={key}>
-              <td><strong>{fullName(employee)}</strong><small className="hr-table-subline">{employee.employeeId}</small></td><td>{employee.branchName}</td>
-              <td>{leave.type}</td><td>{formatDate(leave.startDate)}</td><td>{formatDate(leave.endDate)}</td><td>{leave.days}</td><td><StatusBadge>{leave.status}</StatusBadge></td>
-              <td className="hr-workflow-actions">
-                {leave.status === 'Pending' ? <>
-                  <button className="hr-row-action hr-row-action--approve" type="button" onClick={() => updateLeaveStatus(employee.id, leave, 'Approved')}><Check size={14} /> Approve</button>
-                  <button className="hr-row-action hr-row-action--reject" type="button" onClick={() => updateLeaveStatus(employee.id, leave, 'Rejected')}><X size={14} /> Reject</button>
-                </> : <button className="hr-row-action" type="button" onClick={() => onViewProfile(employee)}><Users size={14} /> Profile</button>}
-              </td>
-            </tr>)}</tbody>
-          </table>{!filteredLeaveRows.length && <div className="hr-empty-state"><CalendarDays size={24} /><strong>No matching leave requests</strong><span>Try another name, ID, or branch.</span></div>}</div>
-        </section>
-      </>}
-
-      {activePage === 'Salary Management' && <>
-        {!canViewSalary ? <AccessRestricted /> : <>
+      {loading && <div className="hr-data-notice" role="status">Loading {activePage.toLowerCase()}…</div>}
+      {!loading && !error && <>
+        {activePage === 'Offer Letters' && <>
           <SummaryCards items={[
-            { label: 'Employees on payroll', value: employees.filter(employee => employee.salaryInfo).length, hint: 'Demo salary records', icon: <Users size={17} /> },
-            { label: 'Monthly gross', value: formatCurrency(employees.reduce((total, employee) => total + (employee.salaryInfo?.grossSalary ?? 0), 0)), hint: 'Current salary data', icon: <Wallet size={17} /> },
-            { label: 'Monthly net', value: formatCurrency(employees.reduce((total, employee) => total + (employee.salaryInfo?.netSalary ?? 0), 0)), hint: 'After listed deductions', icon: <BadgeCheck size={17} /> },
+            { label: 'Total offers', value: offers.length, hint: 'Stored offer records', icon: <FileText size={17} /> },
+            { label: 'Awaiting response', value: offers.filter(row => row.status === 'sent').length, hint: 'Sent to candidates', icon: <Clock3 size={17} /> },
+            { label: 'Accepted offers', value: offers.filter(row => row.status === 'accepted').length, hint: 'Offer accepted', icon: <BadgeCheck size={17} /> },
           ]} />
           <section className="hr-card hr-workflow-card">
-            <header className="hr-workflow-card-header"><div><h2>Compensation register</h2><span>Effective salary details · DEMO DATA</span></div>{searchTools}</header>
-            <div className="hr-table-scroll"><table className="hr-employee-table hr-workflow-table">
-              <thead><tr><th>Employee</th><th>Branch</th><th>Salary method</th><th>Basic</th><th>Allowances</th><th>Deductions</th><th>Gross</th><th>Net</th><th>Effective</th></tr></thead>
-              <tbody>{filteredEmployees.filter(employee => employee.salaryInfo).map(employee => {
-                const salary = employee.salaryInfo!
-                const allowances = salary.allowances.reduce((total, item) => total + item.amount, 0)
-                const deductions = salary.deductions.reduce((total, item) => total + item.amount, 0)
-                return <tr key={employee.id}>
-                  <td><strong>{fullName(employee)}</strong><small className="hr-table-subline">{employee.employeeId}</small></td><td>{employee.branchName}</td><td>{salary.method}</td>
-                  <td>{formatCurrency(salary.basicSalary)}</td><td>{formatCurrency(allowances)}</td><td>{formatCurrency(deductions)}</td><td><strong>{formatCurrency(salary.grossSalary)}</strong></td><td><strong>{formatCurrency(salary.netSalary)}</strong></td><td>{formatDate(salary.effectiveDate)}</td>
-                </tr>
-              })}</tbody>
-            </table></div>
+            <header className="hr-workflow-card-header"><div><h2>Create offer letter</h2><span>Saved to the HR register</span></div></header>
+            <form className="hr-workflow-form hr-form-grid" onSubmit={submit(() => void perform(async () => {
+              await hrWorkflowService.createOfferLetter({
+                ...offerForm,
+                candidate_email: offerForm.candidate_email || undefined,
+                mobile_number: offerForm.mobile_number || undefined,
+                offered_salary: offerForm.offered_salary ? Number(offerForm.offered_salary) : null,
+              })
+              await reloadList()
+              setOfferForm(form => ({ ...form, candidate_name: '', candidate_email: '', mobile_number: '', designation: '', department: '', offered_salary: '' }))
+            }, 'Offer letter created.'))}>
+              <label>Candidate name<input required value={offerForm.candidate_name} onChange={e => setOfferForm({ ...offerForm, candidate_name: e.target.value })} /></label>
+              <label>Email<input type="email" value={offerForm.candidate_email} onChange={e => setOfferForm({ ...offerForm, candidate_email: e.target.value })} /></label>
+              <label>Mobile<input value={offerForm.mobile_number} onChange={e => setOfferForm({ ...offerForm, mobile_number: e.target.value })} /></label>
+              <label>Designation<input required value={offerForm.designation} onChange={e => setOfferForm({ ...offerForm, designation: e.target.value })} /></label>
+              <label>Department<input required value={offerForm.department} onChange={e => setOfferForm({ ...offerForm, department: e.target.value })} /></label>
+              <label>Branch<select required value={offerForm.branch_id} onChange={e => setOfferForm({ ...offerForm, branch_id: e.target.value })}><option value="">{branchRecords.some(row => row.is_active) ? 'Select branch' : 'No active branches available'}</option>{branchRecords.filter(row => row.is_active).map(branch => <option value={branch.id} key={branch.id}>{branch.name}</option>)}</select></label>
+              <label>Issue date<input type="date" required value={offerForm.issue_date} onChange={e => setOfferForm({ ...offerForm, issue_date: e.target.value })} /></label>
+              <label>Joining date<input type="date" required value={offerForm.joining_date} onChange={e => setOfferForm({ ...offerForm, joining_date: e.target.value })} /></label>
+              <label>Offered salary<input type="number" min="0" step="0.01" value={offerForm.offered_salary} onChange={e => setOfferForm({ ...offerForm, offered_salary: e.target.value })} /></label>
+              <button className="hr-primary-button" disabled={saving}>Create offer</button>
+            </form>
           </section>
-        </>}
-      </>}
-
-      {activePage === 'Salary Slips' && <>
-        {!canViewSalary ? <AccessRestricted /> : <>
-          <SummaryCards items={[
-            { label: 'Salary statements', value: salarySlips.length, hint: 'Available demo slips', icon: <FileText size={17} /> },
-            { label: 'Paid', value: salarySlips.filter(({ slip }) => slip.paymentStatus === 'Paid').length, hint: 'Payment complete', icon: <Check size={17} /> },
-            { label: 'Gross total', value: formatCurrency(salarySlips.reduce((total, { slip }) => total + slip.grossSalary, 0)), hint: 'Across listed slips', icon: <Wallet size={17} /> },
-          ]} />
           <section className="hr-card hr-workflow-card">
-            <header className="hr-workflow-card-header"><div><h2>Salary slip register</h2><span>Download opens the print dialog, where “Save as PDF” may be selected.</span></div>{searchTools}</header>
-            <div className="hr-table-scroll"><table className="hr-employee-table hr-workflow-table">
-              <thead><tr><th>Employee</th><th>Branch</th><th>Salary month</th><th>Gross salary</th><th>Net salary</th><th>Paid days</th><th>Payment status</th><th>Payment date</th><th>Action</th></tr></thead>
-              <tbody>{salarySlips.map(({ employee, slip }) => <tr key={slip.id}>
-                <td><strong>{fullName(employee)}</strong><small className="hr-table-subline">{employee.employeeId}</small></td><td>{employee.branchName}</td><td>{slip.month}</td>
-                <td>{formatCurrency(slip.grossSalary)}</td><td>{formatCurrency(slip.netSalary)}</td><td>{slip.paidDays}</td><td><StatusBadge>{slip.paymentStatus}</StatusBadge></td><td>{formatDate(slip.paymentDate)}</td>
-                <td><button className="hr-row-action" type="button" onClick={() => setPreviewSlip({ employee, slip })}><FileText size={14} /> Preview</button></td>
-              </tr>)}</tbody>
-            </table>{!salarySlips.length && <div className="hr-empty-state"><FileText size={24} /><strong>No salary slips found</strong><span>There are no matching slip records in this demo data.</span></div>}</div>
+            <header className="hr-workflow-card-header"><div><h2>Offer letter register</h2><span>{filteredOffers.length} matching records</span></div>{searchTools}</header>
+            <div className="hr-table-scroll"><table className="hr-employee-table hr-workflow-table"><thead><tr><th>Offer ID</th><th>Candidate</th><th>Position</th><th>Branch</th><th>Joining date</th><th>Status</th><th>Action</th></tr></thead><tbody>
+              {filteredOffers.map(row => <tr key={row.id}><td>{row.offer_number}</td><td><strong>{row.candidate_name}</strong><small className="hr-table-subline">{row.candidate_email ?? row.mobile_number ?? 'Candidate'}</small></td><td>{row.designation}</td><td>{row.branch_name}</td><td>{formatDate(row.joining_date)}</td><td><StatusBadge>{label(row.status)}</StatusBadge></td><td className="hr-workflow-actions"><button className="hr-row-action" type="button" onClick={() => previewOffer(row)}><FileText size={14} /> Preview</button>{row.status === 'draft' && <button className="hr-row-action hr-row-action--approve" type="button" disabled={saving} onClick={() => void perform(async () => { await hrWorkflowService.updateOfferLetterStatus(row.id, 'sent'); await reloadList() }, 'Offer marked as sent.')}><Check size={14} /> Mark sent</button>}{row.status === 'sent' && <><button className="hr-row-action hr-row-action--approve" type="button" disabled={saving} onClick={() => void perform(async () => { await hrWorkflowService.updateOfferLetterStatus(row.id, 'accepted'); await reloadList() }, 'Offer accepted.')}><Check size={14} /> Accept</button><button className="hr-row-action hr-row-action--reject" type="button" disabled={saving} onClick={() => void perform(async () => { await hrWorkflowService.updateOfferLetterStatus(row.id, 'declined'); await reloadList() }, 'Offer declined.')}><X size={14} /> Decline</button><button className="hr-row-action hr-row-action--reject" type="button" disabled={saving} onClick={() => void perform(async () => { await hrWorkflowService.updateOfferLetterStatus(row.id, 'withdrawn'); await reloadList() }, 'Offer withdrawn.')}><X size={14} /> Withdraw</button></>}</td></tr>)}
+            </tbody></table>{!filteredOffers.length && <Empty>No matching offer letters</Empty>}</div>
           </section>
         </>}
-      </>}
 
-      {activePage === 'HR Reports' && <>
-        <div className="hr-report-toolbar"><span>Aggregated from the shared employee demo records.</span><button className="hr-secondary-button" type="button" onClick={downloadReport}><ArrowDownToLine size={15} /> Download summary</button></div>
-        <SummaryCards items={[
-          { label: 'Total employees', value: employees.length, hint: 'All branches', icon: <Users size={17} /> },
-          { label: 'Active employees', value: activeEmployees.length, hint: 'Current demo team', icon: <BadgeCheck size={17} /> },
-          { label: 'Open leave requests', value: leaveRows.filter(row => row.leave.status === 'Pending').length, hint: 'Awaiting review', icon: <CalendarDays size={17} /> },
-          { label: 'Departments', value: new Set(employees.map(employee => employee.department)).size, hint: 'Represented in sample', icon: <FileCheck2 size={17} /> },
-        ]} />
-        <section className="hr-report-grid">
-          <article className="hr-card hr-report-card"><header><h2>Employees by branch</h2><span>Headcount</span></header>
-            <div className="hr-report-bars">{branches.map(branch => {
-              const count = employees.filter(employee => employee.branchName === branch).length
-              const max = Math.max(1, ...branches.map(name => employees.filter(employee => employee.branchName === name).length))
-              return <div key={branch}><span>{branch}</span><i><b style={{ width: `${(count / max) * 100}%` }} /></i><strong>{count}</strong></div>
-            })}</div>
-          </article>
-          <article className="hr-card hr-report-card"><header><h2>Attendance snapshot</h2><span>Demo month</span></header>
-            <div className="hr-report-bars">{reportAttendanceCounts.map(([label, count]) => {
-              const max = Math.max(1, ...reportAttendanceCounts.map(([, value]) => value))
-              return <div key={label}><span>{label}</span><i><b style={{ width: `${(count / max) * 100}%` }} /></i><strong>{count}</strong></div>
-            })}</div>
-          </article>
-          <article className="hr-card hr-report-card"><header><h2>Department distribution</h2><span>Headcount</span></header>
-            <div className="hr-report-bars">{[...new Set(employees.map(employee => employee.department))].map(department => {
-              const count = employees.filter(employee => employee.department === department).length
-              const max = Math.max(1, ...employees.map(employee => employees.filter(record => record.department === employee.department).length))
-              return <div key={department}><span>{department}</span><i><b style={{ width: `${(count / max) * 100}%` }} /></i><strong>{count}</strong></div>
-            })}</div>
-          </article>
-          <article className="hr-card hr-report-card hr-report-card--salary">
-            <header><h2>Payroll summary</h2><span>{canViewSalary ? 'DEMO DATA' : 'Restricted'}</span></header>
-            {canViewSalary ? <div className="hr-report-payroll"><div><span>Monthly gross</span><strong>{formatCurrency(employees.reduce((sum, employee) => sum + (employee.salaryInfo?.grossSalary ?? 0), 0))}</strong></div><div><span>Monthly net</span><strong>{formatCurrency(employees.reduce((sum, employee) => sum + (employee.salaryInfo?.netSalary ?? 0), 0))}</strong></div><small>Visible only with the {salaryViewPermission} permission.</small></div> : <div className="hr-report-restricted"><LockKeyhole size={17} /> Payroll totals require the {salaryViewPermission} permission.</div>}
-          </article>
-        </section>
+        {activePage === 'Joining Letters' && <>
+          <SummaryCards items={[
+            { label: 'Joining letters', value: joiningLetters.length, hint: 'Stored letters', icon: <FileCheck2 size={17} /> },
+            { label: 'Acknowledged', value: joiningLetters.filter(row => row.status === 'acknowledged').length, hint: 'Received by employee', icon: <Check size={17} /> },
+            { label: 'Awaiting acknowledgement', value: joiningLetters.filter(row => row.status === 'issued').length, hint: 'Follow-up required', icon: <Clock3 size={17} /> },
+          ]} />
+          <section className="hr-card hr-workflow-card"><header className="hr-workflow-card-header"><div><h2>Issue joining letter</h2><span>Select an employee with a stored profile</span></div></header>
+            <form className="hr-workflow-form hr-form-grid" onSubmit={submit(() => void perform(async () => {
+              await hrWorkflowService.createJoiningLetter(joiningForm)
+              await reloadList()
+            }, 'Joining letter issued.'))}>
+              <label>Employee<select required value={joiningForm.employee_id} onChange={e => setJoiningForm({ ...joiningForm, employee_id: e.target.value })}><option value="">Select employee</option>{employees.map(employee => <option key={employee.id} value={employee.id}>{employee.firstName} {employee.lastName} · {employee.employeeId}</option>)}</select></label>
+              <label>Issue date<input type="date" required value={joiningForm.issue_date} onChange={e => setJoiningForm({ ...joiningForm, issue_date: e.target.value })} /></label>
+              <label>Joining date<input type="date" required value={joiningForm.joining_date} onChange={e => setJoiningForm({ ...joiningForm, joining_date: e.target.value })} /></label>
+              <button className="hr-primary-button" disabled={saving}>Issue letter</button>
+            </form>
+          </section>
+          <section className="hr-card hr-workflow-card"><header className="hr-workflow-card-header"><div><h2>Joining letter register</h2><span>{filteredJoining.length} matching records</span></div>{searchTools}</header>
+            <div className="hr-table-scroll"><table className="hr-employee-table hr-workflow-table"><thead><tr><th>Letter ID</th><th>Employee</th><th>Designation</th><th>Branch</th><th>Joining date</th><th>Status</th><th>Action</th></tr></thead><tbody>
+              {filteredJoining.map(row => <tr key={row.id}><td>{row.letter_number}</td><td><strong>{row.employee_name}</strong><small className="hr-table-subline">{row.employee_number}</small></td><td>{row.designation ?? '—'}</td><td>{row.branch_name ?? '—'}</td><td>{formatDate(row.joining_date)}</td><td><StatusBadge>{label(row.status)}</StatusBadge></td><td className="hr-workflow-actions"><button className="hr-row-action" type="button" onClick={() => previewJoining(row)}><FileText size={14} /> Preview</button>{row.status === 'issued' && <button className="hr-row-action hr-row-action--approve" type="button" disabled={saving} onClick={() => void perform(async () => { await hrWorkflowService.acknowledgeJoiningLetter(row.id); await reloadList() }, 'Joining letter acknowledged.')}><Check size={14} /> Acknowledge</button>}</td></tr>)}
+            </tbody></table>{!filteredJoining.length && <Empty>No matching joining letters</Empty>}</div>
+          </section>
+        </>}
+
+        {activePage === 'Attendance' && <>
+          <SummaryCards items={[
+            { label: 'Employees', value: employees.length, hint: 'Current directory', icon: <Users size={17} /> },
+            { label: 'Present', value: attendance.filter(row => row.status === 'present').length, hint: month, icon: <Check size={17} /> },
+            { label: 'Absent', value: attendance.filter(row => row.status === 'absent').length, hint: month, icon: <CalendarDays size={17} /> },
+            { label: 'Half days', value: attendance.filter(row => row.status === 'half_day').length, hint: month, icon: <Clock3 size={17} /> },
+          ]} />
+          <section className="hr-card hr-workflow-card"><header className="hr-workflow-card-header"><div><h2>Mark attendance</h2><span>One attendance record per employee and date</span></div></header>
+            <form className="hr-workflow-form hr-form-grid" onSubmit={submit(() => void perform(async () => {
+              await hrWorkflowService.saveAttendance({
+                ...attendanceForm,
+                check_in: attendanceForm.check_in || null,
+                check_out: attendanceForm.check_out || null,
+                notes: attendanceForm.notes || null,
+              })
+              await reloadList()
+            }, 'Attendance saved.'))}>
+              <label>Employee<select required value={attendanceForm.employee_id} onChange={e => setAttendanceForm({ ...attendanceForm, employee_id: e.target.value })}><option value="">Select employee</option>{employees.map(employee => <option key={employee.id} value={employee.id}>{employee.firstName} {employee.lastName} · {employee.employeeId}</option>)}</select></label>
+              <label>Date<input type="date" required value={attendanceForm.attendance_date} onChange={e => setAttendanceForm({ ...attendanceForm, attendance_date: e.target.value })} /></label>
+              <label>Status<select value={attendanceForm.status} onChange={e => setAttendanceForm({ ...attendanceForm, status: e.target.value as AttendanceRecord['status'] })}>{['present', 'absent', 'half_day', 'holiday', 'weekly_off'].map(status => <option key={status} value={status}>{label(status)}</option>)}</select></label>
+              <label>Check in<input type="time" value={attendanceForm.check_in} onChange={e => setAttendanceForm({ ...attendanceForm, check_in: e.target.value })} /></label>
+              <label>Check out<input type="time" value={attendanceForm.check_out} onChange={e => setAttendanceForm({ ...attendanceForm, check_out: e.target.value })} /></label>
+              <label>Notes<input value={attendanceForm.notes} onChange={e => setAttendanceForm({ ...attendanceForm, notes: e.target.value })} /></label>
+              <button className="hr-primary-button" disabled={saving}>Save attendance</button>
+            </form>
+          </section>
+          <section className="hr-card hr-workflow-card"><header className="hr-workflow-card-header"><div><h2>Monthly attendance register</h2><span>{attendance.length} attendance records</span></div><div className="hr-workflow-tools"><label>Month<input type="month" value={month} onChange={e => setMonth(e.target.value)} /></label>{searchTools}</div></header>
+            <div className="hr-table-scroll"><table className="hr-employee-table hr-workflow-table"><thead><tr><th>Employee</th><th>Branch</th><th>Date</th><th>Status</th><th>Check in</th><th>Check out</th><th>Notes</th><th>Action</th></tr></thead><tbody>
+              {filtered(attendance).map(row => <tr key={row.id}><td><strong>{row.employee_name}</strong><small className="hr-table-subline">{row.employee_number}</small></td><td>{row.branch_name ?? '—'}</td><td>{formatDate(row.attendance_date)}</td><td><StatusBadge>{label(row.status)}</StatusBadge></td><td>{row.check_in ?? '—'}</td><td>{row.check_out ?? '—'}</td><td>{row.notes ?? '—'}</td><td><button className="hr-row-action" type="button" onClick={() => { const employee = employees.find(item => item.id === row.employee_id); if (employee) onViewProfile(employee) }}><Users size={14} /> Profile</button></td></tr>)}
+            </tbody></table>{!attendance.length && <Empty>No attendance records for this month</Empty>}</div>
+          </section>
+        </>}
+
+        {activePage === 'Leave Management' && <>
+          <SummaryCards items={[
+            { label: 'Leave requests', value: leaveRequests.length, hint: 'Stored requests', icon: <CalendarDays size={17} /> },
+            { label: 'Pending review', value: leaveRequests.filter(row => row.status === 'pending').length, hint: 'Action required', icon: <Clock3 size={17} /> },
+            { label: 'Approved', value: leaveRequests.filter(row => row.status === 'approved').length, hint: 'Approved', icon: <Check size={17} /> },
+            { label: 'Rejected', value: leaveRequests.filter(row => row.status === 'rejected').length, hint: 'Rejected', icon: <X size={17} /> },
+          ]} />
+          <section className="hr-card hr-workflow-card"><header className="hr-workflow-card-header"><div><h2>Record leave request</h2><span>HR can record requests made by any employee</span></div></header>
+            <form className="hr-workflow-form hr-form-grid" onSubmit={submit(() => void perform(async () => {
+              await hrWorkflowService.createLeaveRequest({ ...leaveForm, days: Number(leaveForm.days) })
+              await reloadList()
+              setLeaveForm(form => ({ ...form, leave_type: '', reason: '' }))
+            }, 'Leave request recorded.'))}>
+              <label>Employee<select required value={leaveForm.employee_id} onChange={e => setLeaveForm({ ...leaveForm, employee_id: e.target.value })}><option value="">Select employee</option>{employees.map(employee => <option key={employee.id} value={employee.id}>{employee.firstName} {employee.lastName} · {employee.employeeId}</option>)}</select></label>
+              <label>Leave type<input required value={leaveForm.leave_type} onChange={e => setLeaveForm({ ...leaveForm, leave_type: e.target.value })} /></label>
+              <label>Start date<input type="date" required value={leaveForm.start_date} onChange={e => setLeaveForm({ ...leaveForm, start_date: e.target.value })} /></label>
+              <label>End date<input type="date" required value={leaveForm.end_date} onChange={e => setLeaveForm({ ...leaveForm, end_date: e.target.value })} /></label>
+              <label>Days<input type="number" min="0.5" max="366" step="0.5" required value={leaveForm.days} onChange={e => setLeaveForm({ ...leaveForm, days: e.target.value })} /></label>
+              <label>Reason<input required value={leaveForm.reason} onChange={e => setLeaveForm({ ...leaveForm, reason: e.target.value })} /></label>
+              <button className="hr-primary-button" disabled={saving}>Record request</button>
+            </form>
+          </section>
+          <section className="hr-card hr-workflow-card"><header className="hr-workflow-card-header"><div><h2>Leave register</h2><span>{filteredLeaves.length} matching requests</span></div>{searchTools}</header>
+            <div className="hr-table-scroll"><table className="hr-employee-table hr-workflow-table"><thead><tr><th>Employee</th><th>Branch</th><th>Leave type</th><th>Period</th><th>Days</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+              {filteredLeaves.map(row => <tr key={row.id}><td><strong>{row.employee_name}</strong><small className="hr-table-subline">{row.employee_number}</small></td><td>{row.branch_name ?? '—'}</td><td>{row.leave_type}</td><td>{formatDate(row.start_date)} – {formatDate(row.end_date)}</td><td>{row.days}</td><td><StatusBadge>{label(row.status)}</StatusBadge></td><td className="hr-workflow-actions">{row.status === 'pending' ? <><button className="hr-row-action hr-row-action--approve" disabled={saving} type="button" onClick={() => void perform(async () => { await hrWorkflowService.reviewLeaveRequest(row.id, 'approved'); await reloadList() }, 'Leave approved.')}><Check size={14} /> Approve</button><button className="hr-row-action hr-row-action--reject" disabled={saving} type="button" onClick={() => void perform(async () => { await hrWorkflowService.reviewLeaveRequest(row.id, 'rejected'); await reloadList() }, 'Leave rejected.')}><X size={14} /> Reject</button></> : <span>{row.review_note ?? 'Reviewed'}</span>}</td></tr>)}
+            </tbody></table>{!filteredLeaves.length && <Empty>No leave requests</Empty>}</div>
+          </section>
+        </>}
+
+        {activePage === 'Salary Management' && <>
+          {!canViewSalary ? <section className="hr-workflow-restricted" role="status"><LockKeyhole size={25} /><h2>Salary access restricted</h2><p>Your account needs the <code>{salaryViewPermission}</code> permission to view compensation records.</p></section> : <>
+            <SummaryCards items={[
+              { label: 'Compensation records', value: salaryRecords.length, hint: 'Effective-dated records', icon: <Users size={17} /> },
+              { label: 'Monthly gross', value: formatCurrency(salaryRecords.reduce((sum, row) => sum + row.basic_salary + sumComponents(row.allowances), 0)), hint: 'Current listed records', icon: <Wallet size={17} /> },
+              { label: 'Monthly net', value: formatCurrency(salaryRecords.reduce((sum, row) => sum + row.basic_salary + sumComponents(row.allowances) - sumComponents(row.deductions), 0)), hint: 'After listed deductions', icon: <BadgeCheck size={17} /> },
+            ]} />
+            <section className="hr-card hr-workflow-card"><header className="hr-workflow-card-header"><div><h2>{salaryEditId ? 'Edit salary record' : 'Add compensation record'}</h2><span>Generate a new effective-dated record when compensation changes</span></div></header>
+              <form className="hr-workflow-form hr-form-grid" onSubmit={submit(() => void perform(async () => {
+                const allowances = parseComponent(salaryForm.allowance_name, salaryForm.allowance_amount)
+                const deductions = parseComponent(salaryForm.deduction_name, salaryForm.deduction_amount)
+                const input = {
+                  salary_method: salaryForm.salary_method,
+                  basic_salary: Number(salaryForm.basic_salary),
+                  allowances,
+                  deductions,
+                  effective_date: salaryForm.effective_date,
+                  notes: salaryForm.notes || undefined,
+                }
+                if (salaryEditId) {
+                  await hrWorkflowService.updateSalaryRecord(salaryEditId, input)
+                  setSalaryEditId('')
+                } else {
+                  await hrWorkflowService.createSalaryRecord({ ...input, employee_id: salaryForm.employee_id })
+                }
+                await reloadList()
+                setSalaryForm(form => ({ ...form, basic_salary: '', allowance_name: '', allowance_amount: '', deduction_name: '', deduction_amount: '', notes: '' }))
+              }, salaryEditId ? 'Salary record updated.' : 'Salary record created.'))}>
+                {!salaryEditId && <label>Employee<select required value={salaryForm.employee_id} onChange={e => setSalaryForm({ ...salaryForm, employee_id: e.target.value })}><option value="">Select employee</option>{employees.map(employee => <option key={employee.id} value={employee.id}>{employee.firstName} {employee.lastName} · {employee.employeeId}</option>)}</select></label>}
+                <label>Salary method<select value={salaryForm.salary_method} onChange={e => setSalaryForm({ ...salaryForm, salary_method: e.target.value as SalaryRecord['salary_method'] })}><option value="fixed_monthly">Fixed monthly</option><option value="attendance_based">Attendance based</option></select></label>
+                <label>Basic salary<input type="number" min="0" step="0.01" required value={salaryForm.basic_salary} onChange={e => setSalaryForm({ ...salaryForm, basic_salary: e.target.value })} /></label>
+                <label>Allowance name<input value={salaryForm.allowance_name} onChange={e => setSalaryForm({ ...salaryForm, allowance_name: e.target.value })} /></label>
+                <label>Allowance amount<input type="number" min="0" step="0.01" value={salaryForm.allowance_amount} onChange={e => setSalaryForm({ ...salaryForm, allowance_amount: e.target.value })} /></label>
+                <label>Deduction name<input value={salaryForm.deduction_name} onChange={e => setSalaryForm({ ...salaryForm, deduction_name: e.target.value })} /></label>
+                <label>Deduction amount<input type="number" min="0" step="0.01" value={salaryForm.deduction_amount} onChange={e => setSalaryForm({ ...salaryForm, deduction_amount: e.target.value })} /></label>
+                <label>Effective date<input type="date" required value={salaryForm.effective_date} onChange={e => setSalaryForm({ ...salaryForm, effective_date: e.target.value })} /></label>
+                <label>Notes<input value={salaryForm.notes} onChange={e => setSalaryForm({ ...salaryForm, notes: e.target.value })} /></label>
+                <button className="hr-primary-button" disabled={saving}>{salaryEditId ? 'Update salary' : 'Save salary'}</button>
+                {salaryEditId && <button className="hr-secondary-button" type="button" onClick={() => setSalaryEditId('')}>Cancel</button>}
+              </form>
+            </section>
+            <section className="hr-card hr-workflow-card"><header className="hr-workflow-card-header"><div><h2>Compensation register</h2><span>{filteredSalary.length} matching records</span></div>{searchTools}</header>
+              <div className="hr-table-scroll"><table className="hr-employee-table hr-workflow-table"><thead><tr><th>Employee</th><th>Branch</th><th>Method</th><th>Basic</th><th>Allowances</th><th>Deductions</th><th>Effective</th><th>Action</th></tr></thead><tbody>
+                {filteredSalary.map(row => <tr key={row.id}><td><strong>{row.employee_name}</strong><small className="hr-table-subline">{row.employee_number}</small></td><td>{row.branch_name ?? '—'}</td><td>{label(row.salary_method)}</td><td>{formatCurrency(row.basic_salary)}</td><td>{formatCurrency(sumComponents(row.allowances))}</td><td>{formatCurrency(sumComponents(row.deductions))}</td><td>{formatDate(row.effective_date)}</td><td><button className="hr-row-action" type="button" onClick={() => { setSalaryEditId(row.id); setSalaryForm({ employee_id: row.employee_id, salary_method: row.salary_method, basic_salary: String(row.basic_salary), allowance_name: row.allowances[0]?.name ?? '', allowance_amount: String(row.allowances[0]?.amount ?? ''), deduction_name: row.deductions[0]?.name ?? '', deduction_amount: String(row.deductions[0]?.amount ?? ''), effective_date: row.effective_date, notes: row.notes ?? '' }) }}>Edit</button></td></tr>)}
+              </tbody></table>{!filteredSalary.length && <Empty>No compensation records</Empty>}</div>
+            </section>
+          </>}
+        </>}
+
+        {activePage === 'Salary Slips' && <>
+          {!canViewSalary ? <section className="hr-workflow-restricted" role="status"><LockKeyhole size={25} /><h2>Salary access restricted</h2><p>Your account needs the <code>{salaryViewPermission}</code> permission to view salary slips.</p></section> : <>
+            <SummaryCards items={[
+              { label: 'Salary statements', value: salarySlips.length, hint: month, icon: <FileText size={17} /> },
+              { label: 'Paid', value: salarySlips.filter(row => row.payment_status === 'paid').length, hint: 'Payment complete', icon: <Check size={17} /> },
+              { label: 'Net total', value: formatCurrency(salarySlips.reduce((sum, row) => sum + row.net_salary, 0)), hint: 'Across this payroll', icon: <Wallet size={17} /> },
+            ]} />
+            <section className="hr-card hr-workflow-card"><header className="hr-workflow-card-header"><div><h2>Payroll register</h2><span>Generate is idempotent and uses the compensation records effective for the selected month.</span></div><div className="hr-workflow-tools"><label>Month<input type="month" value={month} onChange={e => setMonth(e.target.value)} /></label><button className="hr-primary-button" type="button" disabled={saving} onClick={() => void perform(async () => { setSalarySlips(await hrWorkflowService.generateSalarySlips(month)) }, 'Payroll generated.')}>Generate slips</button></div></header>
+              <div className="hr-table-scroll"><table className="hr-employee-table hr-workflow-table"><thead><tr><th>Employee</th><th>Branch</th><th>Gross</th><th>Net</th><th>Paid days</th><th>Status</th><th>Payment date</th><th>Actions</th></tr></thead><tbody>
+                {filteredSlips.map(row => <tr key={row.id}><td><strong>{row.employee_name}</strong><small className="hr-table-subline">{row.employee_number}</small></td><td>{row.branch_name ?? '—'}</td><td>{formatCurrency(row.gross_salary)}</td><td>{formatCurrency(row.net_salary)}</td><td>{row.paid_days}</td><td><StatusBadge>{label(row.payment_status)}</StatusBadge></td><td>{formatDate(row.payment_date)}</td><td className="hr-workflow-actions">{row.payment_status === 'draft' && <button className="hr-row-action hr-row-action--approve" disabled={saving} type="button" onClick={() => void perform(async () => { await hrWorkflowService.updateSalarySlip(row.id, { payment_status: 'approved' }); await reloadList() }, 'Salary slip approved.')}><Check size={14} /> Approve</button>}{row.payment_status === 'approved' && <button className="hr-row-action hr-row-action--approve" disabled={saving} type="button" onClick={() => void perform(async () => { await hrWorkflowService.updateSalarySlip(row.id, { payment_status: 'paid' }); await reloadList() }, 'Salary slip marked paid.')}><Check size={14} /> Mark paid</button>}<button className="hr-row-action" type="button" onClick={() => setPreviewSlip(row)}><FileText size={14} /> Preview</button></td></tr>)}
+              </tbody></table>{!filteredSlips.length && <Empty>No salary slips for this month</Empty>}</div>
+            </section>
+          </>}
+        </>}
+
+        {activePage === 'HR Reports' && report && <>
+          <div className="hr-report-toolbar"><span>Monthly summary · {formatDate(`${report.month}-01`)}</span><div className="hr-workflow-tools"><label>Month<input type="month" value={month} onChange={e => setMonth(e.target.value)} /></label><button className="hr-secondary-button" type="button" onClick={downloadReport}><ArrowDownToLine size={15} /> Download JSON</button></div></div>
+          <SummaryCards items={[
+            { label: 'Total employees', value: report.employee_count, hint: 'All branches', icon: <Users size={17} /> },
+            { label: 'Active employees', value: report.active_employee_count, hint: 'Currently active', icon: <BadgeCheck size={17} /> },
+            { label: 'Inactive employees', value: report.inactive_employee_count, hint: 'Currently inactive', icon: <Users size={17} /> },
+            { label: 'Open leave requests', value: report.leave_requests.find(row => row.status === 'pending')?.count ?? 0, hint: 'Awaiting review', icon: <CalendarDays size={17} /> },
+          ]} />
+          <section className="hr-report-grid">
+            <article className="hr-card hr-report-card"><header><h2>Employees by branch</h2><span>Headcount</span></header><ReportBars rows={report.branch_headcount.map(row => ({ name: row.branch_name, count: row.count }))} /></article>
+            <article className="hr-card hr-report-card"><header><h2>Attendance snapshot</h2><span>{report.month}</span></header><ReportBars rows={report.attendance.map(row => ({ name: label(row.status), count: row.count }))} /></article>
+            <article className="hr-card hr-report-card"><header><h2>Department distribution</h2><span>Headcount</span></header><ReportBars rows={report.department_headcount.map(row => ({ name: row.department, count: row.count }))} /></article>
+            <article className="hr-card hr-report-card hr-report-card--salary"><header><h2>Payroll summary</h2><span>{canViewSalary ? report.month : 'Restricted'}</span></header>{canViewSalary ? <div className="hr-report-payroll"><div><span>Gross total</span><strong>{formatCurrency(report.payroll.gross_total)}</strong></div><div><span>Net total</span><strong>{formatCurrency(report.payroll.net_total)}</strong></div><small>{report.payroll.slip_count} slips · {report.payroll.paid_count} paid</small></div> : <div className="hr-report-restricted"><LockKeyhole size={17} /> Payroll totals require the {salaryViewPermission} permission.</div>}</article>
+          </section>
+        </>}
       </>}
       {previewLetter && <LetterPreviewDialog letter={previewLetter} onClose={() => setPreviewLetter(null)} />}
-      {previewSlip && <SalarySlipDialog preview={previewSlip} onClose={() => setPreviewSlip(null)} />}
+      {previewSlip && <SalarySlipDialog slip={previewSlip} onClose={() => setPreviewSlip(null)} />}
     </main>
   )
+}
+
+function ReportBars({ rows }: { rows: Array<{ name: string; count: number }> }) {
+  const maximum = Math.max(1, ...rows.map(row => row.count))
+  return <div className="hr-report-bars">{rows.map(row => <div key={row.name}><span>{row.name}</span><i><b style={{ width: `${row.count / maximum * 100}%` }} /></i><strong>{row.count}</strong></div>)}</div>
 }

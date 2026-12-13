@@ -1,12 +1,13 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import HRDashboardPage from './HRDashboardPage'
 import EmployeeDirectoryPage from './EmployeeDirectoryPage'
 import AddEmployeePage from './AddEmployeePage'
 import EmployeeProfilePage from './EmployeeProfilePage'
 import HrWorkflowPage from './HrWorkflowPage'
-import { hrWorkflowPageNames, type HrWorkflowPageName } from '../data/demoHrWorkflows'
-import type { EmployeeRecord } from '../types'
-import { getSessionDemoEmployees, replaceSessionDemoEmployees } from '../data/demoEmployees'
+import { hrWorkflowPageNames, type HrWorkflowPageName } from '../data/hrWorkflowPages'
+import type { EmployeeDirectoryRecord, EmployeeRecord, EmployeeWriteInput } from '../types'
+import employeeService from '../services/employeeService'
+import memberService, { type MemberBranch } from '../../members/services/memberService'
 import '../styles/hr-management.css'
 
 type Props = {
@@ -19,86 +20,186 @@ function isHrWorkflowPage(page: string): page is HrWorkflowPageName {
 }
 
 export default function EmployeeManagementPage({ activePage, onNavigate }: Props) {
-  const [employees, setEmployees] = useState<EmployeeRecord[]>(getSessionDemoEmployees)
-  const [selectedEmployeeId, setSelectedEmployeeId] = useState<string | null>(null)
+  const [employees, setEmployees] = useState<EmployeeDirectoryRecord[]>([])
+  const [branches, setBranches] = useState<MemberBranch[]>([])
+  const [branchError, setBranchError] = useState('')
+  const [branchesLoading, setBranchesLoading] = useState(true)
+  const [directoryLoading, setDirectoryLoading] = useState(true)
+  const [directoryError, setDirectoryError] = useState('')
+  const [selectedEmployee, setSelectedEmployee] = useState<EmployeeRecord | null>(null)
+  const [profileLoading, setProfileLoading] = useState(false)
+  const [profileError, setProfileError] = useState('')
+  const [statusSaving, setStatusSaving] = useState(false)
   const [internalNavigation, setInternalNavigation] = useState<{ page: string; screen: 'page' | 'profile' | 'edit' }>({
     page: activePage,
     screen: 'page',
   })
   const internalScreen = internalNavigation.page === activePage ? internalNavigation.screen : 'page'
-  const [profileNotice, setProfileNotice] = useState('')
-  const selectedEmployee = employees.find(employee => employee.id === selectedEmployeeId) ?? null
+
+  const loadEmployees = useCallback(async (signal?: AbortSignal) => {
+    setDirectoryLoading(true)
+    setDirectoryError('')
+    try {
+      const result = await employeeService.listEmployees(signal)
+      if (!signal?.aborted) setEmployees(result)
+    } catch (error) {
+      if (!signal?.aborted) {
+        setDirectoryError(error instanceof Error ? error.message : 'Could not load employee records.')
+      }
+    } finally {
+      if (!signal?.aborted) setDirectoryLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    employeeService.listEmployees(controller.signal)
+      .then(result => {
+        if (!controller.signal.aborted) setEmployees(result)
+      })
+      .catch(error => {
+        if (!controller.signal.aborted) {
+          setDirectoryError(error instanceof Error ? error.message : 'Could not load employee records.')
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setDirectoryLoading(false)
+      })
+    return () => controller.abort()
+  }, [])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    void memberService.listBranches(controller.signal)
+      .then(result => {
+        if (!controller.signal.aborted) {
+          setBranches(result.filter(branch => branch.is_active))
+          setBranchError('')
+          setBranchesLoading(false)
+        }
+      })
+      .catch(error => {
+        if (!controller.signal.aborted) {
+          setBranchError(error instanceof Error ? error.message : 'Could not load branches.')
+          setBranchesLoading(false)
+        }
+      })
+    return () => controller.abort()
+  }, [])
 
   function setInternalScreen(screen: 'page' | 'profile' | 'edit') {
     setInternalNavigation({ page: activePage, screen })
   }
 
-  function updateEmployeeRecords(updatedEmployees: EmployeeRecord[]) {
-    replaceSessionDemoEmployees(updatedEmployees)
-    setEmployees(updatedEmployees)
-  }
-
-  function openProfile(employee: EmployeeRecord) {
-    setSelectedEmployeeId(employee.id)
-    setProfileNotice('')
+  async function openProfile(employee: EmployeeDirectoryRecord) {
+    setProfileError('')
+    setProfileLoading(true)
     setInternalScreen('profile')
+    try {
+      const profile = await employeeService.getEmployee(employee.id)
+      setSelectedEmployee(profile)
+    } catch (error) {
+      setProfileError(error instanceof Error ? error.message : 'Could not load employee profile.')
+    } finally {
+      setProfileLoading(false)
+    }
   }
 
-  function saveProfileChanges(updatedEmployee: EmployeeRecord) {
-    if (!employees.some(employee => employee.id === updatedEmployee.id)) {
-      setProfileNotice('This demo employee is no longer available. No profile was changed.')
-      setInternalScreen('page')
-      return
-    }
+  async function saveEmployee(input: EmployeeWriteInput): Promise<EmployeeRecord> {
+    const editing = activePage === 'All Employees' && internalScreen === 'edit' && selectedEmployee
+    const employee = editing
+      ? await employeeService.updateEmployee(editing.id, input)
+      : await employeeService.createEmployee(input)
 
-    const now = new Date().toISOString()
-    const updated: EmployeeRecord = {
-      ...updatedEmployee,
-      activityHistory: [
-        {
-          id: `demo-edit-${updatedEmployee.id}-${Date.now()}`,
-          action: 'Profile updated',
-          date: now,
-          detail: 'Profile fields updated in this frontend demo session.',
-        },
-        ...(updatedEmployee.activityHistory ?? []),
-      ],
+    await loadEmployees()
+    if (editing) {
+      setSelectedEmployee(employee)
+      setInternalScreen('profile')
+    } else {
+      setSelectedEmployee(employee)
+      onNavigate('All Employees')
     }
-    const updatedEmployees = employees.map(employee => employee.id === updated.id ? updated : employee)
-    updateEmployeeRecords(updatedEmployees)
-    setSelectedEmployeeId(updated.id)
-    setProfileNotice('Profile updated in this demo session only. No database changes were made.')
-    setInternalScreen('profile')
+    return employee
   }
 
-  if (activePage === 'HR Dashboard') return <HRDashboardPage employees={employees} />
-  if (activePage === 'All Employees' && internalScreen === 'profile' && selectedEmployee) {
+  async function setEmployeeStatus(id: string, status: 'active' | 'inactive') {
+    setStatusSaving(true)
+    try {
+      const updatedEmployee = await employeeService.setEmployeeStatus(id, status)
+      setSelectedEmployee(current => current?.id === id ? updatedEmployee : current)
+      await loadEmployees()
+    } finally {
+      setStatusSaving(false)
+    }
+  }
+
+  if (activePage === 'HR Dashboard') {
+    return <HRDashboardPage employees={employees} loading={directoryLoading} />
+  }
+
+  if (activePage === 'All Employees' && internalScreen === 'profile') {
+    if (profileLoading) {
+      return <main className="hr-page"><div className="hr-data-notice" role="status">Loading employee profile…</div></main>
+    }
+    if (profileError || !selectedEmployee) {
+      return (
+        <main className="hr-page">
+          <button type="button" className="hr-back-button" onClick={() => setInternalScreen('page')}>← All Employees</button>
+          <div className="hr-form-error" role="alert">{profileError || 'Employee profile is unavailable.'}</div>
+        </main>
+      )
+    }
     return <EmployeeProfilePage
       employee={selectedEmployee}
-      onBack={() => { setProfileNotice(''); setInternalScreen('page') }}
+      onBack={() => setInternalScreen('page')}
       onEdit={() => setInternalScreen('edit')}
-      notice={profileNotice}
+      onStatusChange={status => setEmployeeStatus(selectedEmployee.id, status)}
+      statusSaving={statusSaving}
     />
   }
+
   if (activePage === 'All Employees' && internalScreen === 'edit' && selectedEmployee) {
     return <AddEmployeePage
+      branches={branches}
+      branchError={branchError}
+      branchesLoading={branchesLoading}
       initialEmployee={selectedEmployee}
       onBack={() => setInternalScreen('profile')}
-      onSave={saveProfileChanges}
+      onSave={saveEmployee}
     />
   }
-  if (activePage === 'All Employees') return <EmployeeDirectoryPage
-    employees={employees}
-    onAddEmployee={() => onNavigate('Add Employee')}
-    onViewProfile={openProfile}
-  />
-  if (activePage === 'Add Employee') return <AddEmployeePage onBack={() => onNavigate('All Employees')} />
-  if (isHrWorkflowPage(activePage)) return <HrWorkflowPage
-    key={activePage}
-    activePage={activePage}
-    employees={employees}
-    onUpdateEmployees={updateEmployeeRecords}
-    onViewProfile={openProfile}
-  />
-  return <HRDashboardPage employees={employees} />
+
+  if (activePage === 'All Employees') {
+    return <EmployeeDirectoryPage
+      employees={employees}
+      loading={directoryLoading}
+      error={directoryError}
+      onAddEmployee={() => onNavigate('Add Employee')}
+      onViewProfile={employee => { void openProfile(employee) }}
+      onSetStatus={(employee, status) => setEmployeeStatus(employee.id, status)}
+    />
+  }
+
+  if (activePage === 'Add Employee') {
+    return <AddEmployeePage
+      branches={branches}
+      branchError={branchError}
+      branchesLoading={branchesLoading}
+      onBack={() => onNavigate('All Employees')}
+      onSave={saveEmployee}
+    />
+  }
+
+  if (isHrWorkflowPage(activePage)) {
+    return <HrWorkflowPage
+      key={activePage}
+      activePage={activePage}
+      employees={employees}
+      branches={branches}
+      branchError={branchError}
+      onViewProfile={() => onNavigate('All Employees')}
+    />
+  }
+
+  return <HRDashboardPage employees={employees} loading={directoryLoading} />
 }

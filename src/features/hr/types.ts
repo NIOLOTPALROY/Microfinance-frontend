@@ -77,6 +77,7 @@ export type EmployeeRecord = {
   employmentType: string
   probationPeriod: string
   status: EmployeeStatus
+  permissions?: string[]
   attendance?: {
     month: string
     presentDays: number
@@ -90,6 +91,53 @@ export type EmployeeRecord = {
   salarySlips?: EmployeeSalarySlip[]
   documents?: EmployeeDocumentRecord[]
   activityHistory?: EmployeeActivityRecord[]
+}
+
+export type EmployeeDirectoryRecord = Pick<
+  EmployeeRecord,
+  | 'id'
+  | 'employeeId'
+  | 'firstName'
+  | 'lastName'
+  | 'mobileNumber'
+  | 'email'
+  | 'joiningDate'
+  | 'department'
+  | 'designation'
+  | 'branchId'
+  | 'branchName'
+  | 'status'
+>
+
+export type EmployeeWriteInput = Omit<
+  Pick<
+    EmployeeRecord,
+    | 'firstName'
+    | 'lastName'
+    | 'dateOfBirth'
+    | 'gender'
+    | 'mobileNumber'
+    | 'email'
+    | 'emergencyContact'
+    | 'presentAddress'
+    | 'permanentAddress'
+    | 'state'
+    | 'district'
+    | 'pinCode'
+    | 'joiningDate'
+    | 'department'
+    | 'designation'
+    | 'branchId'
+    | 'reportingManager'
+    | 'employmentType'
+    | 'probationPeriod'
+    | 'permissions'
+  >,
+  'permissions'
+> & {
+  permissions: string[]
+  password?: string
+  status?: 'active' | 'inactive'
 }
 
 export type EmployeeDirectoryFilters = {
