@@ -563,6 +563,7 @@
 .hr-filters select,
 .hr-filters input,
 .hr-form-grid input,
+.hr-form-grid select,
 .hr-form-grid textarea {
   width: 100%;
   min-width: 0;
@@ -580,6 +581,7 @@
 .hr-filters select:focus,
 .hr-filters input:focus,
 .hr-form-grid input:focus,
+.hr-form-grid select:focus,
 .hr-form-grid textarea:focus {
   border-color: #5da1ec;
   box-shadow: 0 0 0 3px rgb(39 120 213 / 11%);
@@ -686,6 +688,16 @@
 
 .hr-row-action:disabled {
   color: #93a0b1;
+}
+
+.hr-row-action:not(:disabled) {
+  cursor: pointer;
+}
+
+.hr-employee-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
 }
 
 .hr-empty-state {
@@ -821,6 +833,53 @@
   color: #75859a;
 }
 
+.hr-form-grid label > small {
+  color: #7a8aa3;
+  font-size: 9px;
+  font-weight: 400;
+}
+
+.hr-permissions-section > p {
+  margin: -4px 0 13px;
+  color: #71829a;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.hr-permission-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.hr-permission-grid > label {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: 16px minmax(0, 1fr);
+  align-items: start;
+  gap: 3px 8px;
+  padding: 9px;
+  border: 1px solid #e0e9f6;
+  border-radius: 8px;
+  color: #3e5677;
+  font-size: 10px;
+}
+
+.hr-permission-grid input {
+  grid-row: span 2;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: #176dd1;
+}
+
+.hr-permission-grid small {
+  overflow-wrap: anywhere;
+  color: #8190a4;
+  font-size: 8px;
+  font-weight: 400;
+}
+
 .hr-field-wide {
   grid-column: 1 / -1;
 }
@@ -899,10 +958,16 @@
 .micro-dashboard[data-theme="dark"] .hr-filters select,
 .micro-dashboard[data-theme="dark"] .hr-filters input,
 .micro-dashboard[data-theme="dark"] .hr-form-grid input,
+.micro-dashboard[data-theme="dark"] .hr-form-grid select,
 .micro-dashboard[data-theme="dark"] .hr-form-grid textarea {
   border-color: #344967;
   background: #0e1e35;
   color: #e0ebf9;
+}
+
+.micro-dashboard[data-theme="dark"] .hr-permission-grid > label {
+  border-color: #344967;
+  color: #d7e5f7;
 }
 
 @media (max-width: 1000px) {
@@ -934,6 +999,10 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .hr-permission-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .hr-attendance-summary {
     gap: 20px;
   }
@@ -942,7 +1011,8 @@
 @media (max-width: 480px) {
   .hr-metrics,
   .hr-directory-summary,
-  .hr-form-grid {
+  .hr-form-grid,
+  .hr-permission-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 

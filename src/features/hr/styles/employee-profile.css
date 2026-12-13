@@ -299,6 +299,24 @@
   line-height: 1.5;
 }
 
+.employee-permission-list {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  padding: 14px 18px;
+  list-style: none;
+}
+
+.employee-permission-list li {
+  overflow-wrap: anywhere;
+  padding: 8px 10px;
+  border: 1px solid #e0e9f6;
+  border-radius: 7px;
+  background: #f7faff;
+  color: #345071;
+  font-size: 10px;
+}
+
 .employee-profile-stats {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

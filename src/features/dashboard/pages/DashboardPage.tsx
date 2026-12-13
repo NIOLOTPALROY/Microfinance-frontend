@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import type { AuthUser } from '../../auth/types'
 import MemberDirectoryPage from '../../members/pages/MemberDirectoryPage'
 import MemberRegistrationPage from '../../members/pages/MemberRegistrationPage'
-import memberService, { type MemberBranch } from '../../members/services/memberService'
+import memberService, { type MemberBranch, type MemberSearchResult } from '../../members/services/memberService'
 import type { MemberRecord } from '../../members/types'
 import PersonalLoansPage from '../../loans/personal/pages/PersonalLoansPage'
 import GroupLoansPage from '../../loans/group/pages/GroupLoansPage'
@@ -32,7 +32,7 @@ import RecentActivities from '../components/RecentActivities'
 import Sidebar from '../components/Sidebar'
 import StatisticsCards from '../components/StatisticsCards'
 import WelcomeBanner from '../components/WelcomeBanner'
-import { dashboardActivities, dashboardBranches } from '../data/demoDashboardData'
+import { dashboardActivities, dashboardBranches, dashboardNavigation } from '../data/demoDashboardData'
 import type { DashboardNotice, DashboardTheme } from '../types'
 import '../styles/dashboard.css'
 
@@ -105,16 +105,30 @@ const emiCollectionItems = new Map<string, string>([
   ['Collection Reports', '/emi/reports'],
 ])
 
+const persistedDashboardItems = new Set([
+  ...dashboardNavigation.flatMap(({ label, children = [] }) => [label, ...children]),
+  ...companyManagementNavigation.map(({ label }) => label),
+  ...expenseNavigation.map(({ label }) => label),
+  ...allReports.map(({ name }) => name),
+  ...reportCategories.map(({ title }) => title),
+])
+const activeDashboardItemStorageKey = 'doortodoor.active-dashboard-item'
+
+function getInitialDashboardItem() {
+  const savedItem = window.sessionStorage.getItem(activeDashboardItemStorageKey)
+  return savedItem && persistedDashboardItems.has(savedItem) ? savedItem : 'Dashboard'
+}
+
 function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPageProps) {
   const location = useLocation()
   const navigate = useNavigate()
-  const [activeItem, setActiveItem] = useState('Dashboard')
+  const [activeItem, setActiveItem] = useState(getInitialDashboardItem)
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
-  const [selectedBranch, setSelectedBranch] = useState('Main Branch')
+  const [selectedBranch, setSelectedBranch] = useState('')
   const [theme, setTheme] = useState<DashboardTheme>('light')
   const [notice, setNotice] = useState<DashboardNotice | null>(null)
-  const [members, setMembers] = useState<MemberRecord[]>([])
+  const [members, setMembers] = useState<MemberSearchResult[]>([])
   const [memberPage, setMemberPage] = useState(1)
   const [memberTotal, setMemberTotal] = useState(0)
   const [memberTotalPages, setMemberTotalPages] = useState(0)
@@ -131,8 +145,6 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
   const canListBranches = currentUser.roles.includes('admin')
   const isMemberModuleActive = activeItem === 'View Member'
     || activeItem === 'Register Member'
-    || Boolean(memberBeingEdited)
-  const isMemberRegistrationActive = activeItem === 'Register Member'
     || Boolean(memberBeingEdited)
   const loadMembers = useCallback(async (page: number, signal?: AbortSignal) => {
     setMembersLoading(true)
@@ -169,6 +181,10 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
       if (!signal?.aborted) setLoanApplicationsLoading(false)
     }
   }, [])
+  const selectDashboardItem = useCallback((item: string) => {
+    setActiveItem(item)
+    window.sessionStorage.setItem(activeDashboardItemStorageKey, item)
+  }, [])
   const activeReport = allReports.find(report => report.path === location.pathname)
   const activeReportCategory = reportCategories.find(category => location.pathname === `/reports/${category.id}`)
   const isReportsPath = location.pathname === '/reports' || location.pathname.startsWith('/reports/')
@@ -198,30 +214,48 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
   }, [isMemberModuleActive, loadMembers, memberPage])
 
   useEffect(() => {
-    if (!canListBranches || !isMemberRegistrationActive) {
-      setMemberBranches([])
-      setMemberBranchError(null)
-      return
-    }
+    if (!loanApplicationItems.has(activeItem)) return
+    const controller = new AbortController()
+    void loadPersonalLoanApplications(controller.signal)
+    return () => controller.abort()
+  }, [activeItem, loadPersonalLoanApplications])
+
+  useEffect(() => {
+    if (!canListBranches) return
 
     const controller = new AbortController()
     memberService.listBranches(controller.signal)
-      .then(setMemberBranches)
+      .then((branches) => {
+        if (controller.signal.aborted) return
+        setMemberBranches(branches)
+        const activeBranches = branches.filter((branch) => branch.is_active)
+        setSelectedBranch((current) => (
+          activeBranches.find((branch) => branch.name === current)?.name
+          ?? activeBranches.find((branch) => branch.is_default)?.name
+          ?? activeBranches[0]?.name
+          ?? ''
+        ))
+      })
       .catch((error: unknown) => {
         if (!controller.signal.aborted) {
           setMemberBranchError(error instanceof Error ? error.message : 'Could not load branches.')
         }
       })
     return () => controller.abort()
-  }, [canListBranches, isMemberRegistrationActive])
+  }, [canListBranches])
 
   const closeNotice = useCallback(() => setNotice(null), [])
 
   function navigateTo(label: string) {
-    setActiveItem(label)
-    if (loanApplicationItems.has(label)) {
-      void loadPersonalLoanApplications()
+    if (employeeManagementItems.has(label) && !currentUser.roles.includes('admin')) {
+      setNotice({
+        title: 'Access restricted',
+        description: 'Employee management is available to administrators only.',
+      })
+      return
     }
+
+    selectDashboardItem(label)
 
     const emiPath = emiCollectionItems.get(label)
     if (emiPath) {
@@ -325,12 +359,8 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
       ? await memberService.updateMember(existingMember.id, formData, existingMember)
       : await memberService.createMember(formData)
     const isEditing = Boolean(existingMember)
-    setMembers((current) => {
-      if (!isEditing) return current
-      return current.map((member) => member.id === savedMember.id ? savedMember : member)
-    })
     setMemberBeingEdited(isEditing ? savedMember : null)
-    setActiveItem(isEditing ? 'View Member' : 'Register Member')
+    selectDashboardItem(isEditing ? 'View Member' : 'Register Member')
     setMemberFeedback(isEditing ? 'Member profile updated.' : 'Member registered successfully.')
     setMembersError(null)
     setNotice(null)
@@ -341,13 +371,13 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
     await loadMembers(pageToRefresh)
   }
 
-  async function editMember(member: MemberRecord) {
+  async function editMember(memberId: string) {
     setMembersError(null)
     try {
-      const fullMember = await memberService.getMember(member.id)
+      const fullMember = await memberService.getMember(memberId)
       setMemberBeingEdited(fullMember)
       setMemberFeedback(null)
-      setActiveItem('View Member')
+      selectDashboardItem('View Member')
       setNotice(null)
     } catch (error) {
       setMembersError(error instanceof Error ? error.message : 'Could not load member details for editing.')
@@ -454,6 +484,7 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
         <Header
           user={currentUser}
           onAction={setNotice}
+          branchOptions={memberBranches.filter((branch) => branch.is_active).map((branch) => branch.name)}
           onMenuClick={() => setMobileOpen(true)}
           onSelectBranch={handleSelectBranch}
           onSignOut={onSignOut}
@@ -487,7 +518,9 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
           </div>
         ) : employeeManagementItems.has(activeItem) ? (
           <div className="micro-content micro-content--hr" id="employee-management">
-            <EmployeeManagementPage activePage={activeItem} onNavigate={navigateTo} />
+            {currentUser.roles.includes('admin')
+              ? <EmployeeManagementPage activePage={activeItem} onNavigate={navigateTo} />
+              : <main className="hr-page"><div className="hr-form-error" role="alert">Employee management is available to administrators only.</div></main>}
           </div>
         ) : loanApplicationItems.has(activeItem) ? (
           <div className="micro-content micro-content--loan-applications" id="loan-applications">
@@ -499,8 +532,7 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
               onRetry={() => void loadPersonalLoanApplications()}
               onUpdate={updateLoanApplication}
               onViewChange={(view) => {
-                setActiveItem(view)
-                void loadPersonalLoanApplications()
+                selectDashboardItem(view)
               }}
             />
           </div>

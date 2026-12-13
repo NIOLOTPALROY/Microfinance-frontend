@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
 import { ArrowLeft, ArrowRight, Check, FileText } from 'lucide-react'
-import memberService from '../../../members/services/memberService'
+import memberService, { type MemberSearchResult } from '../../../members/services/memberService'
 import type { MemberRecord } from '../../../members/types'
 import personalLoanApplicationService, { type LoanOfficer } from '../../applications/services/personalLoanApplicationService'
 import { LoanPageHeader } from '../components/LoanPageHeader'
@@ -224,12 +224,21 @@ function formatInstalmentPrincipal(value: number) {
 
 export default function NewLoanApplication({ onCreateApplication }: Props) {
   const [step, setStep] = useState(0)
-  const [members, setMembers] = useState<MemberRecord[]>([])
-  const [membersLoading, setMembersLoading] = useState(true)
-  const [membersError, setMembersError] = useState('')
+  const [memberSearchState, setMemberSearchState] = useState<{
+    query: string
+    page: number
+    members: MemberSearchResult[]
+    total: number
+    error: string
+  } | null>(null)
+  const [memberSearchLoading, setMemberSearchLoading] = useState(true)
   const [memberSearch, setMemberSearch] = useState('')
   const [memberListPage, setMemberListPage] = useState(1)
   const [selectedMemberId, setSelectedMemberId] = useState('')
+  const [selectedMember, setSelectedMember] = useState<MemberRecord | null>(null)
+  const [selectedMemberLoading, setSelectedMemberLoading] = useState(false)
+  const [selectedMemberError, setSelectedMemberError] = useState('')
+  const [selectedMemberLoadAttempt, setSelectedMemberLoadAttempt] = useState(0)
   const [loanOfficers, setLoanOfficers] = useState<LoanOfficer[]>([])
   const [loanOfficersError, setLoanOfficersError] = useState('')
   const [memberPhoto, setMemberPhoto] = useState<{ memberId: string; url: string } | null>(null)
@@ -255,7 +264,17 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
   const [draftApplicationId, setDraftApplicationId] = useState<string | undefined>()
   const [submissionComplete, setSubmissionComplete] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
-  const member = members.find(item => item.id === selectedMemberId) ?? null
+  const member = selectedMember?.id === selectedMemberId ? selectedMember : null
+  const memberSearchQuery = memberSearch.trim()
+  const hasCurrentMemberSearch = !selectedMemberId
+    && memberSearchState?.query === memberSearchQuery
+    && memberSearchState.page === memberListPage
+  const members = hasCurrentMemberSearch ? memberSearchState.members : []
+  const membersTotal = hasCurrentMemberSearch ? memberSearchState.total : 0
+  const membersError = hasCurrentMemberSearch ? memberSearchState.error : ''
+  const membersLoading = !selectedMemberId
+    && (memberSearchQuery.length === 0 || memberSearchQuery.length >= 2)
+    && (memberSearchLoading || !hasCurrentMemberSearch)
   const memberName = member ? `${member.firstName} ${member.lastName}`.trim() : ''
   const memberAddress = member
     ? [member.presentAddress, member.villageTown, member.district, member.state, member.pinCode].filter(Boolean).join(', ')
@@ -290,24 +309,8 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
     ? memberPhoto.url
     : ''
   const selectedMemberPhotoError = member && memberPhotoError?.memberId === member.id ? memberPhotoError.message : ''
-  const matchingMembers = useMemo(() => {
-    const query = memberSearch.trim().toLocaleLowerCase()
-    if (!query || member?.id === selectedMemberId) return members
-    const phoneQuery = query.replace(/\D/g, '')
-    return members.filter(item => (
-      `${item.id} ${item.memberNumber} ${item.firstName} ${item.lastName} ${item.mobileNumber} ${item.alternateMobileNumber ?? ''}`
-        .toLocaleLowerCase()
-        .includes(query)
-      || (phoneQuery.length >= 3 && [item.mobileNumber, item.alternateMobileNumber ?? '']
-        .some(phone => phone.replace(/\D/g, '').includes(phoneQuery)))
-    ))
-  }, [member?.id, memberSearch, members, selectedMemberId])
   const memberListPageSize = 12
-  const memberListTotalPages = Math.max(1, Math.ceil(matchingMembers.length / memberListPageSize))
-  const visibleMembers = matchingMembers.slice(
-    (memberListPage - 1) * memberListPageSize,
-    memberListPage * memberListPageSize,
-  )
+  const memberListTotalPages = Math.max(1, Math.ceil(membersTotal / memberListPageSize))
   const amount = Number(amountInput)
   const duration = Number(durationInput)
   const rate = Number(rateInput)
@@ -348,35 +351,65 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
 
   useEffect(() => {
     const controller = new AbortController()
-    async function loadMembers() {
-      setMembersLoading(true)
-      setMembersError('')
-      try {
-        const firstPage = await memberService.listMembers(1, 100, controller.signal)
-        const allMembers = [...firstPage.members]
-        for (let firstPageNumber = 2; firstPageNumber <= firstPage.totalPages; firstPageNumber += 5) {
-          const pageNumbers = Array.from(
-            { length: Math.min(5, firstPage.totalPages - firstPageNumber + 1) },
-            (_, index) => firstPageNumber + index,
-          )
-          const pages = await Promise.all(pageNumbers.map(pageNumber => (
-            memberService.listMembers(pageNumber, 100, controller.signal)
-          )))
-          allMembers.push(...pages.flatMap(page => page.members))
-        }
-        if (!controller.signal.aborted) setMembers(allMembers)
-      } catch (error) {
-        if (!controller.signal.aborted) {
-          setMembersError(error instanceof Error ? error.message : 'Could not load members.')
-        }
-      } finally {
-        if (!controller.signal.aborted) setMembersLoading(false)
-      }
+    const query = memberSearchQuery
+    if (selectedMemberId || (query.length > 0 && query.length < 2)) {
+      return () => controller.abort()
     }
 
-    void loadMembers()
+    const timeout = window.setTimeout(() => {
+      setMemberSearchLoading(true)
+      memberService.searchMembers(memberListPage, memberListPageSize, query, controller.signal)
+        .then(result => {
+          if (controller.signal.aborted) return
+          setMemberSearchState({
+            query,
+            page: memberListPage,
+            members: result.members,
+            total: result.total,
+            error: '',
+          })
+        })
+        .catch((error: unknown) => {
+          if (!controller.signal.aborted) {
+            setMemberSearchState({
+              query,
+              page: memberListPage,
+              members: [],
+              total: 0,
+              error: error instanceof Error ? error.message : 'Could not search members.',
+            })
+          }
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setMemberSearchLoading(false)
+        })
+    }, query ? 300 : 0)
+
+    return () => {
+      window.clearTimeout(timeout)
+      controller.abort()
+    }
+  }, [memberListPage, memberSearchQuery, selectedMemberId])
+
+  useEffect(() => {
+    if (!selectedMemberId) return
+
+    const controller = new AbortController()
+    memberService.getMember(selectedMemberId, controller.signal)
+      .then(result => {
+        if (!controller.signal.aborted) setSelectedMember(result)
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) {
+          setSelectedMemberError(error instanceof Error ? error.message : 'Could not load the selected member.')
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setSelectedMemberLoading(false)
+      })
+
     return () => controller.abort()
-  }, [])
+  }, [selectedMemberId, selectedMemberLoadAttempt])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -417,7 +450,7 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
 
   useEffect(() => {
     let active = true
-    if (!member || memberDocuments.length === 0) return () => { active = false }
+    if (step !== 5 || !member || memberDocuments.length === 0) return () => { active = false }
 
     void Promise.all(memberDocuments.map(async document => {
       try {
@@ -439,7 +472,7 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
     return () => {
       active = false
     }
-  }, [member, memberDocuments])
+  }, [member, memberDocuments, step])
 
   function captureFormChange(event: ChangeEvent<HTMLFormElement>) {
     const target = event.target
@@ -480,8 +513,12 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
     return formValues[name] ?? fallback
   }
 
-  function selectMember(selectedMember: MemberRecord) {
+  function selectMember(selectedMember: MemberSearchResult) {
     setSelectedMemberId(selectedMember.id)
+    setSelectedMember(null)
+    setSelectedMemberError('')
+    setSelectedMemberLoading(true)
+    setMemberDocumentState(null)
     setMemberSearch(`${selectedMember.memberNumber} — ${selectedMember.firstName} ${selectedMember.lastName} · ${selectedMember.mobileNumber}`)
     setFormValues(current => {
       const next = { ...current }
@@ -599,6 +636,11 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
     void saveApplication('Pending Verification')
   }
 
+  function goToStep(nextStep: number) {
+    if (nextStep === 5 && step !== 5) setMemberDocumentState(null)
+    setStep(nextStep)
+  }
+
   function next() {
     const nextErrors: string[] = []
     if (step === 0 && !member) nextErrors.push('Search for and select a member before continuing.')
@@ -613,13 +655,13 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
     if (step === 3 && (!Number.isInteger(gracePeriodDays) || gracePeriodDays < 0)) nextErrors.push('Grace period must be a whole number of zero or more days.')
     setErrors(nextErrors)
     setMessage('')
-    if (!nextErrors.length) setStep(value => Math.min(6, value + 1))
+    if (!nextErrors.length) goToStep(Math.min(6, step + 1))
   }
 
   function previous() {
     setErrors([])
     setMessage('')
-    setStep(value => Math.max(0, value - 1))
+    goToStep(Math.max(0, step - 1))
   }
 
   function field(label: string, value: string) {
@@ -689,7 +731,7 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
               type="button"
               key={name}
               className={index === step ? 'active' : index < step ? 'complete' : ''}
-              onClick={() => index <= step && setStep(index)}
+              onClick={() => index <= step && goToStep(index)}
             >
               <i>{index < step ? <Check size={13} /> : index + 1}</i>
               <span>{name}</span>
@@ -705,7 +747,7 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
               <h2>{steps[step]}</h2>
               <p>{stepDescriptions[step]}</p>
             </div>
-            {step === 0 && <span className="loan-member-status">{member?.status ?? 'Select a member'}</span>}
+            {step === 0 && <span className="loan-member-status">{member?.status ?? (selectedMemberLoading ? 'Loading profile…' : 'Select a member')}</span>}
           </div>
 
           {step === 0 && (
@@ -717,6 +759,10 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
                   onChange={event => {
                     setMemberSearch(event.target.value)
                     setSelectedMemberId('')
+                    setSelectedMember(null)
+                    setSelectedMemberError('')
+                    setSelectedMemberLoading(false)
+                    setMemberDocumentState(null)
                     setMemberListPage(1)
                     setFormValues(current => {
                       const next = { ...current }
@@ -727,30 +773,33 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
                     })
                   }}
                   onKeyDown={event => {
-                    if (event.key === 'Enter' && matchingMembers[0]) {
+                    if (event.key === 'Enter' && members[0]) {
                       event.preventDefault()
-                      selectMember(matchingMembers[0])
+                      selectMember(members[0])
                     }
                   }}
                   placeholder="Enter member ID, name, or phone number"
                   aria-label="Search member by ID, name, or phone number"
-                  aria-expanded={!member && !membersLoading && visibleMembers.length > 0}
+                  aria-expanded={!member && !membersLoading && members.length > 0}
                   aria-controls="loan-member-search-results"
                 />
               </label>
               {membersLoading && <p className="loan-member-search-message" role="status">Loading registered members…</p>}
               {membersError && <p className="loan-member-search-message loan-member-search-message--error" role="alert">{membersError}</p>}
-              {!member && !membersLoading && !membersError && matchingMembers.length === 0 && (
+              {!selectedMemberId && !member && !membersLoading && !membersError && memberSearch.trim().length === 1 && (
+                <p className="loan-member-search-message">Type at least 2 characters to search members.</p>
+              )}
+              {!selectedMemberId && !member && !membersLoading && !membersError && memberSearch.trim().length !== 1 && members.length === 0 && (
                 <p className="loan-member-search-message">No member matches that ID, name, or phone number.</p>
               )}
-              {!member && visibleMembers.length > 0 && (
+              {!member && members.length > 0 && (
                 <>
                   <div className="loan-member-list-heading loan-span-2">
                     <strong>{memberSearch.trim() ? 'Matching members' : 'Registered members'}</strong>
-                    <span>{matchingMembers.length} member{matchingMembers.length === 1 ? '' : 's'}</span>
+                    <span>{membersTotal} member{membersTotal === 1 ? '' : 's'}</span>
                   </div>
                   <div className="loan-member-search-results loan-span-2" id="loan-member-search-results" role="listbox" aria-label={memberSearch.trim() ? 'Matching members' : 'Registered members'}>
-                    {visibleMembers.map(item => (
+                    {members.map(item => (
                       <button
                         type="button"
                         key={item.id}
@@ -773,6 +822,22 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
                     </nav>
                   )}
                 </>
+              )}
+              {selectedMemberLoading && <p className="loan-member-search-message" role="status">Loading selected member profile…</p>}
+              {selectedMemberError && (
+                <p className="loan-member-search-message loan-member-search-message--error" role="alert">
+                  {selectedMemberError}{' '}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedMemberError('')
+                      setSelectedMemberLoading(true)
+                      setSelectedMemberLoadAttempt(attempt => attempt + 1)
+                    }}
+                  >
+                    Retry
+                  </button>
+                </p>
               )}
               {member && (
                 <section className="loan-member-profile loan-span-2" aria-label="Selected member profile">

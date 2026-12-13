@@ -60,7 +60,6 @@ export const dashboardNavigation: DashboardNavigationItem[] = [
   {
     label: 'Personal Loans',
     icon: HandCoins,
-    badge: '18',
     children: [
       'All Loan Accounts',
       'Loan Ledger',
@@ -72,7 +71,6 @@ export const dashboardNavigation: DashboardNavigationItem[] = [
   {
     label: 'Group Loans',
     icon: UsersRound,
-    badge: '12',
     children: [
       'Group Creation',
       'View Group',
@@ -162,8 +160,6 @@ export const loanDistribution = [
   { label: 'Personal Loan', value: 22, tone: 'green' },
   { label: 'Business Loan', value: 10, tone: 'orange' },
 ] as const
-
-export const dashboardBranchesForSelector = ['Main Branch', 'North Branch', 'South Branch', 'East Branch']
 
 export const dashboardSearchEntries = [
   { label: 'Riya Sharma', description: 'Member · Active account', detail: 'Demo member record for Riya Sharma.' },

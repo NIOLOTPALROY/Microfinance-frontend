@@ -10,11 +10,22 @@ export type MemberBranch = {
 }
 
 export type MemberPage = {
-  members: MemberRecord[]
+  members: MemberSearchResult[]
   page: number
   limit: number
   total: number
   totalPages: number
+}
+
+export type MemberSearchResult = {
+  id: string
+  memberNumber: string
+  firstName: string
+  lastName: string
+  mobileNumber: string
+  registrationDate: string
+  status: string
+  branchName: string
 }
 
 type MemberApiRecord = {
@@ -125,11 +136,35 @@ type MemberFileUploadResponse = {
 }
 
 type MemberListResponse = {
-  data: MemberApiRecord[]
+  data: Array<{
+    id: string
+    member_number: string
+    first_name: string
+    last_name: string
+    mobile_number: string
+    registration_date: string | null
+    status: string
+    branch_name: string
+  }>
   page: number
   limit: number
   total: number
   total_pages: number
+}
+
+type MemberSearchResponse = MemberListResponse
+
+function mapMemberSummary(member: MemberListResponse['data'][number]): MemberSearchResult {
+  return {
+    id: member.id,
+    memberNumber: member.member_number,
+    firstName: member.first_name,
+    lastName: member.last_name,
+    mobileNumber: member.mobile_number,
+    registrationDate: member.registration_date ?? '',
+    status: member.status.replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase()),
+    branchName: member.branch_name,
+  }
 }
 
 function mapMember(member: MemberApiRecord): MemberRecord {
@@ -411,6 +446,31 @@ function apiError(error: unknown): Error {
 }
 
 const memberService = {
+  async searchMembers(page: number, limit: number, query: string, signal?: AbortSignal): Promise<{
+    members: MemberSearchResult[]
+    page: number
+    limit: number
+    total: number
+    totalPages: number
+  }> {
+    try {
+      const { data } = await apiClient.post<MemberSearchResponse>(
+        '/members/search',
+        { page, limit, ...(query ? { q: query } : {}) },
+        { signal },
+      )
+      return {
+        members: data.data.map(mapMemberSummary),
+        page: data.page,
+        limit: data.limit,
+        total: data.total,
+        totalPages: data.total_pages,
+      }
+    } catch (error) {
+      throw apiError(error)
+    }
+  },
+
   async listMembers(page: number, limit = 20, signal?: AbortSignal): Promise<MemberPage> {
     try {
       const { data } = await apiClient.get<MemberListResponse>('/members', {
@@ -418,7 +478,7 @@ const memberService = {
         signal,
       })
       return {
-        members: data.data.map(mapMember),
+        members: data.data.map(mapMemberSummary),
         page: data.page,
         limit: data.limit,
         total: data.total,
@@ -438,10 +498,11 @@ const memberService = {
     }
   },
 
-  async getMember(id: string): Promise<MemberRecord> {
+  async getMember(id: string, signal?: AbortSignal): Promise<MemberRecord> {
     try {
       const { data } = await apiClient.get<{ member: MemberApiRecord }>(
         `/members/${encodeURIComponent(id)}`,
+        { signal },
       )
       return mapMember(data.member)
     } catch (error) {

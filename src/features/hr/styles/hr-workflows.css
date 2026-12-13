@@ -69,6 +69,19 @@
   overflow: hidden;
 }
 
+.hr-workflow-form {
+  padding: 14px 16px;
+}
+
+.hr-workflow-form > button {
+  align-self: end;
+}
+
+.hr-workflow-form input,
+.hr-workflow-form select {
+  box-sizing: border-box;
+}
+
 .hr-workflow-card-header {
   display: flex;
   flex-wrap: wrap;
