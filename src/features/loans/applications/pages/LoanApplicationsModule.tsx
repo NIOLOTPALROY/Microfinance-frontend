@@ -6,19 +6,15 @@ import { formatLoanCurrency } from '../../personal/utils/loanFormatting'
 import type {
   GroupLoanApplication,
   LoanApplication,
-  LoanApplicationActivity,
-  LoanApplicationStatus,
   PersonalLoanApplication,
 } from '../types'
 import './loan-applications.css'
 
-type ViewKey = 'personal' | 'group' | 'verification' | 'approval'
+type ViewKey = 'personal' | 'group'
 
 const views: Array<{ key: ViewKey; label: string }> = [
   { key: 'personal', label: 'Personal Loan Applications' },
   { key: 'group', label: 'Group Loan Applications' },
-  { key: 'verification', label: 'Pending Verification' },
-  { key: 'approval', label: 'Pending Approval' },
 ]
 
 type Props = {
@@ -27,7 +23,6 @@ type Props = {
   isLoading: boolean
   loadError: string | null
   onRetry: () => void
-  onUpdate: (application: LoanApplication) => void
   onViewChange: (view: string) => void
 }
 
@@ -37,13 +32,7 @@ function applicationName(application: LoanApplication) {
 
 function matchesView(application: LoanApplication, view: ViewKey) {
   if (view === 'personal') return application.loanType === 'Personal'
-  if (view === 'group') return application.loanType === 'Group'
-  if (view === 'verification') return application.status === 'Pending Verification'
-  return application.status === 'Pending Approval'
-}
-
-function createActivity(action: string, note?: string): LoanApplicationActivity {
-  return { action, actor: 'Current user (demo)', date: new Date().toISOString(), note }
+  return application.loanType === 'Group'
 }
 
 function getPenaltyPeriodLabel(frequency: PersonalLoanApplication['repayment']['frequency'], customIntervalDays?: number) {
@@ -57,7 +46,6 @@ export default function LoanApplicationsModule({
   isLoading,
   loadError,
   onRetry,
-  onUpdate,
   onViewChange,
 }: Props) {
   const selectedView = views.find(view => view.label === activeView)?.key ?? 'personal'
@@ -88,22 +76,6 @@ export default function LoanApplicationsModule({
   const branchOptions = [...new Set(applications.map(application => application.branch))]
   const employeeOptions = [...new Set(applications.map(application => application.assignedEmployee))]
 
-  function changeStatus(application: LoanApplication, nextStatus: LoanApplicationStatus, action: string, note?: string) {
-    const now = new Date().toISOString()
-    const updated: LoanApplication = {
-      ...application,
-      status: nextStatus,
-      verificationStatus: nextStatus === 'Pending Approval' ? 'Verified' : application.verificationStatus,
-      verificationResult: nextStatus === 'Pending Approval' ? 'Passed' : application.verificationResult,
-      currentApprovalLevel: nextStatus === 'Pending Approval' ? 'Awaiting assignment' : application.currentApprovalLevel,
-      activity: [...application.activity, { ...createActivity(action, note), date: now }],
-    }
-    onUpdate(updated)
-    setSelected(updated)
-  }
-
-  const isWorkflowView = selectedView === 'verification' || selectedView === 'approval'
-
   return (
     <div className="loan-applications-module">
       <LoanPageHeader
@@ -132,26 +104,29 @@ export default function LoanApplicationsModule({
       </nav>
       <section className="loan-application-stats" aria-label="Application counts">
         <article><span>Applications in view</span><strong>{filtered.length}</strong></article>
-        <article><span>Pending verification</span><strong>{applications.filter(application => application.status === 'Pending Verification').length}</strong></article>
-        <article><span>Pending approval</span><strong>{applications.filter(application => application.status === 'Pending Approval').length}</strong></article>
         <article><span>Approved</span><strong>{applications.filter(application => application.status === 'Approved').length}</strong></article>
       </section>
 
       <section className="loan-application-list">
         <header className="loan-application-list__heading">
-          <div><h2>{views.find(view => view.key === selectedView)?.label}</h2><p>{isWorkflowView ? 'Applications progress between views when their workflow status changes.' : 'Saved records from the existing loan application forms.'}</p></div>
+          <div>
+            <h2>{views.find(view => view.key === selectedView)?.label}</h2>
+            <p>{selectedView === 'personal'
+              ? 'Saved records from the existing personal loan application form.'
+              : 'Submitted records from the group loan application form for this session.'}</p>
+          </div>
         </header>
         <div className="loan-application-filters">
           <label className="loan-application-search"><Search size={16} /><input value={query} onChange={event => { setQuery(event.target.value); setPage(1) }} placeholder="Search application ID, applicant, member or group" /></label>
           <label><span>Branch</span><select value={branch} onChange={event => { setBranch(event.target.value); setPage(1) }}><option value="">All branches</option>{branchOptions.map(option => <option key={option}>{option}</option>)}</select></label>
-          <label><span>Status</span><select value={status} onChange={event => { setStatus(event.target.value); setPage(1) }}><option value="">All statuses</option>{['Draft', 'Pending Verification', 'Pending Approval', 'Approved', 'Rejected', 'Returned for Correction'].map(option => <option key={option}>{option}</option>)}</select></label>
+          <label><span>Status</span><select value={status} onChange={event => { setStatus(event.target.value); setPage(1) }}><option value="">All statuses</option>{['Draft', 'Approved', 'Rejected', 'Returned for Correction'].map(option => <option key={option}>{option}</option>)}</select></label>
           <label><span>Employee</span><select value={employee} onChange={event => { setEmployee(event.target.value); setPage(1) }}><option value="">All employees</option>{employeeOptions.map(option => <option key={option}>{option}</option>)}</select></label>
           <label><span>From</span><input type="date" value={dateFrom} onChange={event => { setDateFrom(event.target.value); setPage(1) }} /></label>
           <label><span>To</span><input type="date" value={dateTo} onChange={event => { setDateTo(event.target.value); setPage(1) }} /></label>
         </div>
         <div className="loan-application-table-wrap">
           <table className="loan-application-table">
-            {selectedView === 'personal' ? <PersonalTableHead /> : selectedView === 'group' ? <GroupTableHead /> : selectedView === 'verification' ? <VerificationTableHead /> : <ApprovalTableHead />}
+            {selectedView === 'personal' ? <PersonalTableHead /> : <GroupTableHead />}
             <tbody>
               {pageRows.map(application => (
                 <ApplicationRow
@@ -176,7 +151,7 @@ export default function LoanApplicationsModule({
           <div><button type="button" disabled={page <= 1} onClick={() => setPage(current => current - 1)}>Previous</button><b>{page} / {totalPages}</b><button type="button" disabled={page >= totalPages} onClick={() => setPage(current => current + 1)}>Next</button></div>
         </footer>
       </section>
-      {selected && <ApplicationDetails application={selected} onClose={() => setSelected(null)} onStatusChange={changeStatus} />}
+      {selected && <ApplicationDetails application={selected} onClose={() => setSelected(null)} />}
     </div>
   )
 
@@ -188,13 +163,6 @@ export default function LoanApplicationsModule({
     return <thead><tr><th>Application ID</th><th>Group name</th><th>Group ID</th><th>Group leader</th><th>Members</th><th>Branch</th><th>Requested amount</th><th>Application date</th><th>Assigned employee</th><th>Status</th><th /></tr></thead>
   }
 
-  function VerificationTableHead() {
-    return <thead><tr><th>Application ID</th><th>Applicant / Group</th><th>Loan type</th><th>Branch</th><th>Verification officer</th><th>Submission date</th><th>Verification status</th><th>Action</th></tr></thead>
-  }
-
-  function ApprovalTableHead() {
-    return <thead><tr><th>Application ID</th><th>Applicant / Group</th><th>Loan type</th><th>Requested amount</th><th>Branch</th><th>Verification result</th><th>Approval level</th><th>Approver</th><th>Application date</th><th>Action</th></tr></thead>
-  }
 }
 
 function ApplicationRow({ application, view, onView }: { application: LoanApplication; view: ViewKey; onView: () => void }) {
@@ -207,16 +175,6 @@ function ApplicationRow({ application, view, onView }: { application: LoanApplic
   if (view === 'group' && application.loanType === 'Group') {
     return <tr>
       <td><strong>{application.id}</strong></td><td>{application.group.name}</td><td>{application.group.id}</td><td>{application.group.leaderName}</td><td>{application.group.memberCount}</td><td>{application.branch}</td><td>{formatLoanCurrency(application.requestedAmount)}</td><td>{application.applicationDate}</td><td>{application.assignedEmployee}</td><td><LoanStatusBadge status={application.status} /></td><td>{viewButton}</td>
-    </tr>
-  }
-  if (view === 'verification' && application.status === 'Pending Verification') {
-    return <tr>
-      <td><strong>{application.id}</strong></td><td>{applicationName(application)}</td><td>{application.loanType} Loan</td><td>{application.branch}</td><td>{application.verificationOfficer}</td><td>{application.submittedAt.slice(0, 10)}</td><td>{application.verificationStatus}</td><td>{viewButton}</td>
-    </tr>
-  }
-  if (view === 'approval' && application.status === 'Pending Approval') {
-    return <tr>
-      <td><strong>{application.id}</strong></td><td>{applicationName(application)}</td><td>{application.loanType} Loan</td><td>{formatLoanCurrency(application.requestedAmount)}</td><td>{application.branch}</td><td>{application.verificationResult}</td><td>{application.currentApprovalLevel}</td><td>{application.assignedApprover}</td><td>{application.applicationDate}</td><td>{viewButton}</td>
     </tr>
   }
   return null
@@ -233,11 +191,9 @@ function DetailGrid({ values }: { values: Array<[string, string | number]> }) {
 function ApplicationDetails({
   application,
   onClose,
-  onStatusChange,
 }: {
   application: LoanApplication
   onClose: () => void
-  onStatusChange: (application: LoanApplication, status: LoanApplicationStatus, action: string) => void
 }) {
   const isPersonal = application.loanType === 'Personal'
   const statusDateLabel = application.status === 'Draft' ? 'Created' : 'Submitted'
@@ -267,7 +223,6 @@ function ApplicationDetails({
               ['Verification result', application.verificationResult],
               ['Assigned verification officer', application.verificationOfficer],
             ]} />
-            {application.status === 'Pending Verification' && <div className="loan-workflow-actions"><button type="button" className="loan-primary" onClick={() => onStatusChange(application, 'Pending Approval', 'Verification passed (demo)')}>Mark verified (demo)</button><button type="button" className="loan-secondary" onClick={() => onStatusChange(application, 'Returned for Correction', 'Verification returned for correction (demo)')}>Return for correction</button></div>}
           </DetailSection>
           <DetailSection title="Assessment details">
             <DetailGrid values={[
@@ -282,7 +237,6 @@ function ApplicationDetails({
               ['Current approval level', application.currentApprovalLevel],
               ['Assigned approver', application.assignedApprover],
             ]} />
-            {application.status === 'Pending Approval' && <div className="loan-workflow-actions"><button type="button" className="loan-primary" onClick={() => onStatusChange(application, 'Approved', 'Application approved (demo)')}>Approve (demo)</button><button type="button" className="loan-secondary" onClick={() => onStatusChange(application, 'Rejected', 'Application rejected (demo)')}>Reject (demo)</button></div>}
           </DetailSection>
           <DetailSection title="Internal notes">{application.internalNotes.length ? application.internalNotes.map((note, index) => <p className="loan-detail-note" key={`${note}-${index}`}>{note}</p>) : <p className="loan-detail-empty">No internal notes recorded.</p>}</DetailSection>
           <DetailSection title="Activity timeline">
