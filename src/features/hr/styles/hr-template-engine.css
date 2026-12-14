@@ -1,0 +1,134 @@
+.hr-template-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.hr-template-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+  padding: 18px;
+}
+
+.hr-template-card__icon {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  place-items: center;
+  border-radius: 11px;
+  background: #edf5ff;
+  color: #236bc2;
+}
+
+.hr-template-card__content {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: 5px;
+}
+
+.hr-template-card h2,
+.hr-template-fields h2 {
+  margin: 0;
+  color: #17314f;
+  font-size: 15px;
+}
+
+.hr-template-card p,
+.hr-template-fields header p {
+  margin: 0;
+  color: #687b91;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.hr-template-card__status {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 5px;
+  color: #75859a;
+  font-size: 10px;
+  overflow-wrap: anywhere;
+}
+
+.hr-template-card__status--ready {
+  color: #287846;
+}
+
+.hr-template-card__status--missing {
+  color: #a76c06;
+}
+
+.hr-template-card small {
+  color: #8795a7;
+  font-size: 9px;
+}
+
+.hr-template-upload {
+  position: relative;
+  flex: 0 0 auto;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.hr-template-upload input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.hr-template-fields {
+  padding: 16px 18px;
+}
+
+.hr-template-fields header {
+  display: grid;
+  gap: 5px;
+  margin-bottom: 12px;
+}
+
+.hr-template-fields > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.hr-template-fields code {
+  padding: 5px 7px;
+  border: 1px solid #e1e8f0;
+  border-radius: 6px;
+  background: #f5f8fc;
+  color: #496381;
+  font-size: 10px;
+}
+
+.hr-template-spinner {
+  animation: hr-template-spin 1s linear infinite;
+}
+
+@keyframes hr-template-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (max-width: 800px) {
+  .hr-template-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 540px) {
+  .hr-template-card {
+    flex-wrap: wrap;
+  }
+
+  .hr-template-upload {
+    margin-left: 55px;
+  }
+}

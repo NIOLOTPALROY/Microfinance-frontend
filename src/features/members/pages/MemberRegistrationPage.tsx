@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent, type HTMLInputTypeAttribute, type InputHTMLAttributes } from 'react'
 import { ArrowLeft, FileText, Users } from 'lucide-react'
-import memberService, { type MemberBranch } from '../services/memberService'
+import memberService, { type MemberBranch, type MemberRegistrationAgent } from '../services/memberService'
 import type { MemberRecord } from '../types'
 import '../styles/member-registration.css'
 
@@ -264,6 +264,11 @@ type MemberRegistrationPageProps = {
   initialMember?: MemberRecord | null
   branches: MemberBranch[]
   branchError: string | null
+  registrationAgents: MemberRegistrationAgent[]
+  registrationAgentsLoading: boolean
+  registrationAgentsError: string | null
+  currentUserId: string
+  currentUserIsEmployee: boolean
   onBack: () => void
   onSave: (formData: FormData) => Promise<void>
 }
@@ -275,8 +280,21 @@ function getTodayDate() {
   return `${date.getFullYear()}-${month}-${day}`
 }
 
-function MemberRegistrationPage({ initialMember, branches, branchError, onBack, onSave }: MemberRegistrationPageProps) {
+function MemberRegistrationPage({
+  initialMember,
+  branches,
+  branchError,
+  registrationAgents,
+  registrationAgentsLoading,
+  registrationAgentsError,
+  currentUserId,
+  currentUserIsEmployee,
+  onBack,
+  onSave,
+}: MemberRegistrationPageProps) {
   const defaultBranchId = branches.find((branch) => branch.is_default && branch.is_active)?.id
+  const initialRegistrationAgentId = initialMember?.registeredByEmployeeId
+    ?? (!initialMember && currentUserIsEmployee ? currentUserId : '')
   const [addressFields, setAddressFields] = useState<AddressLookupFields>(() => ({
     villageTown: initialMember?.villageTown ?? '',
     postOffice: initialMember?.postOffice ?? '',
@@ -293,6 +311,7 @@ function MemberRegistrationPage({ initialMember, branches, branchError, onBack, 
   const [selectedBranchId, setSelectedBranchId] = useState(initialMember?.branchId ?? '')
   const [formResetVersion, setFormResetVersion] = useState(0)
   const [hasSavedNewMember, setHasSavedNewMember] = useState(false)
+  const [selectedRegistrationAgentId, setSelectedRegistrationAgentId] = useState(initialRegistrationAgentId)
 
   useEffect(() => {
     let active = true
@@ -366,6 +385,7 @@ function MemberRegistrationPage({ initialMember, branches, branchError, onBack, 
     alternateMobile: initialMember?.alternateMobileNumber ?? '',
     email: initialMember?.email ?? '',
     registrationDate: initialMember?.registrationDate || (hasSavedNewMember ? '' : getTodayDate()),
+    registeredByEmployeeId: initialRegistrationAgentId,
     villageTown: initialMember?.villageTown ?? '',
     postOffice: initialMember?.postOffice ?? '',
     policeStation: initialMember?.policeStation ?? '',
@@ -433,6 +453,7 @@ function MemberRegistrationPage({ initialMember, branches, branchError, onBack, 
         })
         setPinLookupMessage('')
         setSelectedBranchId('')
+        setSelectedRegistrationAgentId(initialRegistrationAgentId)
         setHasSavedNewMember(true)
         setFormResetVersion((version) => version + 1)
       }
@@ -444,6 +465,9 @@ function MemberRegistrationPage({ initialMember, branches, branchError, onBack, 
   }
 
   const displayMemberNumber = initialMember?.memberNumber ?? 'Assigned after saving'
+  const agentSelectionUnavailable = !initialMember
+    && !registrationAgentsLoading
+    && registrationAgents.length === 0
 
   return (
     <main className="member-registration">
@@ -503,6 +527,33 @@ function MemberRegistrationPage({ initialMember, branches, branchError, onBack, 
                 {branchError || 'The server will assign the default active branch.'}
               </p>
             )}
+            <label className="member-form-field">
+              <span>Employee / Agent{!initialMember && <b aria-label="required"> *</b>}</span>
+              <select
+                name="registeredByEmployeeId"
+                required={!initialMember}
+                disabled={registrationAgentsLoading || (registrationAgents.length === 0 && !initialMember)}
+                value={selectedRegistrationAgentId}
+                onChange={(event) => setSelectedRegistrationAgentId(event.target.value)}
+              >
+                <option value="" disabled>
+                  {registrationAgentsLoading ? 'Loading employees…' : 'Select employee'}
+                </option>
+                {initialMember?.registeredByEmployeeId
+                  && !registrationAgents.some(agent => agent.id === initialMember.registeredByEmployeeId)
+                  && (
+                    <option value={initialMember.registeredByEmployeeId}>
+                      {initialMember.registeredByEmployeeName || 'Previously selected employee'} · unavailable
+                    </option>
+                  )}
+                {registrationAgents.map(agent => (
+                  <option key={agent.id} value={agent.id}>
+                    {agent.first_name} {agent.last_name} · {agent.employee_number}
+                  </option>
+                ))}
+              </select>
+              {registrationAgentsError && <small role="alert">{registrationAgentsError}</small>}
+            </label>
           </div>
         </section>
 
@@ -578,7 +629,7 @@ function MemberRegistrationPage({ initialMember, branches, branchError, onBack, 
 
         <div className="member-registration__actions">
           <button type="reset" className="member-registration__reset" disabled={isSubmitting}>Reset form</button>
-          <button type="submit" className="member-registration__submit" disabled={isSubmitting}>
+          <button type="submit" className="member-registration__submit" disabled={isSubmitting || registrationAgentsLoading || agentSelectionUnavailable}>
             {isSubmitting ? 'Saving…' : initialMember ? 'Save changes' : 'Save member'}
           </button>
         </div>

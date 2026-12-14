@@ -1,24 +1,21 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { BadgeCheck, Download, HandCoins, Search, Users } from 'lucide-react'
 import { LoanPageHeader } from '../components/LoanPageHeader'
-import type { LoanAccountTransaction } from '../components/LoanAccountDocumentPreview'
-import type { LoanApplication, PersonalLoanApplication } from '../../applications/types'
-import { demoPersonalLoanLedger } from '../data/demoPersonalLoanLedger'
+import personalLoanAccountService, {
+  type LoanAccount,
+  type LoanAccountStatus,
+  type LoanAccountSummary,
+} from '../services/personalLoanAccountService'
 import { exportLoanCsv, formatLoanCurrency } from '../utils/loanFormatting'
 import LoanAccountDetails from './LoanAccountDetails'
 
-type AccountStatus = 'Active' | 'Closed'
-type StatusFilter = 'All accounts' | AccountStatus
+type StatusFilter = 'All accounts' | LoanAccountStatus
 
 const dateFormat = new Intl.DateTimeFormat('en-IN', {
   day: '2-digit',
   month: 'short',
   year: 'numeric',
 })
-
-function getAccountStatus(due: number): AccountStatus {
-  return due > 0 ? 'Active' : 'Closed'
-}
 
 function formatAccountDate(date: string) {
   return dateFormat.format(new Date(`${date}T00:00:00`))
@@ -28,66 +25,109 @@ function getInitials(name: string) {
   return name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase()
 }
 
-function findLatestMemberApplication(applications: LoanApplication[], customerName: string) {
-  const normalizedName = customerName.trim().toLocaleLowerCase()
-  let latestApplication: PersonalLoanApplication | undefined
-
-  for (const application of applications) {
-    if (application.loanType !== 'Personal' || application.applicantName.trim().toLocaleLowerCase() !== normalizedName) continue
-    if (!latestApplication || application.submittedAt > latestApplication.submittedAt) latestApplication = application
-  }
-
-  return latestApplication
-}
-
-export default function AllLoanAccounts({ applications }: { applications: LoanApplication[] }) {
+export default function AllLoanAccounts() {
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState<StatusFilter>('All accounts')
-  const [accountRows, setAccountRows] = useState(demoPersonalLoanLedger)
+  const [accountRows, setAccountRows] = useState<LoanAccountSummary[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
   const [selectedAccountNo, setSelectedAccountNo] = useState<string | null>(null)
-  const [transactionsByAccount, setTransactionsByAccount] = useState<Record<string, LoanAccountTransaction[]>>({})
+  const [selectedAccount, setSelectedAccount] = useState<LoanAccount | null>(null)
+  const [detailLoading, setDetailLoading] = useState(false)
+  const [detailError, setDetailError] = useState<string | null>(null)
+  const [reloadKey, setReloadKey] = useState(0)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    personalLoanAccountService.list(controller.signal)
+      .then(accounts => setAccountRows(accounts))
+      .catch((loadError: unknown) => {
+        if (!controller.signal.aborted) {
+          setError(loadError instanceof Error ? loadError.message : 'Could not load loan accounts.')
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false)
+      })
+    return () => controller.abort()
+  }, [reloadKey])
+
+  useEffect(() => {
+    if (!selectedAccountNo) return
+
+    const controller = new AbortController()
+    personalLoanAccountService.get(selectedAccountNo, controller.signal)
+      .then(account => setSelectedAccount(account))
+      .catch((loadError: unknown) => {
+        if (!controller.signal.aborted) {
+          setDetailError(loadError instanceof Error ? loadError.message : 'Could not load account details.')
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setDetailLoading(false)
+      })
+    return () => controller.abort()
+  }, [selectedAccountNo, reloadKey])
 
   const accounts = useMemo(() => accountRows.filter(account => {
-    const matchesSearch = `${account.accountNo} ${account.customerName}`.toLowerCase().includes(query.trim().toLowerCase())
-    const matchesStatus = status === 'All accounts' || getAccountStatus(account.due) === status
+    const matchesSearch = `${account.accountNo} ${account.customerName} ${account.memberId}`.toLowerCase().includes(query.trim().toLowerCase())
+    const matchesStatus = status === 'All accounts' || account.status === status
     return matchesSearch && matchesStatus
   }), [accountRows, query, status])
 
   const totals = useMemo(() => accountRows.reduce((result, account) => ({
     principal: result.principal + account.amount,
     outstanding: result.outstanding + account.due,
-    active: result.active + Number(account.due > 0),
-    closed: result.closed + Number(account.due === 0),
+    active: result.active + Number(account.status === 'Active'),
+    closed: result.closed + Number(account.status === 'Closed'),
   }), { principal: 0, outstanding: 0, active: 0, closed: 0 }), [accountRows])
 
-  const selectedAccount = accountRows.find(account => account.accountNo === selectedAccountNo)
-  const selectedApplication = selectedAccount
-    ? findLatestMemberApplication(applications, selectedAccount.customerName)
-    : undefined
+  async function recordRepayment(input: {
+    amount: number
+    paymentMethod: 'Cash' | 'Bank transfer' | 'UPI' | 'Cheque'
+    reference?: string
+    notes?: string
+  }) {
+    if (!selectedAccount) return
+    const updatedAccount = await personalLoanAccountService.recordRepayment(selectedAccount.accountNo, input)
+    setSelectedAccount(updatedAccount)
+    setReloadKey(current => current + 1)
+  }
 
-  function recordRepayment(accountNo: string, amount: number) {
-    setAccountRows(current => current.map(account => account.accountNo === accountNo
-      ? { ...account, payment: account.payment + amount, due: Math.max(0, account.due - amount) }
-      : account))
-    const now = new Date()
-    const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
-    setTransactionsByAccount(current => ({
-      ...current,
-      [accountNo]: [
-        { id: `DEMO-${now.getTime()}`, date, amount },
-        ...(current[accountNo] ?? []),
-      ],
-    }))
+  function openAccount(accountNo: string) {
+    setSelectedAccount(null)
+    setSelectedAccountNo(accountNo)
+    setDetailLoading(true)
+    setDetailError(null)
+  }
+
+  if (selectedAccountNo && detailLoading && !selectedAccount) {
+    return <section className="loan-account-loading" role="status">Loading account details…</section>
+  }
+
+  if (selectedAccountNo && detailError && !selectedAccount) {
+    return (
+      <section className="loan-account-load-error" role="alert">
+        <p>Could not load this loan account: {detailError}</p>
+        <button type="button" onClick={() => {
+          setDetailLoading(true)
+          setDetailError(null)
+          setReloadKey(current => current + 1)
+        }}>Retry</button>
+        <button type="button" onClick={() => setSelectedAccountNo(null)}>Back to accounts</button>
+      </section>
+    )
   }
 
   if (selectedAccount) {
     return (
       <LoanAccountDetails
         account={selectedAccount}
-        application={selectedApplication}
-        transactions={transactionsByAccount[selectedAccount.accountNo] ?? []}
-        onBack={() => setSelectedAccountNo(null)}
-        onRecordRepayment={amount => recordRepayment(selectedAccount.accountNo, amount)}
+        onBack={() => {
+          setSelectedAccount(null)
+          setSelectedAccountNo(null)
+        }}
+        onRecordRepayment={recordRepayment}
       />
     )
   }
@@ -112,7 +152,7 @@ export default function AllLoanAccounts({ applications }: { applications: LoanAp
               TotalRepayable: account.payable,
               Repaid: account.payment,
               Outstanding: account.due,
-              Status: getAccountStatus(account.due),
+              Status: account.status,
             })))}
           >
             <Download size={15} /> Export accounts
@@ -120,22 +160,27 @@ export default function AllLoanAccounts({ applications }: { applications: LoanAp
         }
       />
 
+      {error && <div className="loan-account-load-error" role="alert">
+        <span>Could not load loan accounts: {error}</span>
+        <button type="button" onClick={() => { setError(null); setLoading(true); setReloadKey(current => current + 1) }}>Retry</button>
+      </div>}
+
       <section className="loan-account-summary" aria-label="Loan account portfolio summary">
         <article>
           <span className="loan-account-summary__icon"><Users size={18} aria-hidden="true" /></span>
-          <div><span>Total accounts</span><strong>{accountRows.length}</strong><small>Across the portfolio</small></div>
+          <div><span>Total accounts</span><strong>{loading ? '—' : accountRows.length}</strong><small>Across the portfolio</small></div>
         </article>
         <article>
           <span className="loan-account-summary__icon loan-account-summary__icon--active"><BadgeCheck size={18} aria-hidden="true" /></span>
-          <div><span>Active accounts</span><strong>{totals.active}</strong><small>With balance outstanding</small></div>
+          <div><span>Active accounts</span><strong>{loading ? '—' : totals.active}</strong><small>With balance outstanding</small></div>
         </article>
         <article>
           <span className="loan-account-summary__icon loan-account-summary__icon--closed"><BadgeCheck size={18} aria-hidden="true" /></span>
-          <div><span>Closed accounts</span><strong>{totals.closed}</strong><small>Fully repaid</small></div>
+          <div><span>Closed accounts</span><strong>{loading ? '—' : totals.closed}</strong><small>Fully repaid</small></div>
         </article>
         <article>
           <span className="loan-account-summary__icon loan-account-summary__icon--balance"><HandCoins size={18} aria-hidden="true" /></span>
-          <div><span>Outstanding balance</span><strong>{formatLoanCurrency(totals.outstanding)}</strong><small>Principal disbursed: {formatLoanCurrency(totals.principal)}</small></div>
+          <div><span>Outstanding balance</span><strong>{loading ? '—' : formatLoanCurrency(totals.outstanding)}</strong><small>Principal disbursed: {formatLoanCurrency(totals.principal)}</small></div>
         </article>
       </section>
 
@@ -165,7 +210,7 @@ export default function AllLoanAccounts({ applications }: { applications: LoanAp
               <option>Closed</option>
             </select>
           </label>
-          <span className="loan-account-result-count">{accounts.length} of {accountRows.length} accounts</span>
+          <span className="loan-account-result-count">{loading ? 'Loading accounts…' : `${accounts.length} of ${accountRows.length} accounts`}</span>
         </div>
 
         <div className="loan-table-scroll loan-account-table-scroll">
@@ -187,11 +232,10 @@ export default function AllLoanAccounts({ applications }: { applications: LoanAp
             <tbody>
               {accounts.map((account, index) => {
                 const paidPercent = account.payable ? Math.min(100, Math.round((account.payment / account.payable) * 100)) : 0
-                const accountStatus = getAccountStatus(account.due)
                 return (
-                  <tr key={account.accountNo}>
+                  <tr key={account.id}>
                     <td>{index + 1}</td>
-                    <td><button type="button" className="loan-account-number" onClick={() => setSelectedAccountNo(account.accountNo)} aria-label={`View account ${account.accountNo}`}>{account.accountNo}</button></td>
+                    <td><button type="button" className="loan-account-number" onClick={() => openAccount(account.accountNo)} aria-label={`View account ${account.accountNo}`}>{account.accountNo}</button></td>
                     <td>
                       <div className="loan-account-member">
                         <span className="loan-account-avatar" aria-hidden="true">{getInitials(account.customerName)}</span>
@@ -211,11 +255,12 @@ export default function AllLoanAccounts({ applications }: { applications: LoanAp
                       </div>
                     </td>
                     <td className={account.due > 0 ? 'loan-account-outstanding' : 'loan-positive'}>{formatLoanCurrency(account.due)}</td>
-                    <td><span className={`loan-status loan-status--${accountStatus.toLowerCase()}`}>{accountStatus}</span></td>
+                    <td><span className={`loan-status loan-status--${account.status.toLowerCase()}`}>{account.status}</span></td>
                   </tr>
                 )
               })}
-              {!accounts.length && <tr><td colSpan={9} className="loan-account-empty">No loan accounts match your search and filters.</td></tr>}
+              {!accounts.length && !loading && !error && <tr><td colSpan={9} className="loan-account-empty">No loan accounts match your search and filters.</td></tr>}
+              {loading && <tr><td colSpan={9} className="loan-account-empty">Loading accounts…</td></tr>}
             </tbody>
           </table>
         </div>

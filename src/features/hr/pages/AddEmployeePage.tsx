@@ -76,6 +76,12 @@ export default function AddEmployeePage({
       reportingManager: value(formData, 'reportingManager'),
       employmentType: value(formData, 'employmentType'),
       probationPeriod: value(formData, 'probationPeriod'),
+      bankName: value(formData, 'bankName'),
+      bankBranchName: value(formData, 'bankBranchName'),
+      bankAccountHolderName: value(formData, 'bankAccountHolderName'),
+      bankAccountNumber: value(formData, 'bankAccountNumber'),
+      bankAccountType: value(formData, 'bankAccountType'),
+      bankIfscCode: value(formData, 'bankIfscCode').toUpperCase(),
       permissions: formData.getAll('permissions').filter(
         (permission): permission is string => typeof permission === 'string',
       ),
@@ -121,7 +127,7 @@ export default function AddEmployeePage({
           <label>Mobile number<input name="mobileNumber" type="tel" defaultValue={initialEmployee?.mobileNumber ?? ''} required autoComplete="tel" maxLength={20} /></label>
           <label>Email<input name="email" type="email" defaultValue={initialEmployee?.email ?? ''} required autoComplete="email" maxLength={255} /></label>
           <label>Emergency contact<input name="emergencyContact" type="tel" defaultValue={initialEmployee?.emergencyContact ?? ''} maxLength={20} /></label>
-          {!initialEmployee && <label>Initial password<input name="password" type="password" required minLength={12} maxLength={128} autoComplete="new-password" /><small>At least 12 characters. Share it securely with the employee.</small></label>}
+          {!initialEmployee && <label>Initial password<input name="password" type="password" required minLength={4} maxLength={6} autoComplete="new-password" /><small>Use 4 to 6 characters. Share it securely with the employee.</small></label>}
           {initialEmployee && <label>Reset password<input name="password" type="password" minLength={12} maxLength={128} autoComplete="new-password" /><small>Leave blank to keep the current password.</small></label>}
         </FormSection>
 
@@ -151,6 +157,18 @@ export default function AddEmployeePage({
             <option value="active">Active</option><option value="inactive">Inactive</option>
           </select></label>}
         </FormSection>
+
+        <FormSection title="Bank details">
+          <label>Bank name<input name="bankName" defaultValue={initialEmployee?.bankName ?? ''} maxLength={150} autoComplete="off" /></label>
+          <label>Bank branch<input name="bankBranchName" defaultValue={initialEmployee?.bankBranchName ?? ''} maxLength={150} autoComplete="off" /></label>
+          <label>Account holder name<input name="bankAccountHolderName" defaultValue={initialEmployee?.bankAccountHolderName ?? ''} maxLength={255} autoComplete="off" /></label>
+          <label>Account number<input name="bankAccountNumber" type="text" inputMode="numeric" defaultValue={initialEmployee?.bankAccountNumber ?? ''} maxLength={34} autoComplete="off" /></label>
+          <label>Account type<select name="bankAccountType" defaultValue={initialEmployee?.bankAccountType ?? ''}>
+            <option value="">Select account type</option><option>Savings</option><option>Current</option><option>Salary</option><option>Other</option>
+          </select></label>
+          <label>IFSC code<input name="bankIfscCode" defaultValue={initialEmployee?.bankIfscCode ?? ''} maxLength={11} pattern="[A-Za-z]{4}0[A-Za-z0-9]{6}" title="Enter a valid 11-character IFSC code." autoComplete="off" /></label>
+        </FormSection>
+
         {!branchesLoading && !branchError && branches.length === 0 && (
           <div className="hr-form-error" role="alert">No active branches are available. Create or activate a branch before assigning an employee.</div>
         )}

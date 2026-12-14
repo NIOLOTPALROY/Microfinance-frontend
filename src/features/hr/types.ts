@@ -77,6 +77,14 @@ export type EmployeeRecord = {
   employmentType: string
   probationPeriod: string
   status: EmployeeStatus
+  bankName: string
+  bankBranchName: string
+  bankAccountHolderName: string
+  bankAccountNumber: string
+  bankAccountType: string
+  bankIfscCode: string
+  offerLetterAvailable: boolean
+  joiningLetterAvailable: boolean
   permissions?: string[]
   attendance?: {
     month: string
@@ -107,6 +115,8 @@ export type EmployeeDirectoryRecord = Pick<
   | 'branchId'
   | 'branchName'
   | 'status'
+  | 'offerLetterAvailable'
+  | 'joiningLetterAvailable'
 >
 
 export type EmployeeWriteInput = Omit<
@@ -131,6 +141,12 @@ export type EmployeeWriteInput = Omit<
     | 'reportingManager'
     | 'employmentType'
     | 'probationPeriod'
+    | 'bankName'
+    | 'bankBranchName'
+    | 'bankAccountHolderName'
+    | 'bankAccountNumber'
+    | 'bankAccountType'
+    | 'bankIfscCode'
     | 'permissions'
   >,
   'permissions'

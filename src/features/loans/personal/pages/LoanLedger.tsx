@@ -1,10 +1,10 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Banknote, Clock3, Download, HandCoins, Search, TrendingUp, Users } from 'lucide-react'
 import { LoanPageHeader } from '../components/LoanPageHeader'
-import { demoPersonalLoanLedger } from '../data/demoPersonalLoanLedger'
+import personalLoanAccountService, { type LoanAccountSummary } from '../services/personalLoanAccountService'
 import { exportLoanCsv, formatLoanCurrency } from '../utils/loanFormatting'
 
-const numberFormat = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 })
+const numberFormat = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 })
 
 function formatLedgerDate(date: string) {
   const [year, month, day] = date.split('-')
@@ -13,21 +13,41 @@ function formatLedgerDate(date: string) {
 
 export default function LoanLedger() {
   const [query, setQuery] = useState('')
-  const rows = useMemo(() => {
-    const searchTerm = query.trim().toLowerCase()
-    if (!searchTerm) return demoPersonalLoanLedger
-    return demoPersonalLoanLedger.filter(row =>
-      `${row.accountNo} ${row.customerName}`.toLowerCase().includes(searchTerm),
-    )
-  }, [query])
+  const [rows, setRows] = useState<LoanAccountSummary[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [reloadKey, setReloadKey] = useState(0)
 
-  const totals = useMemo(() => rows.reduce((result, row) => ({
+  useEffect(() => {
+    const controller = new AbortController()
+    personalLoanAccountService.list(controller.signal)
+      .then(accounts => setRows(accounts))
+      .catch((loadError: unknown) => {
+        if (!controller.signal.aborted) {
+          setError(loadError instanceof Error ? loadError.message : 'Could not load the loan ledger.')
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false)
+      })
+    return () => controller.abort()
+  }, [reloadKey])
+
+  const filteredRows = useMemo(() => {
+    const searchTerm = query.trim().toLowerCase()
+    if (!searchTerm) return rows
+    return rows.filter(row =>
+      `${row.accountNo} ${row.customerName} ${row.memberId}`.toLowerCase().includes(searchTerm),
+    )
+  }, [query, rows])
+
+  const totals = useMemo(() => filteredRows.reduce((result, row) => ({
     amount: result.amount + row.amount,
     interest: result.interest + row.interest,
     payable: result.payable + row.payable,
     payment: result.payment + row.payment,
     due: result.due + row.due,
-  }), { amount: 0, interest: 0, payable: 0, payment: 0, due: 0 }), [rows])
+  }), { amount: 0, interest: 0, payable: 0, payment: 0, due: 0 }), [filteredRows])
   const recoveryRate = totals.payable ? (totals.payment / totals.payable) * 100 : 0
 
   return (
@@ -40,7 +60,7 @@ export default function LoanLedger() {
           <button
             className="loan-primary"
             type="button"
-            onClick={() => exportLoanCsv('personal-loan-ledger.csv', rows.map(row => ({
+            onClick={() => exportLoanCsv('personal-loan-ledger.csv', filteredRows.map(row => ({
               AccountNo: row.accountNo,
               CustomerName: row.customerName,
               LoanDate: row.loanDate,
@@ -50,35 +70,36 @@ export default function LoanLedger() {
               Payment: row.payment,
               Due: row.due,
             })))}
-            disabled={!rows.length}
+            disabled={!filteredRows.length}
           >
             <Download size={15} /> Export CSV
           </button>
         }
       />
-      <div className="loan-ledger-demo-notice" role="note">
-        DEMO DATA: sample accounts only. Total profit shows interest added to loans; expenses are not deducted.
-      </div>
+      {error && <div className="loan-account-load-error" role="alert">
+        <span>Could not load the loan ledger: {error}</span>
+        <button type="button" onClick={() => { setError(null); setLoading(true); setReloadKey(current => current + 1) }}>Retry</button>
+      </div>}
       <section className="loan-ledger-summary" aria-label="Loan ledger totals">
         <article className="loan-ledger-summary__accounts">
           <span className="loan-ledger-summary__icon"><Users size={18} aria-hidden="true" /></span>
-          <div><span>Total accounts</span><strong>{numberFormat.format(rows.length)}</strong><small>Matching the current search</small></div>
+          <div><span>Total accounts</span><strong>{loading ? '—' : numberFormat.format(filteredRows.length)}</strong><small>Matching the current search</small></div>
         </article>
         <article className="loan-ledger-summary__amount">
           <span className="loan-ledger-summary__icon"><HandCoins size={18} aria-hidden="true" /></span>
-          <div><span>Loan amount given</span><strong>{formatLoanCurrency(totals.amount)}</strong><small>Total loan amount</small></div>
+          <div><span>Loan amount given</span><strong>{loading ? '—' : formatLoanCurrency(totals.amount)}</strong><small>Total loan amount</small></div>
         </article>
         <article className="loan-ledger-summary__profit">
           <span className="loan-ledger-summary__icon"><TrendingUp size={18} aria-hidden="true" /></span>
-          <div><span>Total profit (interest)</span><strong>{formatLoanCurrency(totals.interest)}</strong><small>Interest only; costs not deducted</small></div>
+          <div><span>Total profit (interest)</span><strong>{loading ? '—' : formatLoanCurrency(totals.interest)}</strong><small>Interest only; costs not deducted</small></div>
         </article>
         <article className="loan-ledger-summary__paid">
           <span className="loan-ledger-summary__icon"><Banknote size={18} aria-hidden="true" /></span>
-          <div><span>Paid back</span><strong>{formatLoanCurrency(totals.payment)}</strong><small>Payments received</small></div>
+          <div><span>Paid back</span><strong>{loading ? '—' : formatLoanCurrency(totals.payment)}</strong><small>Payments received</small></div>
         </article>
         <article className="loan-ledger-summary__due">
           <span className="loan-ledger-summary__icon"><Clock3 size={18} aria-hidden="true" /></span>
-          <div><span>Still to pay</span><strong>{formatLoanCurrency(totals.due)}</strong><small>Amount left to collect</small></div>
+          <div><span>Still to pay</span><strong>{loading ? '—' : formatLoanCurrency(totals.due)}</strong><small>Amount left to collect</small></div>
         </article>
       </section>
       <section className="loan-table-panel loan-ledger-panel" aria-label="Personal loan ledger">
@@ -93,7 +114,7 @@ export default function LoanLedger() {
               aria-label="Search account number or customer"
             />
           </label>
-          <span>{rows.length} of {demoPersonalLoanLedger.length} accounts</span>
+          <span>{loading ? 'Loading accounts…' : `${filteredRows.length} of ${rows.length} accounts`}</span>
         </div>
         <div className="loan-table-scroll loan-ledger-table-scroll">
           <table className="loan-table loan-ledger-table">
@@ -112,8 +133,8 @@ export default function LoanLedger() {
               </tr>
             </thead>
             <tbody>
-              {rows.map((row, index) => (
-                <tr key={row.accountNo}>
+              {filteredRows.map((row, index) => (
+                <tr key={row.id}>
                   <td>{index + 1}</td>
                   <td><b>{row.accountNo}</b></td>
                   <td className="loan-ledger-customer">{row.customerName}</td>
@@ -125,12 +146,13 @@ export default function LoanLedger() {
                   <td className={row.due ? 'loan-ledger-due' : 'loan-positive'}>{numberFormat.format(row.due)}</td>
                 </tr>
               ))}
-              {!rows.length && <tr><td colSpan={9} className="loan-ledger-empty">No ledger accounts match your search.</td></tr>}
+              {!filteredRows.length && !loading && !error && <tr><td colSpan={9} className="loan-ledger-empty">No ledger accounts match your search.</td></tr>}
+              {loading && <tr><td colSpan={9} className="loan-ledger-empty">Loading accounts…</td></tr>}
             </tbody>
-            {rows.length > 0 && (
+            {filteredRows.length > 0 && (
               <tfoot>
                 <tr>
-                  <th colSpan={3} scope="row">TOTAL FOR {rows.length} ACCOUNTS</th>
+                  <th colSpan={3} scope="row">TOTAL FOR {filteredRows.length} ACCOUNTS</th>
                   <td>Paid: {recoveryRate.toFixed(1)}%</td>
                   <td>{numberFormat.format(totals.amount)}</td>
                   <td>{numberFormat.format(totals.interest)}</td>

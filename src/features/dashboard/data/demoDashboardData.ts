@@ -107,13 +107,9 @@ export const dashboardNavigation: DashboardNavigationItem[] = [
       'HR Dashboard',
       'All Employees',
       'Add Employee',
-      'Offer Letters',
-      'Joining Letters',
       'Attendance',
-      'Leave Management',
       'Salary Management',
       'Salary Slips',
-      'HR Reports',
     ],
   },
   {
@@ -130,7 +126,7 @@ export const dashboardNavigation: DashboardNavigationItem[] = [
     ],
   },
   { label: 'Reports', icon: BarChart3, children: ['Loan Reports', 'Collection Reports', 'Branch and Employee Reports', 'Financial Reports'] },
-  { label: 'Settings', icon: Settings, children: ['Preferences', 'Account settings'] },
+  { label: 'Settings', icon: Settings, children: ['Preferences', 'Account settings', 'Template Engine'] },
   { label: 'Help & Support', icon: Headphones },
 ]
 

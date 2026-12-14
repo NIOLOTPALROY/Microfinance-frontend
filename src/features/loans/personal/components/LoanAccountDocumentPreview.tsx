@@ -1,15 +1,8 @@
 import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { Download, X } from 'lucide-react'
-import type { PersonalLoanApplication } from '../../applications/types'
-import type { PersonalLoanLedgerEntry } from '../data/demoPersonalLoanLedger'
+import type { LoanAccount, LoanAccountSummary, LoanAccountTransaction } from '../services/personalLoanAccountService'
 import { formatLoanCurrency } from '../utils/loanFormatting'
-
-export type LoanAccountTransaction = {
-  id: string
-  date: string
-  amount: number
-}
 
 export type LoanAccountDocumentType =
   | 'repayment-schedule'
@@ -34,25 +27,21 @@ function formatAccountDate(date: string) {
   return dateFormat.format(new Date(`${date}T00:00:00`))
 }
 
-function getAccountStatus(due: number) {
-  return due > 0 ? 'Active' : 'Closed'
-}
-
-function AccountInformation({ account }: { account: PersonalLoanLedgerEntry }) {
+function AccountInformation({ account }: { account: LoanAccountSummary }) {
   return (
     <section className="loan-account-document-section">
       <h2>Borrower and account</h2>
       <dl>
         <div><dt>Borrower name</dt><dd>{account.customerName}</dd></div>
         <div><dt>Loan account number</dt><dd>{account.accountNo}</dd></div>
-        <div><dt>Account status</dt><dd>{getAccountStatus(account.due)}</dd></div>
+        <div><dt>Account status</dt><dd>{account.status}</dd></div>
         <div><dt>Disbursement date</dt><dd>{formatAccountDate(account.loanDate)}</dd></div>
       </dl>
     </section>
   )
 }
 
-function FinancialInformation({ account }: { account: PersonalLoanLedgerEntry }) {
+function FinancialInformation({ account }: { account: LoanAccountSummary }) {
   return (
     <section className="loan-account-document-section">
       <h2>Loan and repayment summary</h2>
@@ -70,121 +59,35 @@ function FinancialInformation({ account }: { account: PersonalLoanLedgerEntry })
 function MissingScheduleNotice() {
   return (
     <div className="loan-account-document-info">
-      No personal loan application was found for this borrower. Link the account to an application to display its repayment terms and due dates.
+      The approved account does not contain a repayment schedule.
     </div>
   )
 }
 
-function getInstallmentDate(
-  firstDate: string,
-  frequency: PersonalLoanApplication['repayment']['frequency'],
-  installmentIndex: number,
-  customIntervalDays?: number,
-  nonWorkingDayAdjustment = 'No adjustment',
-) {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(firstDate)
-  if (!match) return null
-
-  const year = Number(match[1])
-  const month = Number(match[2])
-  const day = Number(match[3])
-  const firstDateValue = new Date(year, month - 1, day)
-  if (
-    firstDateValue.getFullYear() !== year ||
-    firstDateValue.getMonth() !== month - 1 ||
-    firstDateValue.getDate() !== day
-  ) return null
-
-  if (frequency === 'Custom' && (!Number.isInteger(customIntervalDays) || customIntervalDays! < 1)) return null
-  if (frequency === 'Monthly') {
-    const targetMonth = month - 1 + installmentIndex
-    const targetYear = year + Math.floor(targetMonth / 12)
-    const normalizedMonth = targetMonth % 12
-    const lastDayOfMonth = new Date(targetYear, normalizedMonth + 1, 0).getDate()
-    firstDateValue.setFullYear(targetYear, normalizedMonth, Math.min(day, lastDayOfMonth))
-  } else {
-    const daysPerInstallment = frequency === 'Custom'
-      ? customIntervalDays!
-      : frequency === 'Daily' ? 1 : frequency === 'Weekly' ? 7 : frequency === 'Fortnightly' ? 14 : 30
-    firstDateValue.setDate(firstDateValue.getDate() + (daysPerInstallment * installmentIndex))
-  }
-
-  if (nonWorkingDayAdjustment === 'Next working day') {
-    while (firstDateValue.getDay() === 0 || firstDateValue.getDay() === 6) firstDateValue.setDate(firstDateValue.getDate() + 1)
-  } else if (nonWorkingDayAdjustment === 'Previous working day') {
-    while (firstDateValue.getDay() === 0 || firstDateValue.getDay() === 6) firstDateValue.setDate(firstDateValue.getDate() - 1)
-  }
-
-  return `${firstDateValue.getFullYear()}-${String(firstDateValue.getMonth() + 1).padStart(2, '0')}-${String(firstDateValue.getDate()).padStart(2, '0')}`
-}
-
-function getInstallmentAmounts(application: PersonalLoanApplication) {
-  const count = application.repayment.numberOfInstalments
-  const rawTotal = application.interest.estimatedTotalRepayment
-  if (!Number.isInteger(count) || count < 1 || !Number.isFinite(rawTotal) || rawTotal < 0) return []
-
-  const total = Math.round(rawTotal)
-  const exactAmount = total / count
-  let standardAmount = application.repayment.roundingMethod === 'Round up'
-    ? Math.ceil(exactAmount)
-    : application.repayment.roundingMethod === 'Round down'
-      ? Math.floor(exactAmount)
-      : Math.round(exactAmount)
-
-  if (count > 1 && standardAmount * (count - 1) > total) standardAmount = Math.floor(exactAmount)
-
-  let remainingBalance = total
-  return Array.from({ length: count }, (_, index) => {
-    const amount = index === count - 1 ? remainingBalance : Math.min(standardAmount, remainingBalance)
-    remainingBalance -= amount
-    return {
-      number: index + 1,
-      date: getInstallmentDate(
-        application.repayment.firstRepaymentDate,
-        application.repayment.frequency,
-        index,
-        application.repayment.customIntervalDays,
-        application.repayment.nonWorkingDayAdjustment,
-      ),
-      amount,
-      balance: remainingBalance,
-    }
-  })
-}
-
-function RepaymentSchedule({ application }: { application?: PersonalLoanApplication }) {
-  if (!application) return <MissingScheduleNotice />
-
-  const installments = getInstallmentAmounts(application)
-  if (!installments.length) return <MissingScheduleNotice />
+function RepaymentSchedule({ account }: { account: LoanAccount }) {
+  if (!account.schedule.length) return <MissingScheduleNotice />
 
   return (
     <>
       <p className="loan-account-document-muted">
-        {installments.length} instalments · Amounts based on the latest application estimate.
+        {account.schedule.length} instalments · Amounts from the approved account schedule.
       </p>
       <table className="loan-account-document-table">
         <thead>
-          <tr><th>Serial no.</th><th>Due date</th><th>Instalment amount</th><th>Balance after payment</th></tr>
+          <tr><th>Serial no.</th><th>Due date</th><th>Instalment amount</th><th>Paid</th><th>Status</th></tr>
         </thead>
         <tbody>
-          {installments.map(installment => (
-            <tr key={installment.number}>
-              <td>{installment.number}</td>
-              <td>
-                {installment.date ? formatAccountDate(installment.date) : 'Not specified'}
-              </td>
+          {account.schedule.map(installment => (
+            <tr key={installment.installmentNumber}>
+              <td>{installment.installmentNumber}</td>
+              <td>{formatAccountDate(installment.dueDate)}</td>
               <td>{formatLoanCurrency(installment.amount)}</td>
-              <td>{formatLoanCurrency(installment.balance)}</td>
+              <td>{formatLoanCurrency(installment.paidAmount)}</td>
+              <td>{installment.status}</td>
             </tr>
           ))}
         </tbody>
       </table>
-      {application.repayment.frequency === 'Custom' && !application.repayment.customIntervalDays && (
-        <p className="loan-account-document-muted">
-          Only the first due date is saved for a custom schedule; later due dates must be entered in the approved schedule.
-        </p>
-      )}
     </>
   )
 }
@@ -217,14 +120,16 @@ function TransactionHistory({ transactions }: { transactions: LoanAccountTransac
 
   return (
     <table className="loan-account-document-table">
-      <thead><tr><th>Date</th><th>Transaction ID</th><th>Amount</th><th>Record type</th></tr></thead>
+      <thead><tr><th>Date</th><th>Transaction ID</th><th>Amount</th><th>Method</th><th>Reference</th><th>Received by</th></tr></thead>
       <tbody>
         {transactions.map(transaction => (
           <tr key={transaction.id}>
             <td>{formatAccountDate(transaction.date)}</td>
             <td>{transaction.id}</td>
             <td>{formatLoanCurrency(transaction.amount)}</td>
-            <td>Session-only demo repayment</td>
+            <td>{transaction.paymentMethod}</td>
+            <td>{transaction.reference || '—'}</td>
+            <td>{transaction.receivedBy}</td>
           </tr>
         ))}
       </tbody>
@@ -234,12 +139,10 @@ function TransactionHistory({ transactions }: { transactions: LoanAccountTransac
 
 function DocumentContents({
   account,
-  application,
   transactions,
   documentType,
 }: {
-  account: PersonalLoanLedgerEntry
-  application?: PersonalLoanApplication
+  account: LoanAccount
   transactions: LoanAccountTransaction[]
   documentType: LoanAccountDocumentType
 }) {
@@ -251,10 +154,10 @@ function DocumentContents({
           <FinancialInformation account={account} />
           <section className="loan-account-document-section">
             <h2>Installment schedule</h2>
-            <RepaymentSchedule application={application} />
+            <RepaymentSchedule account={account} />
           </section>
           <section className="loan-account-document-section">
-            <h2>Recorded session activity</h2>
+            <h2>Repayment history</h2>
             <TransactionHistory transactions={transactions} />
           </section>
         </>
@@ -365,13 +268,11 @@ function DocumentContents({
 
 export default function LoanAccountDocumentPreview({
   account,
-  application,
   transactions,
   documentType,
   onClose,
 }: {
-  account: PersonalLoanLedgerEntry
-  application?: PersonalLoanApplication
+  account: LoanAccount
   transactions: LoanAccountTransaction[]
   documentType: LoanAccountDocumentType
   onClose: () => void
@@ -432,15 +333,15 @@ export default function LoanAccountDocumentPreview({
           </div>
           <div className="loan-account-document-heading">
             <div>
-              <span>LOAN RECORD · {getAccountStatus(account.due).toUpperCase()}</span>
+              <span>LOAN RECORD · {account.status.toUpperCase()}</span>
               <h1>{title}</h1>
             </div>
             <p>Prepared {preparedDate}</p>
           </div>
-          <DocumentContents account={account} application={application} transactions={transactions} documentType={documentType} />
+          <DocumentContents account={account} transactions={transactions} documentType={documentType} />
           <footer>
             <strong>AM DOOR TO DOOR MICRO FOUNDATION</strong>
-            <span>Confidential account information · Generated from the current demo record</span>
+            <span>Confidential account information · Generated from the approved account record</span>
           </footer>
         </article>
       </section>

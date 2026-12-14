@@ -5,6 +5,9 @@ export type LoanApplicationStatus =
   | 'Pending Verification'
   | 'Pending Approval'
   | 'Approved'
+  | 'Pending Disbursement'
+  | 'Disbursed'
+  | 'Disbursement Rejected'
   | 'Rejected'
   | 'Returned for Correction'
 
@@ -33,6 +36,27 @@ type WorkflowFields = {
   assignedApprover: string
   internalNotes: string[]
   activity: LoanApplicationActivity[]
+  applicationDecision?: 'Accepted' | 'Rejected' | null
+  applicationDecisionByName?: string | null
+  applicationDecisionAt?: string | null
+  applicationDecisionNote?: string | null
+  disbursementDecision?: 'Approved' | 'Rejected' | null
+  disbursementDecisionByName?: string | null
+  disbursementDecisionAt?: string | null
+  disbursementDecisionNote?: string | null
+  disbursementProofStatus?: 'Pending Upload' | 'Uploaded' | null
+}
+
+export type LoanDisbursementProof = {
+  id: string
+  fileName: string
+  contentType: 'image/jpeg' | 'image/png' | 'image/webp'
+  fileSize: number
+  status: 'Uploaded'
+  uploadedByName: string
+  uploadedAt: string
+  downloadUrl: string
+  expiresIn: number
 }
 
 export type PersonalLoanApplicationDraft = {

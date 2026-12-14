@@ -6,7 +6,7 @@ import personalLoanApplicationService, { type LoanOfficer } from '../../applicat
 import { LoanPageHeader } from '../components/LoanPageHeader'
 import { calculateLoan, type InterestMethod, type RepaymentFrequency } from '../utils/loanCalculations'
 import { formatLoanCurrency } from '../utils/loanFormatting'
-import type { LoanApplicationStatus, LoanDocument, PersonalLoanApplicationDraft } from '../../applications/types'
+import type { LoanApplicationStatus, LoanDocument, PersonalLoanApplication, PersonalLoanApplicationDraft } from '../../applications/types'
 
 const steps = ['Member', 'Loan details', 'Interest', 'Repayment', 'Guarantor', 'Documents', 'Summary']
 const stepDescriptions = [
@@ -20,6 +20,7 @@ const stepDescriptions = [
 ]
 
 type Props = {
+  initialApplication?: PersonalLoanApplication
   onCreateApplication: (
     draft: PersonalLoanApplicationDraft,
     status: Extract<LoanApplicationStatus, 'Draft' | 'Pending Verification'>,
@@ -222,7 +223,33 @@ function formatInstalmentPrincipal(value: number) {
   }).format(value)
 }
 
-export default function NewLoanApplication({ onCreateApplication }: Props) {
+function getInitialFormValues(application?: PersonalLoanApplication): Record<string, string> {
+  if (!application) return {}
+  return {
+    member_name: application.applicantName,
+    mobile_number: application.mobileNumber,
+    branch: application.branch,
+    registration_date: application.member.registrationDate,
+    kyc_status: application.member.kycStatus,
+    member_address: application.member.address,
+    loan_product: application.loan.product,
+    loan_purpose: application.purpose,
+    loan_officer: application.assignedEmployee,
+    remarks: application.loan.remarks,
+    processing_fee: String(application.interest.processingFee),
+    insurance_charge: String(application.interest.insuranceCharge),
+    other_charges: String(application.interest.otherCharges),
+    instalment_rounding_method: application.repayment.roundingMethod,
+    non_working_day_adjustment: application.repayment.nonWorkingDayAdjustment,
+    guarantor_name: application.guarantor.name,
+    relationship: application.guarantor.relationship,
+    guarantor_mobile_number: application.guarantor.mobileNumber,
+    address: application.guarantor.address,
+    identity_verification_status: application.guarantor.identityVerificationStatus,
+  }
+}
+
+export default function NewLoanApplication({ initialApplication, onCreateApplication }: Props) {
   const [step, setStep] = useState(0)
   const [memberSearchState, setMemberSearchState] = useState<{
     query: string
@@ -232,9 +259,11 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
     error: string
   } | null>(null)
   const [memberSearchLoading, setMemberSearchLoading] = useState(true)
-  const [memberSearch, setMemberSearch] = useState('')
+  const [memberSearch, setMemberSearch] = useState(
+    initialApplication ? `${initialApplication.memberId} — ${initialApplication.applicantName}` : '',
+  )
   const [memberListPage, setMemberListPage] = useState(1)
-  const [selectedMemberId, setSelectedMemberId] = useState('')
+  const [selectedMemberId, setSelectedMemberId] = useState(initialApplication?.memberRecordId ?? '')
   const [selectedMember, setSelectedMember] = useState<MemberRecord | null>(null)
   const [selectedMemberLoading, setSelectedMemberLoading] = useState(false)
   const [selectedMemberError, setSelectedMemberError] = useState('')
@@ -243,25 +272,29 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
   const [loanOfficersError, setLoanOfficersError] = useState('')
   const [memberPhoto, setMemberPhoto] = useState<{ memberId: string; url: string } | null>(null)
   const [memberPhotoError, setMemberPhotoError] = useState<{ memberId: string; message: string } | null>(null)
-  const [amountInput, setAmountInput] = useState('0')
-  const [durationInput, setDurationInput] = useState('0')
-  const [rateInput, setRateInput] = useState('0')
-  const [applicationDate, setApplicationDate] = useState(getTodayDate)
-  const [penaltyAmountInput, setPenaltyAmountInput] = useState('0')
-  const [gracePeriodDaysInput, setGracePeriodDaysInput] = useState('0')
-  const [method, setMethod] = useState<InterestMethod>('Flat')
-  const [frequency, setFrequency] = useState<RepaymentFrequency>('Daily')
-  const [customIntervalDaysInput, setCustomIntervalDaysInput] = useState('1')
+  const [amountInput, setAmountInput] = useState(String(initialApplication?.requestedAmount ?? 0))
+  const [durationInput, setDurationInput] = useState(String(initialApplication?.loan.duration ?? 0))
+  const [rateInput, setRateInput] = useState(String(initialApplication?.interest.annualRate ?? 0))
+  const [applicationDate, setApplicationDate] = useState(initialApplication?.applicationDate ?? getTodayDate())
+  const [penaltyAmountInput, setPenaltyAmountInput] = useState(String(initialApplication?.interest.penaltyAmount ?? 0))
+  const [gracePeriodDaysInput, setGracePeriodDaysInput] = useState(
+    initialApplication?.repayment.gracePeriod.match(/\d+/)?.[0] ?? '0',
+  )
+  const [method, setMethod] = useState<InterestMethod>(initialApplication?.interest.method ?? 'Flat')
+  const [frequency, setFrequency] = useState<RepaymentFrequency>(initialApplication?.repayment.frequency ?? 'Daily')
+  const [customIntervalDaysInput, setCustomIntervalDaysInput] = useState(
+    String(initialApplication?.repayment.customIntervalDays ?? 1),
+  )
   const [errors, setErrors] = useState<string[]>([])
   const [message, setMessage] = useState('')
-  const [formValues, setFormValues] = useState<Record<string, string>>({})
-  const [documents, setDocuments] = useState<LoanDocument[]>([])
+  const [formValues, setFormValues] = useState<Record<string, string>>(() => getInitialFormValues(initialApplication))
+  const [documents, setDocuments] = useState<LoanDocument[]>(initialApplication?.documents ?? [])
   const [memberDocumentState, setMemberDocumentState] = useState<{
     memberId: string
     documentSetKey: string
     urls: Record<string, { url?: string; error?: string }>
   } | null>(null)
-  const [draftApplicationId, setDraftApplicationId] = useState<string | undefined>()
+  const [draftApplicationId, setDraftApplicationId] = useState<string | undefined>(initialApplication?.id)
   const [submissionComplete, setSubmissionComplete] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
   const member = selectedMember?.id === selectedMemberId ? selectedMember : null
@@ -666,7 +699,7 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
 
   function field(label: string, value: string) {
     const name = label.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '')
-    return <label key={label}>{label}<input name={name} defaultValue={value} /></label>
+    return <label key={label}>{label}<input name={name} defaultValue={formValue(name, value)} /></label>
   }
 
   const totalFees = processingFee + insuranceCharge + otherCharges
@@ -721,9 +754,10 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
   return (
     <>
       <LoanPageHeader
-        eyebrow="NEW CREDIT REQUEST"
-        title="Personal loan application"
-        description="Complete all required details before submitting for approval."
+        title={initialApplication ? 'Correct personal loan application' : 'Personal loan application'}
+        description={initialApplication
+          ? 'Update the requested details and resubmit this returned application for verification.'
+          : 'Complete all required details before submitting for approval.'}
       />
       <form className="loan-wizard" onChange={captureFormChange} onSubmit={submitApplication}>
         <nav className="loan-stepper" aria-label="Application progress">
@@ -740,6 +774,12 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
           ))}
         </nav>
         <div className="loan-form-card">
+          {initialApplication && (
+            <div className="loan-validation" role="note">
+              <strong>{initialApplication.id} was returned for correction.</strong>
+              {initialApplication.internalNotes.map((note, index) => <span key={`${note}-${index}`}>{note}</span>)}
+            </div>
+          )}
           {errors.length > 0 && <div className="loan-validation" role="alert">{errors.map(error => <span key={error}>{error}</span>)}</div>}
           {message && <div className="loan-validation loan-validation--success" role="status">{message}</div>}
           <div className="loan-form-section-head">
@@ -874,7 +914,7 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
               <section className="loan-details-section">
                 <h3>Loan Information</h3>
                 <div className="loan-form-grid">
-                  <label>Loan Product<select name="loan_product"><option>Micro Personal Loan</option><option>Quick Personal Loan</option><option>Emergency Loan</option></select></label>
+                  <label>Loan Product<select name="loan_product" defaultValue={formValue('loan_product', 'Micro Personal Loan')}><option>Micro Personal Loan</option><option>Quick Personal Loan</option><option>Emergency Loan</option></select></label>
                   {field('Loan Purpose', 'Working capital')}
                 </div>
               </section>
@@ -907,7 +947,7 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
                 <h3>Additional Details</h3>
                 <div className="loan-form-grid">
                   <label>Application Date<input name="application_date" type="date" value={applicationDate} onChange={event => setApplicationDate(event.target.value)} /></label>
-                  <label>Loan Officer<select name="loan_officer" defaultValue="Admin">
+                  <label>Loan Officer<select name="loan_officer" defaultValue={formValue('loan_officer', 'Admin')}>
                     <option value="Admin">Admin (default)</option>
                     {loanOfficers.map(officer => <option key={officer.id} value={officer.name}>{officer.name}</option>)}
                   </select></label>
@@ -930,9 +970,9 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
                 <div className="loan-form-grid">
                   <label>Interest Method<select name="interest_method" value={method} onChange={event => setMethod(event.target.value as InterestMethod)}><option>Flat</option><option>Reducing Balance</option></select></label>
                   <label>Annual Interest Rate (%)<input name="annual_interest_rate" type="number" min="0" step="0.01" value={rateInput} onChange={event => setRateInput(event.target.value)} /></label>
-                  <label>Processing Fee (₹)<input name="processing_fee" type="number" min="0" step="0.01" defaultValue="0" /></label>
-                  <label>Insurance Charge (₹)<input name="insurance_charge" type="number" min="0" step="0.01" defaultValue="0" /></label>
-                  <label className="loan-span-2">Other Charges (₹)<input name="other_charges" type="number" min="0" step="0.01" defaultValue="0" /></label>
+                  <label>Processing Fee (₹)<input name="processing_fee" type="number" min="0" step="0.01" defaultValue={formValue('processing_fee', '0')} /></label>
+                  <label>Insurance Charge (₹)<input name="insurance_charge" type="number" min="0" step="0.01" defaultValue={formValue('insurance_charge', '0')} /></label>
+                  <label className="loan-span-2">Other Charges (₹)<input name="other_charges" type="number" min="0" step="0.01" defaultValue={formValue('other_charges', '0')} /></label>
                   <label className="loan-span-2">Penalty amount per overdue period (₹)
                     <input name="penalty_amount" type="number" min="0" step="0.01" value={penaltyAmountInput} onChange={event => setPenaltyAmountInput(event.target.value)} />
                     <small>Charged once for each full {getPenaltyPeriodLabel(frequency, customIntervalDays)} elapsed after an instalment's grace period.</small>
@@ -965,8 +1005,8 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
                 <div className="loan-form-grid">
                   <label>First Repayment Date<input type="date" name="first_repayment_date" value={firstRepaymentDate} readOnly /><small>Automatically calculated from the application date and collection frequency.</small></label>
                   <label>Grace Period (days)<input name="grace_period" type="number" min="0" step="1" value={gracePeriodDaysInput} onChange={event => setGracePeriodDaysInput(event.target.value)} /></label>
-                  <label>Non-working Day Adjustment<select name="non_working_day_adjustment" defaultValue="No adjustment"><option>No adjustment</option><option>Next working day</option><option>Previous working day</option></select></label>
-                  <label>Instalment Rounding Method<select name="instalment_rounding_method"><option>Nearest rupee</option><option>Round up</option><option>Round down</option></select></label>
+                  <label>Non-working Day Adjustment<select name="non_working_day_adjustment" defaultValue={formValue('non_working_day_adjustment', 'No adjustment')}><option>No adjustment</option><option>Next working day</option><option>Previous working day</option></select></label>
+                  <label>Instalment Rounding Method<select name="instalment_rounding_method" defaultValue={formValue('instalment_rounding_method', 'Nearest rupee')}><option>Nearest rupee</option><option>Round up</option><option>Round down</option></select></label>
                 </div>
               </section>
               <aside className="loan-schedule-preview">
@@ -992,10 +1032,10 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
                 </header>
                 <div className="loan-form-grid">
                   {field('Guarantor Name', '')}
-                  <label>Relationship<select name="relationship"><option value="">Select relationship</option><option>Spouse</option><option>Parent</option><option>Sibling</option><option>Friend</option></select></label>
+                  <label>Relationship<select name="relationship" defaultValue={formValue('relationship', '')}><option value="">Select relationship</option><option>Spouse</option><option>Parent</option><option>Sibling</option><option>Friend</option></select></label>
                   {field('Guarantor Mobile Number', '')}
                   {field('Address', '')}
-                  <label>Identity Verification Status<select name="identity_verification_status"><option>Pending</option><option>Verified</option></select></label>
+                  <label>Identity Verification Status<select name="identity_verification_status" defaultValue={formValue('identity_verification_status', 'Pending')}><option>Pending</option><option>Verified</option></select></label>
                   <label className="loan-span-2">Additional Guarantor Documents<input name="supporting_documents" type="file" multiple /></label>
                 </div>
               </section>
@@ -1143,8 +1183,8 @@ export default function NewLoanApplication({ onCreateApplication }: Props) {
             <button type="button" className="loan-secondary" disabled={step === 0} onClick={previous}><ArrowLeft size={15} /> Previous</button>
             {step === 6 ? (
               <div>
-                <button type="button" className="loan-secondary" disabled={isSaving || submissionComplete} onClick={() => void saveApplication('Draft')}>{isSaving ? 'Saving…' : 'Save as Draft'}</button>
-                <button type="submit" className="loan-primary" disabled={isSaving || submissionComplete}>{isSaving ? 'Submitting…' : 'Submit Application'}</button>
+                {!initialApplication && <button type="button" className="loan-secondary" disabled={isSaving || submissionComplete} onClick={() => void saveApplication('Draft')}>{isSaving ? 'Saving…' : 'Save as Draft'}</button>}
+                <button type="submit" className="loan-primary" disabled={isSaving || submissionComplete}>{isSaving ? 'Submitting…' : initialApplication ? 'Resubmit for Verification' : 'Submit Application'}</button>
               </div>
             ) : (
               <button type="button" className="loan-primary" onClick={next}>Next Step <ArrowRight size={15} /></button>
