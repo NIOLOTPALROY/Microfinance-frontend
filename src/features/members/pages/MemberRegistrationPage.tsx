@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type HTMLInputTypeAttribute, type InputHTMLAttributes } from 'react'
-import { ArrowLeft, FileText } from 'lucide-react'
+import { ArrowLeft, FileText, Users } from 'lucide-react'
 import memberService, { type MemberBranch, type MemberRegistrationAgent } from '../services/memberService'
 import type { MemberRecord } from '../types'
 import '../styles/member-registration.css'

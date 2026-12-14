@@ -205,8 +205,6 @@ export default function LoanApplicationsModule({
     }
   }
 
-  const isWorkflowView = selectedView === 'verification' || selectedView === 'approval' || selectedView === 'disbursement'
-
   return (
     <div className="loan-applications-module">
       <LoanPageHeader

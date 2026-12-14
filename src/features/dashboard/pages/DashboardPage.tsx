@@ -81,12 +81,9 @@ const groupLoanItems = new Set([
 const loanApplicationItems = new Set([
   'Personal Loan Applications',
   'Group Loan Applications',
-<<<<<<< HEAD
   'Pending Verification',
   'Pending Approval',
   'Loan Disbursement',
-=======
->>>>>>> upstream/main
 ])
 const employeeManagementItems = new Set([
   'HR Dashboard',
@@ -138,6 +135,7 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
   const [theme, setTheme] = useState<DashboardTheme>('light')
   const [notice, setNotice] = useState<DashboardNotice | null>(null)
   const [members, setMembers] = useState<MemberSearchResult[]>([])
+  const [membersLoaded, setMembersLoaded] = useState(false)
   const [memberPage, setMemberPage] = useState(1)
   const [memberTotal, setMemberTotal] = useState(0)
   const [memberTotalPages, setMemberTotalPages] = useState(0)
@@ -153,6 +151,7 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
   const [memberBeingEdited, setMemberBeingEdited] = useState<MemberRecord | null>(null)
   const [memberFeedback, setMemberFeedback] = useState<string | null>(null)
   const [loanApplications, setLoanApplications] = useState<LoanApplication[]>([])
+  const [loanApplicationsLoaded, setLoanApplicationsLoaded] = useState(false)
   const [loanApplicationsLoading, setLoanApplicationsLoading] = useState(false)
   const [loanApplicationsError, setLoanApplicationsError] = useState<string | null>(null)
   const [applicationBeingCorrected, setApplicationBeingCorrected] = useState<PersonalLoanApplication | null>(null)
@@ -161,6 +160,9 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
   const isMemberModuleActive = activeItem === 'View Member'
     || activeItem === 'Register Member'
     || Boolean(memberBeingEdited)
+  const isMembersLoading = membersLoading || (isMemberModuleActive && !membersLoaded)
+  const isLoanApplicationsLoading = loanApplicationsLoading
+    || (loanApplicationItems.has(activeItem) && !loanApplicationsLoaded)
   const loadMembers = useCallback(async (page: number, signal?: AbortSignal) => {
     setMembersLoading(true)
     setMembersError(null)
@@ -169,9 +171,11 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
       setMembers(result.members)
       setMemberTotal(result.total)
       setMemberTotalPages(result.totalPages)
+      setMembersLoaded(true)
     } catch (error) {
       if (!signal?.aborted) {
         setMembersError(error instanceof Error ? error.message : 'Could not load members.')
+        setMembersLoaded(true)
       }
     } finally {
       if (!signal?.aborted) setMembersLoading(false)
@@ -187,10 +191,12 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
           ...current.filter(application => application.loanType !== 'Personal'),
           ...personalApplications,
         ])
+        setLoanApplicationsLoaded(true)
       }
     } catch (error) {
       if (!signal?.aborted) {
         setLoanApplicationsError(error instanceof Error ? error.message : 'Could not load personal loan applications.')
+        setLoanApplicationsLoaded(true)
       }
     } finally {
       if (!signal?.aborted) setLoanApplicationsLoading(false)
@@ -226,16 +232,51 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
   useEffect(() => {
     if (!isMemberModuleActive) return
     const controller = new AbortController()
-    void loadMembers(memberPage, controller.signal)
+    void memberService.listMembers(memberPage, 20, controller.signal)
+      .then((result) => {
+        if (controller.signal.aborted) return
+        setMembers(result.members)
+        setMemberTotal(result.total)
+        setMemberTotalPages(result.totalPages)
+        setMembersLoaded(true)
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) {
+          setMembersError(error instanceof Error ? error.message : 'Could not load members.')
+          setMembersLoaded(true)
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setMembersLoading(false)
+      })
     return () => controller.abort()
-  }, [isMemberModuleActive, loadMembers, memberPage])
+  }, [isMemberModuleActive, memberPage])
 
   useEffect(() => {
     if (!loanApplicationItems.has(activeItem)) return
     const controller = new AbortController()
-    void loadPersonalLoanApplications(controller.signal)
+    void personalLoanApplicationService.list(controller.signal)
+      .then((personalApplications) => {
+        if (controller.signal.aborted) return
+        setLoanApplications(current => [
+          ...current.filter(application => application.loanType !== 'Personal'),
+          ...personalApplications,
+        ])
+        setLoanApplicationsLoaded(true)
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) {
+          setLoanApplicationsError(
+            error instanceof Error ? error.message : 'Could not load personal loan applications.',
+          )
+          setLoanApplicationsLoaded(true)
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoanApplicationsLoading(false)
+      })
     return () => controller.abort()
-  }, [activeItem, loadPersonalLoanApplications])
+  }, [activeItem])
 
   useEffect(() => {
     if (!canListBranches) return
@@ -496,7 +537,6 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
     return application.id
   }
 
-<<<<<<< HEAD
   function updateLoanApplication(updatedApplication: LoanApplication) {
     setLoanApplications((current) => current.map((application) => (
       application.id === updatedApplication.id ? updatedApplication : application
@@ -508,8 +548,6 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
     selectDashboardItem('New Loan Application')
   }
 
-=======
->>>>>>> upstream/main
   function handleSelectBranch(branch: string) {
     setSelectedBranch(branch)
   }
@@ -587,18 +625,14 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
             <LoanApplicationsModule
               activeView={activeItem}
               applications={loanApplications}
-              isLoading={loanApplicationsLoading}
+              isLoading={isLoanApplicationsLoading}
               loadError={loanApplicationsError}
               onRetry={() => void loadPersonalLoanApplications()}
-<<<<<<< HEAD
               onUpdate={updateLoanApplication}
               onEditApplication={editPersonalLoanApplication}
               onViewChange={(view) => {
                 selectDashboardItem(view)
               }}
-=======
-              onViewChange={selectDashboardItem}
->>>>>>> upstream/main
             />
           </div>
         ) : groupLoanItems.has(activeItem) ? (
@@ -628,12 +662,15 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
                 totalPages={memberTotalPages}
                 feedback={memberFeedback}
                 error={membersError}
-                isLoading={membersLoading}
+                isLoading={isMembersLoading}
                 canDelete={currentUser.roles.includes('admin')}
                 onClearFeedback={() => setMemberFeedback(null)}
                 onEdit={editMember}
                 onDelete={deleteMember}
-                onPageChange={setMemberPage}
+                onPageChange={(nextPage) => {
+                  setMembersLoading(true)
+                  setMemberPage(nextPage)
+                }}
                 onRegister={() => navigateTo('Register Member')}
               />
             ) : (
