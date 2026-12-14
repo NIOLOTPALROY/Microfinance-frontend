@@ -244,7 +244,12 @@ export default function LoanApplicationsModule({
 
       <section className="loan-application-list">
         <header className="loan-application-list__heading">
-          <div><h2>{views.find(view => view.key === selectedView)?.label}</h2><p>{isWorkflowView ? 'Applications progress between views when their workflow status changes.' : 'Saved records from the existing loan application forms.'}</p></div>
+          <div>
+            <h2>{views.find(view => view.key === selectedView)?.label}</h2>
+            <p>{selectedView === 'personal'
+              ? 'Saved records from the existing personal loan application form.'
+              : 'Submitted records from the group loan application form for this session.'}</p>
+          </div>
         </header>
         <div className="loan-application-filters">
           <label className="loan-application-search"><Search size={16} /><input value={query} onChange={event => { setQuery(event.target.value); setPage(1) }} placeholder="Search application ID, applicant, member or group" /></label>

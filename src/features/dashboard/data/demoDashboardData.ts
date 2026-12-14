@@ -80,8 +80,7 @@ export const dashboardNavigation: DashboardNavigationItem[] = [
       'Group Loan Calculator',
     ],
   },
-  { label: 'Loan Applications', icon: ClipboardList, children: ['Personal Loan Applications', 'Group Loan Applications', 'Pending Verification', 'Pending Approval'] },
-  { label: 'Loan Approval', icon: CheckCircle, children: ['Pending approvals', 'Approval history'] },
+  { label: 'Loan Applications', icon: ClipboardList, children: ['Personal Loan Applications', 'Group Loan Applications'] },
   { label: 'Loan Disbursement', icon: CircleDollarSign },
   {
     label: 'EMI Collection',

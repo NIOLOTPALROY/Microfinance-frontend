@@ -81,9 +81,12 @@ const groupLoanItems = new Set([
 const loanApplicationItems = new Set([
   'Personal Loan Applications',
   'Group Loan Applications',
+<<<<<<< HEAD
   'Pending Verification',
   'Pending Approval',
   'Loan Disbursement',
+=======
+>>>>>>> upstream/main
 ])
 const employeeManagementItems = new Set([
   'HR Dashboard',
@@ -493,6 +496,7 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
     return application.id
   }
 
+<<<<<<< HEAD
   function updateLoanApplication(updatedApplication: LoanApplication) {
     setLoanApplications((current) => current.map((application) => (
       application.id === updatedApplication.id ? updatedApplication : application
@@ -504,6 +508,8 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
     selectDashboardItem('New Loan Application')
   }
 
+=======
+>>>>>>> upstream/main
   function handleSelectBranch(branch: string) {
     setSelectedBranch(branch)
   }
@@ -584,11 +590,15 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
               isLoading={loanApplicationsLoading}
               loadError={loanApplicationsError}
               onRetry={() => void loadPersonalLoanApplications()}
+<<<<<<< HEAD
               onUpdate={updateLoanApplication}
               onEditApplication={editPersonalLoanApplication}
               onViewChange={(view) => {
                 selectDashboardItem(view)
               }}
+=======
+              onViewChange={selectDashboardItem}
+>>>>>>> upstream/main
             />
           </div>
         ) : groupLoanItems.has(activeItem) ? (

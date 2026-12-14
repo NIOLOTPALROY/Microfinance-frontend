@@ -479,12 +479,16 @@ function MemberRegistrationPage({
         <span className="member-registration__required">* Required fields</span>
       </div>
 
-      <form
-        key={formResetVersion}
-        className="member-registration__form"
-        onSubmit={handleSubmit}
-        onReset={() => setSelectedRegistrationAgentId(initialRegistrationAgentId)}
-      >
+      <section className="member-registration__hero" aria-label="Member registration">
+        <span className="member-registration__hero-icon" aria-hidden="true"><Users size={24} /></span>
+        <div>
+          <span>MEMBER MANAGEMENT</span>
+          <h1>{initialMember ? 'Update member profile' : 'Register a member'}</h1>
+          <p>Complete member details and supporting documents in one place.</p>
+        </div>
+      </section>
+
+      <form key={formResetVersion} className="member-registration__form" onSubmit={handleSubmit}>
         <section className="member-form-section member-form-section--office">
           <div className="member-form-section__heading">
             <span>00</span>

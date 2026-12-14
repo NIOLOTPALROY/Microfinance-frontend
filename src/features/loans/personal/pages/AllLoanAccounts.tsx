@@ -135,6 +135,7 @@ export default function AllLoanAccounts() {
   return (
     <div className="loan-accounts-page">
       <LoanPageHeader
+        eyebrow="ACCOUNT PORTFOLIO"
         title="All Loan Accounts"
         description="A clear view of member accounts, disbursements, repayments and outstanding balances."
         action={

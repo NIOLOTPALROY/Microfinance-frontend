@@ -754,10 +754,16 @@ export default function NewLoanApplication({ initialApplication, onCreateApplica
   return (
     <>
       <LoanPageHeader
+<<<<<<< HEAD
         title={initialApplication ? 'Correct personal loan application' : 'Personal loan application'}
         description={initialApplication
           ? 'Update the requested details and resubmit this returned application for verification.'
           : 'Complete all required details before submitting for approval.'}
+=======
+        eyebrow="NEW CREDIT REQUEST"
+        title="Personal loan application"
+        description="Complete all required details before submitting for approval."
+>>>>>>> upstream/main
       />
       <form className="loan-wizard" onChange={captureFormChange} onSubmit={submitApplication}>
         <nav className="loan-stepper" aria-label="Application progress">
