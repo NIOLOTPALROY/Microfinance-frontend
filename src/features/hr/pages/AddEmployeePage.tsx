@@ -127,7 +127,7 @@ export default function AddEmployeePage({
           <label>Mobile number<input name="mobileNumber" type="tel" defaultValue={initialEmployee?.mobileNumber ?? ''} required autoComplete="tel" maxLength={20} /></label>
           <label>Email<input name="email" type="email" defaultValue={initialEmployee?.email ?? ''} required autoComplete="email" maxLength={255} /></label>
           <label>Emergency contact<input name="emergencyContact" type="tel" defaultValue={initialEmployee?.emergencyContact ?? ''} maxLength={20} /></label>
-          {!initialEmployee && <label>Initial password<input name="password" type="password" required minLength={12} maxLength={128} autoComplete="new-password" /><small>At least 12 characters. Share it securely with the employee.</small></label>}
+          {!initialEmployee && <label>Initial password<input name="password" type="password" required minLength={4} maxLength={6} autoComplete="new-password" /><small>Use 4 to 6 characters. Share it securely with the employee.</small></label>}
           {initialEmployee && <label>Reset password<input name="password" type="password" minLength={12} maxLength={128} autoComplete="new-password" /><small>Leave blank to keep the current password.</small></label>}
         </FormSection>
 
