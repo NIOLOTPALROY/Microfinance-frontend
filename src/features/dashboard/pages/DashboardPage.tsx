@@ -13,7 +13,7 @@ import PersonalLoansPage from '../../loans/personal/pages/PersonalLoansPage'
 import GroupLoansPage from '../../loans/group/pages/GroupLoansPage'
 import LoanApplicationsModule from '../../loans/applications/pages/LoanApplicationsModule'
 import EmployeeManagementPage from '../../hr/pages/EmployeeManagementPage'
-import TemplateEnginePage from '../../hr/pages/TemplateEnginePage'
+const TemplateEnginePage = lazy(() => import('../../hr/pages/TemplateEnginePage'))
 import BranchManagementPage from '../../branches/pages/BranchManagementPage'
 import { allReports, reportCategories } from '../../reports/constants/reportList'
 import LoadingSkeleton from '../../reports/components/LoadingSkeleton'
@@ -611,7 +611,7 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
         ) : templateEngineItems.has(activeItem) ? (
           <div className="micro-content micro-content--hr" id="hr-template-engine">
             {currentUser.roles.includes('admin')
-              ? <TemplateEnginePage />
+              ? <Suspense fallback={<div role="status">Loading template editor…</div>}><TemplateEnginePage /></Suspense>
               : <main className="hr-page"><div className="hr-form-error" role="alert">Template Engine is available to administrators only.</div></main>}
           </div>
         ) : branchManagementItems.has(activeItem) ? (
