@@ -1,9 +1,11 @@
 import { useEffect, useState, type ChangeEvent } from 'react'
 import { FileText, Info, LoaderCircle, Upload } from 'lucide-react'
 import hrTemplateService, {
+  type HrTemplatePlacement,
   type HrTemplateRecord,
   type HrTemplateType,
 } from '../services/hrTemplateService'
+import HrTemplateEditor from './HrTemplateEditor'
 import '../styles/hr-template-engine.css'
 
 const templateTypes: Array<{ type: HrTemplateType; title: string; description: string }> = [
@@ -11,13 +13,11 @@ const templateTypes: Array<{ type: HrTemplateType; title: string; description: s
   { type: 'joining', title: 'Joining letter template', description: 'Used to generate a joining letter for each employee.' },
 ]
 
-const fields = [
-  'employee_name', 'first_name', 'last_name', 'employee_id', 'email', 'mobile_number',
-  'joining_date', 'department', 'designation', 'branch_name', 'reporting_manager',
-  'employment_type', 'probation_period', 'basic_salary', 'monthly_salary', 'bank_name', 'bank_branch_name',
-  'bank_account_holder_name', 'bank_account_number', 'bank_account_type',
-  'bank_ifsc_code', 'issue_date',
-]
+type TemplateDraft = {
+  type: HrTemplateType
+  key: string
+  file: File
+}
 
 function formatUpdatedAt(value: string | null) {
   if (!value) return ''
@@ -31,6 +31,8 @@ export default function TemplateEnginePage() {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [uploadingType, setUploadingType] = useState<HrTemplateType | null>(null)
+  const [draft, setDraft] = useState<TemplateDraft | null>(null)
+  const [saving, setSaving] = useState(false)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -65,19 +67,41 @@ export default function TemplateEnginePage() {
     setError('')
     setNotice('')
     try {
-      await hrTemplateService.uploadTemplate(type, file)
+      const key = await hrTemplateService.uploadTemplate(type, file)
+      setDraft({ type, key, file })
+      setNotice('PDF uploaded. Place employee fields or add fixed text on the pages, then save.')
+    } catch (uploadError) {
+      setError(uploadError instanceof Error ? uploadError.message : 'Could not upload this template.')
+    } finally {
+      setUploadingType(null)
+    }
+  }
+
+  async function handleSaveLayout(fieldLayout: HrTemplatePlacement[]) {
+    if (!draft) return
+    setSaving(true)
+    setError('')
+    setNotice('')
+    try {
+      await hrTemplateService.configureTemplate(
+        draft.type,
+        draft.key,
+        draft.file.name,
+        fieldLayout,
+      )
       const updatedTemplates = await hrTemplateService.listTemplates()
       setTemplates(updatedTemplates)
+      setDraft(null)
       const allConfigured = (['offer', 'joining'] as const).every(templateType =>
         updatedTemplates.some(template => template.type === templateType && template.configured),
       )
       setNotice(allConfigured
         ? 'Both templates are configured. Employee letters have been generated or refreshed.'
         : 'Template saved. Upload the other template to generate employee letters.')
-    } catch (uploadError) {
-      setError(uploadError instanceof Error ? uploadError.message : 'Could not upload this template.')
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : 'Could not save this template.')
     } finally {
-      setUploadingType(null)
+      setSaving(false)
     }
   }
 
@@ -91,18 +115,33 @@ export default function TemplateEnginePage() {
         <div>
           <p>PEOPLE OPERATIONS</p>
           <h1>Template Engine</h1>
-          <span>Upload fillable PDF templates to generate employee letters automatically.</span>
+          <span>Upload a PDF, place the fields, and customize each employee letter.</span>
         </div>
         <span className="hr-page-header__tag"><FileText size={15} /> PDF templates</span>
       </header>
 
       <div className="hr-data-notice" role="note">
         <Info size={17} aria-hidden="true" />
-        <span>Use fillable PDF form fields with the supported employee field names below. Letters are generated after both templates are configured; replacing either template refreshes both letters for existing employees.</span>
+        <span>Uploaded PDFs do not need pre-made form fields. Add employee data fields, fixed text, or blank boxes directly on the PDF. Letters generate after both templates are configured; replacing either template refreshes existing employee letters.</span>
       </div>
       {error && <div className="hr-form-error" role="alert">{error}</div>}
       {notice && <div className="hr-data-notice" role="status">{notice}</div>}
 
+      {draft ? (
+        <HrTemplateEditor
+          type={draft.type}
+          file={draft.file}
+          saving={saving}
+          onSave={handleSaveLayout}
+          onCancel={() => {
+            if (!saving) {
+              setDraft(null)
+              setNotice('')
+            }
+          }}
+        />
+      ) : (
+      <>
       <section className="hr-template-grid" aria-label="Letter templates">
         {templateTypes.map(({ type, title, description }) => {
           const template = templateFor(type)
@@ -128,9 +167,11 @@ export default function TemplateEnginePage() {
       </section>
 
       <section className="hr-card hr-template-fields">
-        <header><h2>Supported PDF field names</h2><p>Use these field names in your fillable PDF; unsupported names remain unchanged.</p></header>
-        <div>{fields.map(field => <code key={field}>{field}</code>)}</div>
+        <header><h2>Available employee fields</h2><p>Choose and place these fields in the editor after uploading a PDF. Fixed text and blank boxes can also be added.</p></header>
+        <div>{['Employee name', 'Employee number', 'Email', 'Joining date', 'Department', 'Designation', 'Branch', 'Salary', 'Bank details'].map(field => <code key={field}>{field}</code>)}</div>
       </section>
+      </>
+      )}
     </main>
   )
 }

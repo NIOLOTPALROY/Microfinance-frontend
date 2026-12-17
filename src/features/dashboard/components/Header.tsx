@@ -12,10 +12,8 @@ import {
   UserRound,
 } from 'lucide-react'
 import type { AuthUser } from '../../auth/types'
-import {
-  dashboardSearchEntries,
-} from '../data/demoDashboardData'
 import type { DashboardAction, DashboardTheme } from '../types'
+import type { DashboardActivity } from '../services/dashboardService'
 
 type HeaderProps = {
   user: AuthUser
@@ -27,15 +25,8 @@ type HeaderProps = {
   onToggleTheme: () => void
   selectedBranch: string
   theme: DashboardTheme
+  activities?: DashboardActivity[]
 }
-
-const notifications = [
-  { id: 1, title: 'Loan approval pending', detail: '3 applications need review', time: '5 min ago' },
-  { id: 2, title: 'New member registered', detail: 'Riya Sharma · Main Branch', time: '12 min ago' },
-  { id: 3, title: 'EMI collection received', detail: '₹12,000 collected today', time: '28 min ago' },
-  { id: 4, title: 'Branch report is ready', detail: 'Monthly collection summary', time: '1 hr ago' },
-  { id: 5, title: 'System update', detail: 'Your dashboard is up to date', time: '2 hrs ago' },
-]
 
 type OpenMenu = 'branch' | 'notifications' | 'profile' | null
 
@@ -49,11 +40,17 @@ function Header({
   onToggleTheme,
   selectedBranch,
   theme,
+  activities = [],
 }: HeaderProps) {
   const initials = user.displayName.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || 'U'
   const profileSubtitle = user.roles.length ? user.roles.join(' · ') : 'Authenticated user'
   const [openMenu, setOpenMenu] = useState<OpenMenu>(null)
   const [searchTerm, setSearchTerm] = useState('')
+  const notifications = activities.map((activity, index) => ({
+    id: index + 1,
+    title: activity.title,
+    detail: activity.detail,
+  }))
   const [unreadIds, setUnreadIds] = useState(() => new Set(notifications.map(({ id }) => id)))
   const headerRef = useRef<HTMLElement>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
@@ -61,7 +58,15 @@ function Header({
   const searchResults = useMemo(() => {
     const normalizedTerm = searchTerm.trim().toLowerCase()
     if (!normalizedTerm) return []
-    return dashboardSearchEntries.filter(({ label, description }) =>
+    const navigationEntries = [
+      { label: 'View Member', description: 'Member directory', detail: 'Open the member directory.' },
+      { label: 'Register Member', description: 'Member management', detail: 'Open the member registration screen.' },
+      { label: 'Personal Loan Applications', description: 'Loan applications', detail: 'Open personal loan applications.' },
+      { label: 'All Loan Accounts', description: 'Personal loans', detail: 'Open active personal loan accounts.' },
+      { label: 'EMI Collection', description: 'Collections', detail: 'Open the EMI collection workspace.' },
+      { label: 'Loan Reports', description: 'Reports', detail: 'Open loan reports.' },
+    ]
+    return navigationEntries.filter(({ label, description }) =>
       `${label} ${description}`.toLowerCase().includes(normalizedTerm),
     )
   }, [searchTerm])
@@ -157,7 +162,7 @@ function Header({
                 <span className="search-results__icon"><Search size={15} /></span>
                 <span><strong>{result.label}</strong><small>{result.description}</small></span>
               </button>
-            )) : <p className="search-results__empty">No matching demo records.</p>}
+            )) : <p className="search-results__empty">No matching dashboard screens.</p>}
           </div>
         )}
       </div>
@@ -226,7 +231,7 @@ function Header({
                   onClick={() => openNotification(notification)}
                 >
                   <span className="notification-item__dot" />
-                  <span><strong>{notification.title}</strong><small>{notification.detail}</small><small>{notification.time}</small></span>
+                  <span><strong>{notification.title}</strong><small>{notification.detail}</small></span>
                 </button>
               ))}
             </div>
@@ -259,7 +264,7 @@ function Header({
             <div className="topbar-dropdown profile-dropdown" role="menu" aria-label="User profile">
               <div className="profile-dropdown__identity"><UserRound size={17} /><span><strong>{user.displayName}</strong><small>{profileSubtitle}</small></span></div>
               <button type="button" role="menuitem" onClick={() => {
-                onAction({ title: 'Administrator profile', description: 'Profile editing is not connected in this demo.' })
+                onAction({ title: 'Authenticated profile', description: 'Account profile details are managed by the authenticated session and administrator settings.' })
                 setOpenMenu(null)
               }}>
                 <UserRound size={15} /> My profile

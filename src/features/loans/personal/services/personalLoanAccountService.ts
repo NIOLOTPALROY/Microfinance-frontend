@@ -65,6 +65,65 @@ export type RepaymentInput = {
   notes?: string
 }
 
+export type CollectionInstallment = {
+  id: string
+  accountId: string
+  accountNo: string
+  memberRecordId: string
+  memberId: string
+  customerName: string
+  mobileNumber: string
+  branch: string
+  product: string
+  installmentNumber: number
+  dueDate: string
+  amount: number
+  paidAmount: number
+  outstanding: number
+  status: LoanInstallment['status']
+  daysPastDue: number
+}
+
+export type CollectionInstallmentPage = {
+  data: CollectionInstallment[]
+  total: number
+  page: number
+  limit: number
+  summary: { scheduled: number; paid: number; outstanding: number }
+}
+
+export type RepaymentLedgerItem = {
+  id: string
+  accountNo: string
+  memberId: string
+  customerName: string
+  branch: string
+  date: string
+  amount: number
+  paymentMethod: LoanAccountTransaction['paymentMethod']
+  reference: string | null
+  receivedBy: string
+}
+
+export type RepaymentLedgerPage = {
+  data: RepaymentLedgerItem[]
+  total: number
+  page: number
+  limit: number
+  totalAmount: number
+}
+
+export type CollectionFilters = {
+  fromDate?: string
+  toDate?: string
+  search?: string
+  status?: 'all' | 'unpaid' | 'overdue' | 'paid'
+  page?: number
+  limit?: number
+}
+
+export type RepaymentFilters = Pick<CollectionFilters, 'fromDate' | 'toDate' | 'page' | 'limit'>
+
 function getErrorMessage(error: unknown): string {
   if (axios.isAxiosError(error)) {
     const response = error.response?.data as unknown
@@ -132,4 +191,59 @@ async function recordRepayment(accountNo: string, input: RepaymentInput): Promis
   }
 }
 
-export default { list, listOverdue, get, recordRepayment }
+async function listCollectionInstallments(
+  filters: CollectionFilters,
+  signal?: AbortSignal,
+): Promise<CollectionInstallmentPage> {
+  try {
+    const response = await apiClient.get<CollectionInstallmentPage>(
+      '/personal-loan-collections',
+      {
+        signal,
+        params: {
+          from_date: filters.fromDate,
+          to_date: filters.toDate,
+          search: filters.search,
+          status: filters.status ?? 'all',
+          page: filters.page ?? 1,
+          limit: filters.limit ?? 50,
+        },
+      },
+    )
+    return response.data
+  } catch (error) {
+    throw new Error(getErrorMessage(error), { cause: error })
+  }
+}
+
+async function listRepayments(
+  filters: RepaymentFilters,
+  signal?: AbortSignal,
+): Promise<RepaymentLedgerPage> {
+  try {
+    const response = await apiClient.get<RepaymentLedgerPage>(
+      '/personal-loan-repayments',
+      {
+        signal,
+        params: {
+          from_date: filters.fromDate,
+          to_date: filters.toDate,
+          page: filters.page ?? 1,
+          limit: filters.limit ?? 50,
+        },
+      },
+    )
+    return response.data
+  } catch (error) {
+    throw new Error(getErrorMessage(error), { cause: error })
+  }
+}
+
+export default {
+  list,
+  listOverdue,
+  get,
+  recordRepayment,
+  listCollectionInstallments,
+  listRepayments,
+}

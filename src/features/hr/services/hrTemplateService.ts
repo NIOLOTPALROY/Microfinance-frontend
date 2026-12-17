@@ -10,6 +10,21 @@ export type HrTemplateRecord = {
   configured: boolean
 }
 
+export type HrTemplatePlacement = {
+  id: string
+  kind: 'employee_field' | 'static_text' | 'blank'
+  field?: string
+  text?: string
+  page: number
+  x: number
+  y: number
+  width: number
+  height: number
+  font_size: number
+  color: string
+  bold: boolean
+}
+
 type UploadResponse = {
   method: 'POST'
   file_field: 'file'
@@ -38,7 +53,7 @@ const hrTemplateService = {
     }
   },
 
-  async uploadTemplate(type: HrTemplateType, file: File): Promise<void> {
+  async uploadTemplate(type: HrTemplateType, file: File): Promise<string> {
     try {
       const { data: upload } = await apiClient.post<UploadResponse>('/hr/templates/upload', {
         type,
@@ -57,10 +72,24 @@ const hrTemplateService = {
         throw new Error(`The PDF upload failed (HTTP ${response.status}). Check the S3 bucket CORS settings and try again.`)
       }
 
+      return upload.key
+    } catch (error) {
+      throw apiError(error)
+    }
+  },
+
+  async configureTemplate(
+    type: HrTemplateType,
+    key: string,
+    fileName: string,
+    fieldLayout: HrTemplatePlacement[],
+  ): Promise<void> {
+    try {
       await apiClient.post('/hr/templates', {
         type,
-        key: upload.key,
-        file_name: file.name,
+        key,
+        file_name: fileName,
+        field_layout: fieldLayout,
       })
     } catch (error) {
       throw apiError(error)

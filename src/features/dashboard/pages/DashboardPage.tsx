@@ -13,7 +13,7 @@ import PersonalLoansPage from '../../loans/personal/pages/PersonalLoansPage'
 import GroupLoansPage from '../../loans/group/pages/GroupLoansPage'
 import LoanApplicationsModule from '../../loans/applications/pages/LoanApplicationsModule'
 import EmployeeManagementPage from '../../hr/pages/EmployeeManagementPage'
-import TemplateEnginePage from '../../hr/pages/TemplateEnginePage'
+const TemplateEnginePage = lazy(() => import('../../hr/pages/TemplateEnginePage'))
 import BranchManagementPage from '../../branches/pages/BranchManagementPage'
 import { allReports, reportCategories } from '../../reports/constants/reportList'
 import LoadingSkeleton from '../../reports/components/LoadingSkeleton'
@@ -39,7 +39,8 @@ import RecentActivities from '../components/RecentActivities'
 import Sidebar from '../components/Sidebar'
 import StatisticsCards from '../components/StatisticsCards'
 import WelcomeBanner from '../components/WelcomeBanner'
-import { dashboardActivities, dashboardBranches, dashboardNavigation } from '../data/demoDashboardData'
+import { dashboardNavigation } from '../data/demoDashboardData'
+import getDashboardSummary, { type DashboardSummary } from '../services/dashboardService'
 import type { DashboardNotice, DashboardTheme } from '../types'
 import '../styles/dashboard.css'
 
@@ -100,15 +101,8 @@ const expenseNavigationItems = new Set<string>(expenseNavigation.map(({ label })
 const emiCollectionItems = new Map<string, string>([
   ['EMI Collection', '/emi/dashboard'],
   ['Collection Dashboard', '/emi/dashboard'],
-  ['Daily Collection', '/emi/daily'],
-  ['Demand Sheet', '/emi/demand'],
-  ['Agent Collection', '/emi/agents'],
+  ['Collect / Demand', '/emi/collection'],
   ['Member Collection History', '/emi/history'],
-  ['Receipt Management', '/emi/receipts'],
-  ['Collection Verification', '/emi/verification'],
-  ['EMI Payment', '/emi/payment'],
-  ['Overdue Management', '/emi/overdue'],
-  ['Collection Reports', '/emi/reports'],
 ])
 
 const persistedDashboardItems = new Set([
@@ -132,6 +126,10 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [selectedBranch, setSelectedBranch] = useState('')
+  const [dashboardSummary, setDashboardSummary] = useState<DashboardSummary | null>(null)
+  const [dashboardLoading, setDashboardLoading] = useState(true)
+  const [dashboardError, setDashboardError] = useState<string | null>(null)
+  const [dashboardReloadKey, setDashboardReloadKey] = useState(0)
   const [theme, setTheme] = useState<DashboardTheme>('light')
   const [notice, setNotice] = useState<DashboardNotice | null>(null)
   const [members, setMembers] = useState<MemberSearchResult[]>([])
@@ -322,6 +320,23 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
     return () => controller.abort()
   }, [canSelectRegistrationAgent, isMemberRegistration])
 
+  useEffect(() => {
+    const controller = new AbortController()
+    void getDashboardSummary(controller.signal)
+      .then((summary) => {
+        if (!controller.signal.aborted) setDashboardSummary(summary)
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) {
+          setDashboardError(error instanceof Error ? error.message : 'Could not load dashboard summary.')
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setDashboardLoading(false)
+      })
+    return () => controller.abort()
+  }, [dashboardReloadKey])
+
   const closeNotice = useCallback(() => setNotice(null), [])
 
   function navigateTo(label: string) {
@@ -407,30 +422,30 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
 
     setNotice({
       title: label,
-      description: `The ${label.toLowerCase()} screen is not part of this demo yet. No backend action was performed.`,
+      description: `The ${label.toLowerCase()} screen is not available in the current workspace.`,
     })
   }
 
   function showActivities() {
     setNotice({
       title: 'Recent Activities',
-      description: 'Recent demo activity shown on this dashboard:',
-      items: dashboardActivities.map(({ title, detail }) => `${title} · ${detail}`),
+      description: 'Latest persisted loan and repayment activity:',
+      items: dashboardSummary?.recentActivities.map(({ title, detail }) => `${title} · ${detail}`) ?? ['No recent activity available.'],
     })
   }
 
   function showBranchDetails() {
     setNotice({
       title: 'Branch Performance',
-      description: 'Sample disbursement totals by branch:',
-      items: dashboardBranches.map(({ name, amount }) => `${name} — ₹${amount}L`),
+      description: 'Persisted personal-loan disbursement totals by branch:',
+      items: dashboardSummary?.branchPerformance.map(({ name, amount }) => `${name} — ₹${amount.toLocaleString('en-IN')}`) ?? ['No disbursed loans yet.'],
     })
   }
 
   function showMission() {
     setNotice({
       title: 'Grow Together, Prosper Together',
-      description: 'DoorToDoor MicroFoundation supports financial inclusion through accessible community lending. This is demo content; no application or donation is submitted.',
+      description: 'DoorToDoor Microfinance supports responsible financial inclusion through transparent member registration, personal lending, repayment tracking, and branch-level service.',
     })
   }
 
@@ -577,11 +592,12 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
           onToggleTheme={toggleTheme}
           selectedBranch={selectedBranch}
           theme={theme}
+          activities={dashboardSummary?.recentActivities}
         />
         {isEmiPath ? (
           <div className="micro-content micro-content--emi" id="emi-collection">
             <Suspense fallback={<div className="emi-loading" role="status">Loading EMI collection…</div>}>
-              <EmiCollectionRoutes applications={loanApplications} />
+              <EmiCollectionRoutes />
             </Suspense>
           </div>
         ) : isReportsPath ? (
@@ -611,7 +627,7 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
         ) : templateEngineItems.has(activeItem) ? (
           <div className="micro-content micro-content--hr" id="hr-template-engine">
             {currentUser.roles.includes('admin')
-              ? <TemplateEnginePage />
+              ? <Suspense fallback={<div role="status">Loading template editor…</div>}><TemplateEnginePage /></Suspense>
               : <main className="hr-page"><div className="hr-form-error" role="alert">Template Engine is available to administrators only.</div></main>}
           </div>
         ) : branchManagementItems.has(activeItem) ? (
@@ -692,15 +708,19 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
         ) : (
           <div className="micro-content" id="dashboard">
             <WelcomeBanner administratorName={currentUser.displayName} />
-            <StatisticsCards />
+            {dashboardError && <div className="emi-workspace__error" role="alert">{dashboardError}<button type="button" onClick={() => { setDashboardLoading(true); setDashboardError(null); setDashboardReloadKey(value => value + 1) }}>Retry</button></div>}
+            <StatisticsCards
+              summary={dashboardSummary ?? undefined}
+              loading={dashboardLoading}
+            />
             <section className="overview-grid" aria-label="Financial overview">
-              <FinancialOverview />
-              <LoanDistribution />
-              <QuickActions onAction={setNotice} />
+              <FinancialOverview data={dashboardSummary?.financialSeries} loading={dashboardLoading} />
+              <LoanDistribution data={dashboardSummary?.loanDistribution} />
+              <QuickActions onNavigate={navigateTo} />
             </section>
             <section className="bottom-grid" aria-label="Recent activity and branch performance">
-              <RecentActivities onViewAll={showActivities} />
-              <BranchPerformance onViewDetails={showBranchDetails} />
+              <RecentActivities onViewAll={showActivities} activities={dashboardSummary?.recentActivities} loading={dashboardLoading} />
+              <BranchPerformance onViewDetails={showBranchDetails} branches={dashboardSummary?.branchPerformance} loading={dashboardLoading} />
               <MissionCard onOpenMission={showMission} />
             </section>
           </div>
