@@ -163,3 +163,27 @@ export type GroupLoanApplicationDraft = {
 export type PersonalLoanApplication = PersonalLoanApplicationDraft & WorkflowFields
 export type GroupLoanApplication = GroupLoanApplicationDraft & WorkflowFields
 export type LoanApplication = PersonalLoanApplication | GroupLoanApplication
+export type PersonalLoanApplicationSummary = Pick<
+  PersonalLoanApplication,
+  | 'id'
+  | 'status'
+  | 'submittedAt'
+  | 'verificationStatus'
+  | 'verificationOfficer'
+  | 'verificationResult'
+  | 'currentApprovalLevel'
+  | 'assignedApprover'
+  | 'applicationDecisionByName'
+  | 'applicationDecisionAt'
+  | 'disbursementProofStatus'
+  | 'loanType'
+  | 'applicantName'
+  | 'memberId'
+  | 'mobileNumber'
+  | 'branch'
+  | 'requestedAmount'
+  | 'purpose'
+  | 'applicationDate'
+  | 'assignedEmployee'
+>
+export type LoanApplicationListItem = PersonalLoanApplicationSummary | GroupLoanApplication

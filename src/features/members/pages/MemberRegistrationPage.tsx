@@ -568,10 +568,32 @@ function MemberRegistrationPage({
           />
         ))}
 
+        <section className="member-form-section">
+          <div className="member-form-section__heading">
+            <span>06</span>
+            <div>
+              <h2>WhatsApp communication consent</h2>
+              <p>Only enable this after the member has explicitly agreed to receive loan-related WhatsApp updates.</p>
+            </div>
+          </div>
+          <label className="member-consent-option">
+            <input type="hidden" name="communicationWhatsappConsent" value="false" />
+            <input
+              type="checkbox"
+              name="communicationWhatsappConsent"
+              value="true"
+              defaultChecked={initialMember?.communicationWhatsappConsent ?? false}
+            />
+            <span>
+              The member agrees to receive WhatsApp messages about loan application updates, disbursement, and repayment reminders at their registered mobile number.
+            </span>
+          </label>
+        </section>
+
         {initialMember && (
           <section className="member-form-section">
             <div className="member-form-section__heading">
-              <span>06</span>
+              <span>07</span>
               <div>
                 <h2>Current uploaded files</h2>
                 <p>Choose a replacement or mark a file for removal. Saved replacements are cleaned up after the update succeeds.</p>

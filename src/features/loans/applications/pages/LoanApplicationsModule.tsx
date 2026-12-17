@@ -8,9 +8,11 @@ import type {
   GroupLoanApplication,
   LoanApplication,
   LoanApplicationActivity,
+  LoanApplicationListItem,
   LoanApplicationStatus,
   LoanDisbursementProof,
   PersonalLoanApplication,
+  PersonalLoanApplicationSummary,
 } from '../types'
 import './loan-applications.css'
 
@@ -26,7 +28,7 @@ const views: Array<{ key: ViewKey; label: string }> = [
 
 type Props = {
   activeView: string
-  applications: LoanApplication[]
+  applications: LoanApplicationListItem[]
   isLoading: boolean
   loadError: string | null
   onRetry: () => void
@@ -42,11 +44,11 @@ type ProofLoadState = {
   error: string | null
 }
 
-function applicationName(application: LoanApplication) {
+function applicationName(application: LoanApplicationListItem) {
   return application.applicantName
 }
 
-function matchesView(application: LoanApplication, view: ViewKey) {
+function matchesView(application: LoanApplicationListItem, view: ViewKey) {
   if (view === 'personal') return application.loanType === 'Personal'
   if (view === 'group') return application.loanType === 'Group'
   if (view === 'verification') return application.status === 'Pending Verification'
@@ -86,6 +88,8 @@ export default function LoanApplicationsModule({
   const [workflowPending, setWorkflowPending] = useState(false)
   const [disbursedAccounts, setDisbursedAccounts] = useState<Record<string, string>>({})
   const [proofState, setProofState] = useState<ProofLoadState | null>(null)
+  const [detailLoadingId, setDetailLoadingId] = useState<string | null>(null)
+  const [detailLoadError, setDetailLoadError] = useState<string | null>(null)
   const proofRequestId = useRef(0)
   const pageSize = 8
 
@@ -106,34 +110,47 @@ export default function LoanApplicationsModule({
   const branchOptions = [...new Set(applications.map(application => application.branch))]
   const employeeOptions = [...new Set(applications.map(application => application.assignedEmployee))]
 
-  function openApplicationDetails(application: LoanApplication) {
-    setSelected(application)
-    setWorkflowError(null)
+  async function openApplicationDetails(listItem: LoanApplicationListItem) {
     const requestId = ++proofRequestId.current
-    if (
-      selectedView !== 'disbursement' ||
-      application.loanType !== 'Personal' ||
-      application.status !== 'Pending Disbursement'
-    ) {
-      setProofState(null)
-      return
-    }
-
-    setProofState({ applicationId: application.id, loading: true, proof: null, error: null })
-    void personalLoanApplicationService.getDisbursementProof(application.id).then(proof => {
-      if (proofRequestId.current === requestId) {
-        setProofState({ applicationId: application.id, loading: false, proof, error: null })
-      }
-    }).catch(error => {
-      if (proofRequestId.current === requestId) {
-        setProofState({
-          applicationId: application.id,
-          loading: false,
-          proof: null,
-          error: error instanceof Error ? error.message : 'Could not load the disbursement proof.',
+    setSelected(null)
+    setWorkflowError(null)
+    setDetailLoadError(null)
+    setDetailLoadingId(listItem.id)
+    setProofState(null)
+    try {
+      const application = listItem.loanType === 'Personal'
+        ? await personalLoanApplicationService.get(listItem.id)
+        : listItem
+      if (proofRequestId.current !== requestId) return
+      setSelected(application)
+      if (
+        selectedView === 'disbursement' &&
+        application.loanType === 'Personal' &&
+        application.status === 'Pending Disbursement'
+      ) {
+        setProofState({ applicationId: application.id, loading: true, proof: null, error: null })
+        void personalLoanApplicationService.getDisbursementProof(application.id).then(proof => {
+          if (proofRequestId.current === requestId) {
+            setProofState({ applicationId: application.id, loading: false, proof, error: null })
+          }
+        }).catch(error => {
+          if (proofRequestId.current === requestId) {
+            setProofState({
+              applicationId: application.id,
+              loading: false,
+              proof: null,
+              error: error instanceof Error ? error.message : 'Could not load the disbursement proof.',
+            })
+          }
         })
       }
-    })
+    } catch (error) {
+      if (proofRequestId.current === requestId) {
+        setDetailLoadError(error instanceof Error ? error.message : 'Could not load application details.')
+      }
+    } finally {
+      if (proofRequestId.current === requestId) setDetailLoadingId(null)
+    }
   }
 
   async function changeStatus(application: LoanApplication, nextStatus: LoanApplicationStatus, action: string, note?: string) {
@@ -173,10 +190,15 @@ export default function LoanApplicationsModule({
     }
   }
 
-  async function disburseApplication(application: PersonalLoanApplication) {
+  async function disburseApplication(
+    listItem: PersonalLoanApplication | PersonalLoanApplicationSummary,
+  ) {
     setWorkflowError(null)
     setWorkflowPending(true)
     try {
+      const application = 'loan' in listItem
+        ? listItem
+        : await personalLoanApplicationService.get(listItem.id)
       const accountNo = await personalLoanApplicationService.disburse(application.id)
       const updated = { ...application, status: 'Disbursed' as const }
       onUpdate(updated)
@@ -227,18 +249,15 @@ export default function LoanApplicationsModule({
         {views.map(view => {
           const count = applications.filter(application => matchesView(application, view.key)).length
           return (
-            <button type="button" className={selectedView === view.key ? 'active' : ''} key={view.key} onClick={() => { proofRequestId.current += 1; setPage(1); setSelected(null); setProofState(null); onViewChange(view.label) }}>
+            <button type="button" className={selectedView === view.key ? 'active' : ''} key={view.key} onClick={() => { proofRequestId.current += 1; setPage(1); setSelected(null); setProofState(null); setDetailLoadingId(null); setDetailLoadError(null); onViewChange(view.label) }}>
               {view.label}<span>{count}</span>
             </button>
           )
         })}
       </nav>
-      <section className="loan-application-stats" aria-label="Application counts">
-        <article><span>Applications in view</span><strong>{filtered.length}</strong></article>
-        <article><span>Pending verification</span><strong>{applications.filter(application => application.status === 'Pending Verification').length}</strong></article>
-        <article><span>Pending approval</span><strong>{applications.filter(application => application.status === 'Pending Approval').length}</strong></article>
-        <article><span>Pending disbursement</span><strong>{applications.filter(application => application.status === 'Pending Disbursement').length}</strong></article>
-      </section>
+      {detailLoadError && <div className="loan-application-load-error" role="alert">
+        <span>Could not load application details: {detailLoadError}</span>
+      </div>}
 
       <section className="loan-application-list">
         <header className="loan-application-list__heading">
@@ -267,6 +286,7 @@ export default function LoanApplicationsModule({
                   key={application.id}
                   view={selectedView}
                   onView={() => openApplicationDetails(application)}
+                  isLoading={detailLoadingId === application.id}
                   onApprove={selectedView === 'disbursement' && application.loanType === 'Personal' && application.disbursementProofStatus === 'Uploaded' ? () => void disburseApplication(application) : undefined}
                   onReject={selectedView === 'disbursement' ? () => openApplicationDetails(application) : undefined}
                 />
@@ -328,16 +348,18 @@ function ApplicationRow({
   application,
   view,
   onView,
+  isLoading,
   onApprove,
   onReject,
 }: {
-  application: LoanApplication
+  application: LoanApplicationListItem
   view: ViewKey
   onView: () => void
+  isLoading: boolean
   onApprove?: () => void
   onReject?: () => void
 }) {
-  const viewButton = <button type="button" className="loan-application-view" onClick={onView}><Eye size={14} /> View</button>
+  const viewButton = <button type="button" className="loan-application-view" disabled={isLoading} onClick={onView}><Eye size={14} />{isLoading ? ' Loading…' : ' View'}</button>
   if (view === 'personal' && application.loanType === 'Personal') {
     return <tr>
       <td><strong>{application.id}</strong></td><td>{application.applicantName}</td><td>{application.memberId}</td><td>{application.mobileNumber}</td><td>{application.branch}</td><td>{formatLoanCurrency(application.requestedAmount)}</td><td>{application.purpose}</td><td>{application.applicationDate}</td><td>{application.assignedEmployee}</td><td><LoanStatusBadge status={application.status} /></td><td>{viewButton}</td>

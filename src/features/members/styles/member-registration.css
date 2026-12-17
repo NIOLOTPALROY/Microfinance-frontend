@@ -87,6 +87,29 @@
   color: #247043;
 }
 
+.member-consent-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  max-width: 760px;
+  padding: 14px 16px;
+  border: 1px solid #dce8f7;
+  border-radius: 10px;
+  background: #f8fbff;
+  color: #405674;
+  font-size: 13px;
+  line-height: 1.55;
+  cursor: pointer;
+}
+
+.member-consent-option input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  flex: 0 0 17px;
+  margin: 2px 0 0;
+  accent-color: #1768ce;
+}
+
 .member-registration__existing-image {
   display: block;
   width: min(100%, 220px);
