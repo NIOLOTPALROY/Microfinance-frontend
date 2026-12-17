@@ -1,16 +1,23 @@
 import { useState } from 'react'
 import { Users } from 'lucide-react'
-import { loanDistribution } from '../data/demoDashboardData'
+import type { DashboardSummary } from '../services/dashboardService'
 
-const loanColors: Record<(typeof loanDistribution)[number]['tone'], string> = {
+const loanColors: Record<'blue' | 'green' | 'orange', string> = {
   blue: '#0782ff',
   green: '#05b95b',
   orange: '#ffac19',
 }
 
-type LoanType = (typeof loanDistribution)[number]
+type LoanType = { label: string; value: number; tone: 'blue' | 'green' | 'orange' }
 
-function LoanDistribution() {
+function LoanDistribution({ data }: { data?: DashboardSummary['loanDistribution'] }) {
+  const counts = data ?? { personal: 0, group: 0, business: 0 }
+  const total = counts.personal + counts.group + counts.business
+  const loanDistribution: LoanType[] = [
+    { label: 'Personal Loan', value: total ? Math.round((counts.personal / total) * 100) : 0, tone: 'green' },
+    { label: 'Group Loan', value: total ? Math.round((counts.group / total) * 100) : 0, tone: 'blue' },
+    { label: 'Business Loan', value: total ? Math.round((counts.business / total) * 100) : 0, tone: 'orange' },
+  ]
   const [selectedLoan, setSelectedLoan] = useState<LoanType>(loanDistribution[0])
   const chartBackground = loanDistribution.reduce<{ stops: string[]; total: number }>(
     (result, loan) => ({

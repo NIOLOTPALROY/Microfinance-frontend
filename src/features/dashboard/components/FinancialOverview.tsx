@@ -1,37 +1,36 @@
 import { useState } from 'react'
 import { ChevronDown, TrendingUp } from 'lucide-react'
-import { financialSeries } from '../data/demoDashboardData'
+import type { DashboardSummary } from '../services/dashboardService'
 
 const chartLeft = 44
 const chartRight = 528
 const chartTop = 18
 const chartBottom = 142
 
-function getChartCoordinates(values: number[]) {
-  const step = (chartRight - chartLeft) / Math.max(values.length - 1, 1)
-  return values.map((value, index) => ({
-    x: chartLeft + index * step,
-    y: chartBottom - (value / 100) * (chartBottom - chartTop),
-  }))
-}
-
-function getPolyline(values: number[]) {
-  return getChartCoordinates(values).map(({ x, y }) => `${x},${y}`).join(' ')
-}
-
-function getAreaPath(values: number[]) {
-  const points = getChartCoordinates(values)
-  const line = points.map(({ x, y }) => `L ${x} ${y}`).join(' ')
-  return `M ${points[0].x} ${chartBottom} ${line} L ${points[points.length - 1].x} ${chartBottom} Z`
-}
-
-function FinancialOverview() {
+function FinancialOverview({ data, loading }: { data?: DashboardSummary['financialSeries']; loading?: boolean }) {
   const [period, setPeriod] = useState(12)
-  const months = financialSeries.months.slice(-period)
+  const seriesData = data?.slice(-period) ?? []
+  const months = seriesData.map(item => item.month)
+  const maxValue = Math.max(
+    1,
+    ...seriesData.flatMap(item => [item.disbursement, item.collection, item.pending]),
+  )
+  const chartValue = (value: number) => (value / maxValue) * (chartBottom - chartTop)
+  const chartCoordinates = (values: number[]) => values.map((value, index) => ({
+    x: chartLeft + index * ((chartRight - chartLeft) / Math.max(values.length - 1, 1)),
+    y: chartBottom - chartValue(value),
+  }))
+  const polyline = (values: number[]) => chartCoordinates(values).map(({ x, y }) => `${x},${y}`).join(' ')
+  const areaPath = (values: number[]) => {
+    const points = chartCoordinates(values)
+    if (!points.length) return ''
+    const line = points.map(({ x, y }) => `L ${x} ${y}`).join(' ')
+    return `M ${points[0].x} ${chartBottom} ${line} L ${points[points.length - 1].x} ${chartBottom} Z`
+  }
   const series = [
-    { label: 'Disbursement', values: financialSeries.disbursement.slice(-period), color: '#0785ff' },
-    { label: 'Collection', values: financialSeries.collection.slice(-period), color: '#09b967' },
-    { label: 'Pending', values: financialSeries.pending.slice(-period), color: '#ff790c' },
+    { label: 'Disbursement', values: seriesData.map(item => item.disbursement), color: '#0785ff' },
+    { label: 'Collection', values: seriesData.map(item => item.collection), color: '#09b967' },
+    { label: 'Pending', values: seriesData.map(item => item.pending), color: '#ff790c' },
   ]
 
   return (
@@ -68,18 +67,18 @@ function FinancialOverview() {
           {[18, 49, 80, 111, 142].map((y, index) => (
             <g key={y}>
               <line x1={chartLeft} x2={chartRight} y1={y} y2={y} stroke="#e7edf7" strokeWidth="1" />
-              <text x="35" y={y + 3} textAnchor="end" fill="#34415c" fontSize="9">{100 - index * 25}L</text>
+              <text x="35" y={y + 3} textAnchor="end" fill="#34415c" fontSize="9">{loading ? '—' : `${Math.round((maxValue * (100 - index * 25)) / 100 / 100000)}L`}</text>
             </g>
           ))}
-          {getChartCoordinates(months.map((_, index) => index)).map(({ x }, index) => (
+          {chartCoordinates(months.map(() => 0)).map(({ x }, index) => (
             <line key={index} x1={x} x2={x} y1={chartTop} y2={chartBottom} stroke="#f0f3f8" strokeWidth="1" />
           ))}
-          <path d={getAreaPath(series[1].values)} fill="url(#collection-area)" />
-          <path d={getAreaPath(series[2].values)} fill="url(#pending-area)" />
+          <path d={areaPath(series[1].values)} fill="url(#collection-area)" />
+          <path d={areaPath(series[2].values)} fill="url(#pending-area)" />
           {series.map(({ label, values, color }) => (
             <g key={label}>
-              <polyline points={getPolyline(values)} fill="none" stroke={color} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
-              {getChartCoordinates(values).map(({ x, y }, index) => (
+              <polyline points={polyline(values)} fill="none" stroke={color} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
+              {chartCoordinates(values).map(({ x, y }, index) => (
                 <circle key={index} cx={x} cy={y} r="3.1" fill="#fff" stroke={color} strokeWidth="2" />
               ))}
             </g>
