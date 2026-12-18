@@ -857,3 +857,86 @@
     display: none !important;
   }
 }
+
+@media screen {
+  .employee-management-workspace .employee-profile-header {
+    border-color: #278eab;
+    background:
+      radial-gradient(ellipse at 86% 0%, rgb(91 222 201 / 32%), transparent 34%),
+      linear-gradient(112deg, #155bb4 0%, #1679b9 48%, #108e86 100%);
+    box-shadow: 0 12px 26px rgb(21 91 145 / 16%);
+  }
+
+  .employee-management-workspace .employee-profile-photo {
+    border-color: rgb(255 255 255 / 38%);
+    background: rgb(255 255 255 / 18%);
+    color: #fff;
+  }
+
+  .employee-management-workspace .employee-profile-name h1 {
+    color: #fff;
+    font-size: clamp(24px, 2.2vw, 30px);
+  }
+
+  .employee-management-workspace .employee-profile-header .employee-profile-id,
+  .employee-management-workspace .employee-profile-name > p,
+  .employee-management-workspace .employee-profile-header-meta > span:not(.hr-status) {
+    color: rgb(239 250 255 / 88%);
+    font-size: 12px;
+  }
+
+  .employee-management-workspace .employee-profile-header-meta > span svg {
+    width: 17px;
+    height: 17px;
+    color: #bcece5;
+  }
+
+  .employee-management-workspace .employee-profile-actions .hr-secondary-button,
+  .employee-management-workspace .employee-profile-actions .hr-primary-button {
+    min-height: 40px;
+    font-size: 12px;
+  }
+
+  .employee-management-workspace .employee-profile-tabs button {
+    min-height: 41px;
+    padding: 0 13px;
+    font-size: 12px;
+  }
+
+  .employee-management-workspace .employee-profile-tabs button.is-active {
+    background: linear-gradient(110deg, #eaf3ff, #e7f8f2);
+    color: #107d7e;
+    box-shadow: inset 0 -2px 0 #13958c;
+  }
+
+  .employee-management-workspace .employee-profile-tabs button svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  .employee-management-workspace .employee-profile-card > header h2 {
+    font-size: 15px;
+  }
+
+  .employee-management-workspace .employee-profile-grid dt,
+  .employee-management-workspace .employee-profile-stats span,
+  .employee-management-workspace .employee-profile-mini-stats span {
+    font-size: 11px;
+  }
+
+  .employee-management-workspace .employee-profile-grid dd,
+  .employee-management-workspace .employee-profile-table td,
+  .employee-management-workspace .employee-profile-empty,
+  .employee-management-workspace .employee-permission-list li,
+  .employee-management-workspace .employee-profile-compensation p {
+    font-size: 13px;
+  }
+
+  .employee-management-workspace .employee-profile-table th {
+    font-size: 11px;
+  }
+
+  .employee-management-workspace .employee-profile-stats strong {
+    font-size: 22px;
+  }
+}

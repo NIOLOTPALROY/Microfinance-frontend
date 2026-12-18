@@ -1,5 +1,7 @@
 import { useEffect, type ComponentType, type FormEvent, type ReactNode } from 'react'
 import { CircleAlert, ReceiptText, ShieldCheck, X } from 'lucide-react'
+import { NavLink } from 'react-router-dom'
+import { expenseNavigation } from '../data/expenseNavigation'
 
 export type ExpenseTableColumn = { key: string; label: string }
 export type ExpenseTableRow = { id: string; [key: string]: ReactNode }
@@ -12,13 +14,20 @@ export function ExpensePage({ title, description, actions, children }: {
 }) {
   return (
     <main className="expense-page">
+      <nav className="expense-workspace-nav" aria-label="Finance Management">
+        {expenseNavigation.map(({ label, path }) => (
+          <NavLink key={path} to={path} end className={({ isActive }) => isActive ? 'is-active' : ''}>
+            {label}
+          </NavLink>
+        ))}
+      </nav>
       <header className="expense-page__header">
         <div><span className="expense-page__eyebrow">FINANCE MANAGEMENT</span><h1>{title}</h1><p>{description}</p></div>
         {actions && <div className="expense-page__actions">{actions}</div>}
       </header>
       <div className="expense-demo-banner" role="note">
-        <ShieldCheck size={17} aria-hidden="true" />
-        <span><strong>DEMO PREVIEW</strong> — The displayed expense records are fictional examples. No expense, approval or payment action is saved or processed.</span>
+        <ShieldCheck size={19} aria-hidden="true" />
+        <span><strong>DEMO PREVIEW</strong> — Expense records use frontend demo data. Changes stay in local module state and are not saved to the server.</span>
       </div>
       <div className="expense-page__content">{children}</div>
     </main>
@@ -35,10 +44,10 @@ export type ExpenseMetric = {
 
 export function ExpenseMetricCards({ metrics }: { metrics: ExpenseMetric[] }) {
   return (
-    <section className="expense-metrics" aria-label="Expense dashboard summary">
+    <section className={`expense-metrics${metrics.length === 1 ? ' expense-metrics--single' : ''}`} aria-label="Expense dashboard summary">
       {metrics.map(({ label, value, detail, icon: Icon, tone = 'blue' }) => (
         <article className={`expense-metric expense-metric--${tone}`} key={label}>
-          <div className="expense-metric__top"><span>{label}</span><i>          <Icon size={17} aria-hidden={true} /></i></div>
+          <div className="expense-metric__top"><span>{label}</span><i><Icon size={20} aria-hidden={true} /></i></div>
           <strong>{value}</strong><small>{detail}</small>
         </article>
       ))}
@@ -72,7 +81,7 @@ export function ExpenseTable({ columns, rows, emptyMessage }: {
         <tbody>
           {rows.length ? rows.map(row => <tr key={row.id}>{columns.map(column => <td key={column.key}>{row[column.key] ?? '—'}</td>)}</tr>) : (
             <tr><td className="expense-table__empty" colSpan={columns.length}>
-              <ReceiptText size={20} aria-hidden="true" /><strong>Nothing to display</strong><small>{emptyMessage}</small>
+              <ReceiptText size={24} aria-hidden="true" /><strong>Nothing to display</strong><small>{emptyMessage}</small>
             </td></tr>
           )}
         </tbody>
@@ -89,7 +98,7 @@ export function ExpenseStatus({ children, tone = 'neutral' }: {
 }
 
 export function ExpenseNotice({ children, tone = 'info' }: { children: ReactNode; tone?: 'info' | 'warning' }) {
-  return <div className={`expense-notice expense-notice--${tone}`} role="note"><CircleAlert size={16} aria-hidden="true" /><span>{children}</span></div>
+  return <div className={`expense-notice expense-notice--${tone}`} role="note"><CircleAlert size={19} aria-hidden="true" /><span>{children}</span></div>
 }
 
 export function ExpenseErrorState({ message, children }: { message: string; children?: ReactNode }) {

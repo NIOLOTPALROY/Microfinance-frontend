@@ -1,4 +1,4 @@
-import type { ExpenseMoney, ExpensePaymentStatus, ExpenseRecord, ExpenseDraft } from '../types'
+import type { ExpenseFormValues, ExpenseMoney, ExpensePaymentStatus, ExpenseRecord, ExpenseDraft } from '../types'
 
 function toAmount(value: ExpenseMoney) {
   const amount = Number(value)
@@ -42,6 +42,20 @@ export function validateExpenseDraft(draft: ExpenseDraft) {
   if (paidAmount !== null && paidAmount > 0 && !draft.paymentReference.trim()) {
     errors.push('Enter a payment reference when a paid amount is recorded.')
   }
+
+  return errors
+}
+
+export function validateExpenseForm(values: ExpenseFormValues) {
+  const errors: string[] = []
+  const amount = Number(values.amount)
+
+  if (!values.title.trim()) errors.push('Enter an expense title.')
+  if (!values.categoryName) errors.push('Choose an expense category.')
+  if (!values.expenseDate) errors.push('Choose an expense date.')
+  if (!Number.isFinite(amount) || amount <= 0) errors.push('Enter an amount greater than zero.')
+  if (!values.paymentMethod) errors.push('Choose a payment method.')
+  if (!values.branchId) errors.push('Choose a branch.')
 
   return errors
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import HRDashboardPage from './HRDashboardPage'
 import EmployeeDirectoryPage from './EmployeeDirectoryPage'
 import AddEmployeePage from './AddEmployeePage'
@@ -15,11 +15,46 @@ type Props = {
   onNavigate: (label: string) => void
 }
 
+const employeeManagementNavigation = [
+  'HR Dashboard',
+  'All Employees',
+  'Add Employee',
+  'Attendance',
+  'Salary Management',
+  'Salary Slips',
+] as const
+
+function EmployeeManagementLayout({ activePage, onNavigate, children }: Props & { children: ReactNode }) {
+  return (
+    <div className="employee-management-workspace">
+      <nav className="employee-management-nav" aria-label="Employee Management">
+        {employeeManagementNavigation.map(label => (
+          <button
+            type="button"
+            className={activePage === label ? 'is-active' : ''}
+            aria-current={activePage === label ? 'page' : undefined}
+            key={label}
+            onClick={() => onNavigate(label)}
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
+      {children}
+    </div>
+  )
+}
+
 function isHrWorkflowPage(page: string): page is HrWorkflowPageName {
   return hrWorkflowPageNames.some(pageName => pageName === page)
 }
 
 export default function EmployeeManagementPage({ activePage, onNavigate }: Props) {
+  const renderPage = (content: ReactNode) => (
+    <EmployeeManagementLayout activePage={activePage} onNavigate={onNavigate}>
+      {content}
+    </EmployeeManagementLayout>
+  )
   const [employees, setEmployees] = useState<EmployeeDirectoryRecord[]>([])
   const [branches, setBranches] = useState<MemberBranch[]>([])
   const [branchError, setBranchError] = useState('')
@@ -134,43 +169,43 @@ export default function EmployeeManagementPage({ activePage, onNavigate }: Props
   }
 
   if (activePage === 'HR Dashboard') {
-    return <HRDashboardPage employees={employees} loading={directoryLoading} />
+    return renderPage(<HRDashboardPage employees={employees} loading={directoryLoading} />)
   }
 
   if (activePage === 'All Employees' && internalScreen === 'profile') {
     if (profileLoading) {
-      return <main className="hr-page"><div className="hr-data-notice" role="status">Loading employee profile…</div></main>
+      return renderPage(<main className="hr-page"><div className="hr-data-notice" role="status">Loading employee profile…</div></main>)
     }
     if (profileError || !selectedEmployee) {
-      return (
+      return renderPage(
         <main className="hr-page">
           <button type="button" className="hr-back-button" onClick={() => setInternalScreen('page')}>← All Employees</button>
           <div className="hr-form-error" role="alert">{profileError || 'Employee profile is unavailable.'}</div>
-        </main>
+        </main>,
       )
     }
-    return <EmployeeProfilePage
+    return renderPage(<EmployeeProfilePage
       employee={selectedEmployee}
       onBack={() => setInternalScreen('page')}
       onEdit={() => setInternalScreen('edit')}
       onStatusChange={status => setEmployeeStatus(selectedEmployee.id, status)}
       statusSaving={statusSaving}
-    />
+    />)
   }
 
   if (activePage === 'All Employees' && internalScreen === 'edit' && selectedEmployee) {
-    return <AddEmployeePage
+    return renderPage(<AddEmployeePage
       branches={branches}
       branchError={branchError}
       branchesLoading={branchesLoading}
       initialEmployee={selectedEmployee}
       onBack={() => setInternalScreen('profile')}
       onSave={saveEmployee}
-    />
+    />)
   }
 
   if (activePage === 'All Employees') {
-    return <EmployeeDirectoryPage
+    return renderPage(<EmployeeDirectoryPage
       employees={employees}
       loading={directoryLoading}
       error={directoryError}
@@ -178,29 +213,29 @@ export default function EmployeeManagementPage({ activePage, onNavigate }: Props
       onViewProfile={employee => { void openProfile(employee) }}
       onSetStatus={(employee, status) => setEmployeeStatus(employee.id, status)}
       onDownloadDocument={(employeeId, type) => employeeService.getEmployeeDocumentDownloadUrl(employeeId, type)}
-    />
+    />)
   }
 
   if (activePage === 'Add Employee') {
-    return <AddEmployeePage
+    return renderPage(<AddEmployeePage
       branches={branches}
       branchError={branchError}
       branchesLoading={branchesLoading}
       onBack={() => onNavigate('All Employees')}
       onSave={saveEmployee}
-    />
+    />)
   }
 
   if (isHrWorkflowPage(activePage)) {
-    return <HrWorkflowPage
+    return renderPage(<HrWorkflowPage
       key={activePage}
       activePage={activePage}
       employees={employees}
       branches={branches}
       branchError={branchError}
       onViewProfile={() => onNavigate('All Employees')}
-    />
+    />)
   }
 
-  return <HRDashboardPage employees={employees} loading={directoryLoading} />
+  return renderPage(<HRDashboardPage employees={employees} loading={directoryLoading} />)
 }

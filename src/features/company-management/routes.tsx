@@ -1,24 +1,36 @@
-import { Navigate, Route, Routes } from 'react-router-dom'
-import ApprovalHistoryPage from './pages/ApprovalHistoryPage'
+import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import CapitalContributionsPage from './pages/CapitalContributionsPage'
-import CompanyReportsPage from './pages/CompanyReportsPage'
-import DirectorManagementPage from './pages/DirectorManagementPage'
-import DividendManagementPage from './pages/DividendManagementPage'
-import ProfitLossDashboardPage from './pages/ProfitLossDashboardPage'
-import ShareholderEquityPage from './pages/ShareholderEquityPage'
+import CompanyDashboardPage from './pages/CompanyDashboardPage'
+import { companyManagementNavigation } from './data/companyManagementNavigation'
 import './styles/company-management.css'
 
 export default function CompanyManagementRoutes() {
+  const location = useLocation()
+  const navigate = useNavigate()
+
   return (
-    <Routes>
-      <Route path="/company/directors" element={<DirectorManagementPage />} />
-      <Route path="/company/shareholders" element={<ShareholderEquityPage />} />
-      <Route path="/company/contributions" element={<CapitalContributionsPage />} />
-      <Route path="/company/profit-loss" element={<ProfitLossDashboardPage />} />
-      <Route path="/company/dividends" element={<DividendManagementPage />} />
-      <Route path="/company/approvals" element={<ApprovalHistoryPage />} />
-      <Route path="/company/reports" element={<CompanyReportsPage />} />
-      <Route path="*" element={<Navigate to="/company/directors" replace />} />
-    </Routes>
+    <div className="company-management-workspace">
+      <nav className="company-management-nav" aria-label="Company Management">
+        {companyManagementNavigation.map(({ label, path }) => {
+          const isActive = location.pathname === path || location.pathname.startsWith(`${path}/`)
+          return (
+            <button
+              type="button"
+              key={path}
+              className={isActive ? 'is-active' : ''}
+              aria-current={isActive ? 'page' : undefined}
+              onClick={() => navigate(path)}
+            >
+              {label}
+            </button>
+          )
+        })}
+      </nav>
+      <Routes>
+        <Route path="/company/dashboard" element={<CompanyDashboardPage />} />
+        <Route path="/company/contributions" element={<CapitalContributionsPage />} />
+        <Route path="*" element={<Navigate to="/company/dashboard" replace />} />
+      </Routes>
+    </div>
   )
 }
