@@ -31,6 +31,20 @@ export type ExpenseRecord = {
   description?: string
   notes?: string
   billFileName?: string
+  billFileDataUrl?: string
+}
+
+export type ExpenseFormValues = {
+  title: string
+  categoryName: string
+  expenseDate: string
+  amount: string
+  paymentMethod: string
+  branchId: string
+  vendor: string
+  description: string
+  billFileName: string
+  billFileDataUrl: string
 }
 
 export type ExpenseCategory = {

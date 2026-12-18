@@ -87,11 +87,12 @@ export const dashboardNavigation: DashboardNavigationItem[] = [
     icon: Wallet,
     children: [
       'Collection Dashboard',
+      'EMI Payment Entry',
       'Collect / Demand',
       'Member Collection History',
     ],
   },
-  { label: 'Finance Management', icon: CircleDollarSign, children: ['Office Expenses', 'Expense Categories', 'Recurring Expenses', 'Expense Approvals', 'Expense Reports'] },
+  { label: 'Finance Management', icon: CircleDollarSign, children: ['Expense Dashboard', 'Add Expense', 'All Expenses', 'Pending Approval'] },
   { label: 'Branch Management', icon: Building2, children: ['All branches', 'Branch performance'] },
   {
     label: 'Employee Management',
@@ -109,13 +110,8 @@ export const dashboardNavigation: DashboardNavigationItem[] = [
     label: 'Company Management',
     icon: Landmark,
     children: [
-      'Director Management',
-      'Shareholder & Equity',
+      'Company Dashboard',
       'Capital Contributions',
-      'Profit & Loss',
-      'Dividend Management',
-      'Approval & History',
-      'Company Reports',
     ],
   },
   { label: 'Reports', icon: BarChart3, children: ['Loan Reports', 'Collection Reports', 'Branch and Employee Reports', 'Financial Reports'] },

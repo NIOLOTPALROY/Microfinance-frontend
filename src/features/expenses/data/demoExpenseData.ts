@@ -23,6 +23,22 @@ const categoryBudgets: Array<{ id: string; name: string; monthlyBudget: number }
   { id: 'miscellaneous', name: 'Miscellaneous', monthlyBudget: 10000 },
 ]
 
+export const expenseFormCategories = [
+  'Office Rent',
+  'Electricity Bill',
+  'Internet & Telephone',
+  'Travel & Transport',
+  'Office Supplies',
+  'Staff Expenses',
+  'Maintenance',
+  'Marketing',
+  'Software & Hosting',
+  'Legal & Compliance',
+  'Miscellaneous',
+] as const
+
+export const expensePaymentMethods = ['Cash', 'UPI', 'Bank Transfer', 'Debit/Credit Card', 'Other'] as const
+
 export const demoExpenseCategories: ExpenseCategory[] = categoryBudgets.map(category => ({
   ...category,
   description: `${category.name} costs for preview purposes.`,

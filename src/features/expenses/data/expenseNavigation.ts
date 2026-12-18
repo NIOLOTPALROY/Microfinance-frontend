@@ -1,7 +1,6 @@
 export const expenseNavigation = [
-  { label: 'Office Expenses', path: '/finance/expenses' },
-  { label: 'Expense Categories', path: '/finance/expense-categories' },
-  { label: 'Recurring Expenses', path: '/finance/recurring-expenses' },
-  { label: 'Expense Approvals', path: '/finance/expense-approvals' },
-  { label: 'Expense Reports', path: '/finance/expense-reports' },
+  { label: 'Expense Dashboard', path: '/finance/expenses' },
+  { label: 'Add Expense', path: '/finance/add-expense' },
+  { label: 'All Expenses', path: '/finance/all-expenses' },
+  { label: 'Pending Approval', path: '/finance/expense-approvals' },
 ] as const

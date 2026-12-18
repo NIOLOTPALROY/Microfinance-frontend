@@ -172,7 +172,3 @@ export function CompanyActionDialog({ open, title, description, onClose, actionL
     </div>
   )
 }
-
-export function CompanyNotAvailable({ children }: { children: ReactNode }) {
-  return <span className="company-unavailable">{children}</span>
-}

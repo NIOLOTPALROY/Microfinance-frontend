@@ -1,5 +1,5 @@
-import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, ChevronRight } from 'lucide-react'
+import { useParams } from 'react-router-dom'
+import { ChevronRight } from 'lucide-react'
 import { reportCategories, reportList } from '../constants/reportList'
 import ReportCardGrid from '../components/ReportCardGrid'
 import '../styles/reports.css'
@@ -14,8 +14,7 @@ export default function ReportsCategoryPage() {
       <main className="reports-page">
         <div className="reports-home-empty">
           <strong>Report category not found</strong>
-          <span>Select a category from the Reports navigation.</span>
-          <Link to="/">Back to dashboard</Link>
+          <span>Choose a report category from the top navigation.</span>
         </div>
       </main>
     )
@@ -25,10 +24,6 @@ export default function ReportsCategoryPage() {
 
   return (
     <main className="reports-page reports-category-page">
-      <Link className="reports-back-button" to="/">
-        <ArrowLeft size={15} aria-hidden="true" />
-        Back to dashboard
-      </Link>
       <header className="reports-category-header">
         <nav className="reports-breadcrumb reports-category-breadcrumb" aria-label="Breadcrumb">
           <span>Reports</span>

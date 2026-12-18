@@ -100,6 +100,7 @@ const companyManagementItems = new Set<string>(companyManagementNavigation.map((
 const expenseNavigationItems = new Set<string>(expenseNavigation.map(({ label }) => label))
 const emiCollectionItems = new Map<string, string>([
   ['EMI Collection', '/emi/dashboard'],
+  ['EMI Payment Entry', '/emi/payment-entry'],
   ['Collection Dashboard', '/emi/dashboard'],
   ['Collect / Demand', '/emi/collection'],
   ['Member Collection History', '/emi/history'],
@@ -619,7 +620,7 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
             </Suspense>
           </div>
         ) : employeeManagementItems.has(activeItem) ? (
-          <div className="micro-content micro-content--hr" id="employee-management">
+          <div className="micro-content micro-content--hr micro-content--employee-management" id="employee-management">
             {currentUser.roles.includes('admin')
               ? <EmployeeManagementPage activePage={activeItem} onNavigate={navigateTo} />
               : <main className="hr-page"><div className="hr-form-error" role="alert">Employee management is available to administrators only.</div></main>}

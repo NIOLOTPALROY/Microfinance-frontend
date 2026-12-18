@@ -680,3 +680,55 @@
     display: none;
   }
 }
+
+.employee-management-workspace .hr-workflow-stat {
+  padding: 16px;
+}
+
+.employee-management-workspace .hr-workflow-stat > div > span {
+  font-size: 12px;
+}
+
+.employee-management-workspace .hr-workflow-stat strong {
+  font-size: clamp(19px, 1.8vw, 24px);
+}
+
+.employee-management-workspace .hr-workflow-stat small,
+.employee-management-workspace .hr-workflow-card-header > div:first-child > span {
+  font-size: 11px;
+}
+
+.employee-management-workspace .hr-workflow-card-header h2,
+.employee-management-workspace .hr-report-card > header h2 {
+  font-size: 16px;
+}
+
+.employee-management-workspace .hr-workflow-tools label,
+.employee-management-workspace .hr-workflow-tools input,
+.employee-management-workspace .hr-workflow-tools select,
+.employee-management-workspace .hr-workflow-form > label,
+.employee-management-workspace .hr-workflow-form input,
+.employee-management-workspace .hr-workflow-form select,
+.employee-management-workspace .hr-workflow-form textarea {
+  font-size: 13px;
+}
+
+.employee-management-workspace .hr-report-card > header span,
+.employee-management-workspace .hr-report-bars > div > span,
+.employee-management-workspace .hr-report-payroll span {
+  font-size: 12px;
+}
+
+.employee-management-workspace .hr-report-bars > div > strong,
+.employee-management-workspace .hr-report-payroll strong {
+  font-size: 15px;
+}
+
+.employee-management-workspace .hr-report-bars > div > i > b {
+  background: linear-gradient(90deg, #2879d0, #16a18f);
+}
+
+.employee-management-workspace .hr-report-toolbar > span,
+.employee-management-workspace .hr-empty-state {
+  font-size: 13px;
+}

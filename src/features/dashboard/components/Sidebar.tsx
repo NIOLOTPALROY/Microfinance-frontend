@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, HandCoins, X } from 'lucide-react'
 import { dashboardNavigation } from '../data/demoDashboardData'
 
@@ -30,13 +30,41 @@ function Sidebar({
   onToggleCollapsed,
   onCloseMobile,
 }: SidebarProps) {
+  const navRef = useRef<HTMLElement | null>(null)
+  const activeSubitemRef = useRef<HTMLButtonElement | null>(null)
+  const companyDashboardRef = useRef<HTMLButtonElement | null>(null)
+  const [scrollToCompanyDashboard, setScrollToCompanyDashboard] = useState(false)
   const [expandedItems, setExpandedItems] = useState<Set<string>>(() => {
     const activeGroup = dashboardNavigation.find(({ children }) => children?.includes(activeItem))
     return new Set(activeGroup ? [activeGroup.label] : [])
   })
 
+  useEffect(() => {
+    if (collapsed) return
+    const nav = navRef.current
+    const target = scrollToCompanyDashboard
+      ? companyDashboardRef.current
+      : activeSubitemRef.current ?? (activeItem === 'Company Dashboard' ? companyDashboardRef.current : null)
+    if (!nav || !target) return
+
+    const navRect = nav.getBoundingClientRect()
+    const targetRect = target.getBoundingClientRect()
+    const targetTop = nav.scrollTop + targetRect.top - navRect.top
+    const targetBottom = targetTop + target.offsetHeight
+    const visibleTop = nav.scrollTop
+    const visibleBottom = visibleTop + nav.clientHeight
+
+    if (targetTop < visibleTop) {
+      nav.scrollTo({ top: Math.max(0, targetTop - 8), behavior: 'smooth' })
+    } else if (targetBottom > visibleBottom) {
+      nav.scrollTo({ top: targetBottom - nav.clientHeight + 8, behavior: 'smooth' })
+    }
+  }, [activeItem, collapsed, expandedItems, scrollToCompanyDashboard])
+
   function toggleExpanded(label: string) {
     const currentlyExpanded = expandedItems.has(label)
+    if (label === 'Company Management') setScrollToCompanyDashboard(!currentlyExpanded)
+    else setScrollToCompanyDashboard(false)
     setExpandedItems((current) => {
       const next = new Set(current)
       if (currentlyExpanded) next.delete(label)
@@ -46,6 +74,7 @@ function Sidebar({
   }
 
   function selectItem(label: string) {
+    setScrollToCompanyDashboard(false)
     onNavigate(label)
     onCloseMobile()
   }
@@ -87,7 +116,7 @@ function Sidebar({
           <small>Together for a Better Life</small>
         </a>
 
-        <nav className="micro-nav" aria-label="Dashboard navigation">
+        <nav ref={navRef} className="micro-nav" aria-label="Dashboard navigation">
           {dashboardNavigation.map(({ label, icon: Icon, badge, children }) => {
             const expanded = expandedItems.has(label)
             const selected = activeItem === label || Boolean(children?.includes(activeItem))
@@ -128,6 +157,11 @@ function Sidebar({
                     {children.map((child) => (
                       <button
                         key={child}
+                        ref={child === 'Company Dashboard'
+                          ? companyDashboardRef
+                          : activeItem === child
+                            ? activeSubitemRef
+                            : undefined}
                         className={`micro-nav__subitem${activeItem === child ? ' micro-nav__subitem--active' : ''}`}
                         type="button"
                         onClick={() => selectItem(child)}

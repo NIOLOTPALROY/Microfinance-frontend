@@ -9,8 +9,9 @@ import personalLoanAccountService, {
   type RepaymentLedgerPage,
 } from '../../loans/personal/services/personalLoanAccountService'
 import { exportLoanCsv, formatLoanCurrency } from '../../loans/personal/utils/loanFormatting'
+import EmiPaymentEntry from './EmiPaymentEntry'
 
-type View = 'dashboard' | 'collection' | 'history'
+type View = 'dashboard' | 'collection' | 'history' | 'entry'
 type CollectionStatus = 'all' | 'unpaid' | 'overdue' | 'paid'
 type Result = {
   key: string
@@ -108,6 +109,7 @@ export default function EmiCollectionWorkspace({ view }: { view: View }) {
   const visibleInstallments = installments
 
   useEffect(() => {
+    if (view === 'entry') return
     const controller = new AbortController()
     const request = view === 'history'
       ? personalLoanAccountService.listRepayments(historyFilters, controller.signal)
@@ -200,28 +202,32 @@ export default function EmiCollectionWorkspace({ view }: { view: View }) {
 
   return (
     <main className="emi-workspace">
-      <header className="emi-workspace__header">
-        <div>
-          <span>PERSONAL LOANS</span>
-          <h1>EMI Collections</h1>
-          <p>Track scheduled instalments and record repayments against persisted loan accounts.</p>
-        </div>
-        <span className="emi-workspace__scope"><Wallet size={15} /> Personal loans only</span>
-      </header>
-
-      <div className="emi-workspace__notice" role="note">
-        Group and business loan collections are not connected yet. Payments recorded here are immediately saved to the account ledger and applied to its oldest outstanding instalments; there is no separate verification step.
-      </div>
-
       <nav className="emi-workspace__nav" aria-label="EMI collection">
-        <Link to="/emi/dashboard" className={view === 'dashboard' ? 'is-active' : ''}>Dashboard</Link>
+        <Link to="/emi/dashboard" className={view === 'dashboard' ? 'is-active' : ''}>Collection Dashboard</Link>
+        <Link to="/emi/payment-entry" className={view === 'entry' ? 'is-active' : ''}>EMI Payment Entry</Link>
         <Link to="/emi/collection" className={view === 'collection' ? 'is-active' : ''}>Collect / demand</Link>
         <Link to="/emi/history" className={view === 'history' ? 'is-active' : ''}>Payment history</Link>
       </nav>
 
+      <header className="emi-workspace__header">
+        <div>
+          <span>PERSONAL LOANS</span>
+          <h1>{view === 'entry' ? 'EMI Payment Entry' : 'EMI Collections'}</h1>
+          <p>{view === 'entry' ? 'Record EMI payments and manage loan repayments.' : 'Track scheduled instalments and record repayments against persisted loan accounts.'}</p>
+        </div>
+        <span className="emi-workspace__scope"><Wallet size={15} /> Personal loans only</span>
+      </header>
+
+      {view !== 'entry' && (
+        <div className="emi-workspace__notice" role="note">
+          Group and business loan collections are not connected yet. Payments recorded here are immediately saved to the account ledger and applied to its oldest outstanding instalments; there is no separate verification step.
+        </div>
+      )}
+
       {notice && <div className="emi-workspace__success" role="status"><CheckCircle2 size={16} />{notice}<button type="button" onClick={() => setNotice('')}>Dismiss</button></div>}
       {currentLoadError && <div className="emi-workspace__error" role="alert"><AlertCircle size={16} />{currentLoadError}<button type="button" onClick={() => setReloadKey(value => value + 1)}>Retry</button></div>}
 
+      {view === 'entry' && <EmiPaymentEntry />}
       {view === 'dashboard' && (
         <Dashboard
           collections={collectionResult}

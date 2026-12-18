@@ -1052,3 +1052,282 @@
     flex-direction: column;
   }
 }
+
+.micro-content--employee-management {
+  display: block !important;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: 0;
+  overscroll-behavior-y: contain;
+}
+
+.employee-management-workspace {
+  width: 100%;
+  min-width: 0;
+  min-height: 100%;
+  color: #173450;
+}
+
+.employee-management-nav {
+  position: sticky;
+  z-index: 20;
+  top: 10px;
+  display: flex;
+  width: 100%;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 10px 0;
+  border-radius: 12px;
+  border-bottom: 1px solid #dce9f2;
+  background: rgb(255 255 255 / 94%);
+  box-shadow: 0 5px 16px rgb(34 72 108 / 5%);
+  scrollbar-width: thin;
+  backdrop-filter: blur(12px);
+}
+
+.employee-management-nav button {
+  position: relative;
+  display: inline-flex;
+  min-height: 42px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  padding: 0 16px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: #526a82;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  white-space: nowrap;
+  transition: background .18s ease, color .18s ease, border-color .18s ease;
+}
+
+.employee-management-nav button:hover {
+  border-color: #d7e8ef;
+  background: #f2f8fb;
+  color: #147d82;
+}
+
+.employee-management-nav button.is-active {
+  border-color: #cde8e6;
+  background: linear-gradient(110deg, #eaf3ff, #e8f8f3);
+  color: #126f87;
+  box-shadow: inset 0 -2px 0 #13958c;
+}
+
+.employee-management-workspace > .hr-page {
+  width: 100%;
+  margin: 0;
+  padding: 24px 0 36px;
+}
+
+.employee-management-workspace .hr-page-header {
+  position: relative;
+  isolation: isolate;
+  min-height: 132px;
+  align-items: center;
+  margin-bottom: 18px;
+  overflow: hidden;
+  padding: 24px clamp(18px, 3vw, 38px);
+  border: 1px solid #278eab;
+  border-radius: 16px;
+  background:
+    radial-gradient(ellipse at 86% 0%, rgb(91 222 201 / 32%), transparent 34%),
+    linear-gradient(112deg, #155bb4 0%, #1679b9 48%, #108e86 100%);
+  box-shadow: 0 12px 26px rgb(21 91 145 / 16%);
+}
+
+.employee-management-workspace .hr-page-header::after {
+  position: absolute;
+  z-index: -1;
+  right: -42px;
+  bottom: -96px;
+  width: 250px;
+  height: 190px;
+  border: 1px solid rgb(255 255 255 / 15%);
+  border-radius: 50%;
+  content: "";
+  transform: rotate(-24deg);
+}
+
+.employee-management-workspace .hr-page-header p {
+  margin-bottom: 7px;
+  color: #bde8ed;
+  font-size: 12px;
+  letter-spacing: 1.5px;
+}
+
+.employee-management-workspace .hr-page-header h1 {
+  color: #fff;
+  font-size: clamp(27px, 2.5vw, 35px);
+  letter-spacing: -.5px;
+}
+
+.employee-management-workspace .hr-page-header div > span {
+  margin-top: 7px;
+  color: rgb(239 250 255 / 87%);
+  font-size: 14px;
+}
+
+.employee-management-workspace .hr-page-header__tag {
+  border-color: rgb(255 255 255 / 32%);
+  background: rgb(255 255 255 / 13%);
+  color: #fff;
+  font-size: 12px;
+  backdrop-filter: blur(8px);
+}
+
+.employee-management-workspace .hr-data-notice {
+  border-color: #cbe8e2;
+  background: linear-gradient(110deg, #eff7ff, #effaf6);
+  color: #426575;
+  font-size: 13px;
+}
+
+.employee-management-workspace .hr-data-notice svg {
+  width: 19px;
+  height: 19px;
+  color: #148b87;
+}
+
+.employee-management-workspace .hr-metric__icon,
+.employee-management-workspace .hr-workflow-stat__icon {
+  background: linear-gradient(135deg, #eaf3ff, #e3f7f1);
+  color: #138c8a;
+}
+
+.employee-management-workspace .hr-metric__icon svg,
+.employee-management-workspace .hr-list-icon svg,
+.employee-management-workspace .hr-page-header__tag svg,
+.employee-management-workspace .hr-primary-button svg,
+.employee-management-workspace .hr-secondary-button svg,
+.employee-management-workspace .hr-back-button svg,
+.employee-management-workspace .hr-row-action svg,
+.employee-management-workspace .hr-workflow-stat__icon svg,
+.employee-management-workspace .hr-data-notice > svg {
+  width: 18px;
+  height: 18px;
+}
+
+.employee-management-workspace .hr-primary-button {
+  border-color: #167f9d;
+  background: linear-gradient(110deg, #2378d3, #108d84);
+  font-size: 13px;
+  box-shadow: 0 5px 12px rgb(20 118 143 / 20%);
+}
+
+.employee-management-workspace .hr-primary-button:hover {
+  background: linear-gradient(110deg, #1d6fc4, #0d7c76);
+}
+
+.employee-management-workspace .hr-secondary-button,
+.employee-management-workspace .hr-back-button,
+.employee-management-workspace .hr-row-action {
+  font-size: 12px;
+}
+
+.employee-management-workspace .hr-page-header + .hr-data-notice {
+  margin-top: 0;
+}
+
+.employee-management-workspace .hr-metric > div span,
+.employee-management-workspace .hr-directory-summary span {
+  font-size: 12px;
+}
+
+.employee-management-workspace .hr-metric > div strong,
+.employee-management-workspace .hr-directory-summary strong {
+  font-size: 22px;
+}
+
+.employee-management-workspace .hr-metric > small {
+  font-size: 11px;
+}
+
+.employee-management-workspace .hr-card > header h2,
+.employee-management-workspace .hr-directory-heading h2 {
+  font-size: 16px;
+}
+
+.employee-management-workspace .hr-card > header span,
+.employee-management-workspace .hr-directory-heading > div > span {
+  font-size: 12px;
+}
+
+.employee-management-workspace .hr-dashboard-list li strong {
+  font-size: 12px;
+}
+
+.employee-management-workspace .hr-dashboard-list li > div > span {
+  font-size: 11px;
+}
+
+.employee-management-workspace .hr-employee-table th {
+  font-size: 11px;
+}
+
+.employee-management-workspace .hr-employee-table td {
+  font-size: 12px;
+}
+
+.employee-management-workspace .hr-filters label,
+.employee-management-workspace .hr-filters input,
+.employee-management-workspace .hr-filters select,
+.employee-management-workspace .hr-search input,
+.employee-management-workspace .hr-form-grid > label,
+.employee-management-workspace .hr-form-grid input,
+.employee-management-workspace .hr-form-grid select,
+.employee-management-workspace .hr-form-grid textarea {
+  font-size: 13px;
+}
+
+.employee-management-workspace .hr-form-grid > label small {
+  font-size: 11px;
+}
+
+.micro-dashboard[data-theme="dark"] .employee-management-nav {
+  border-color: #2a4260;
+  background: rgb(13 30 52 / 96%);
+}
+
+.micro-dashboard[data-theme="dark"] .employee-management-nav button {
+  color: #c2d4e9;
+}
+
+.micro-dashboard[data-theme="dark"] .employee-management-nav button:hover,
+.micro-dashboard[data-theme="dark"] .employee-management-nav button.is-active {
+  border-color: #315d70;
+  background: linear-gradient(110deg, #203d60, #174b4b);
+  color: #d3fbf4;
+}
+
+@media (max-width: 700px) {
+  .micro-content--employee-management {
+    overflow: visible;
+    padding: 0;
+  }
+
+  .employee-management-nav {
+    gap: 4px;
+    padding: 8px 0;
+  }
+
+  .employee-management-nav button {
+    min-height: 40px;
+    padding: 0 13px;
+    font-size: 13px;
+  }
+
+  .employee-management-workspace > .hr-page {
+    padding: 18px 0 28px;
+  }
+
+  .employee-management-workspace .hr-page-header {
+    min-height: 118px;
+    padding: 20px 17px;
+  }
+}
