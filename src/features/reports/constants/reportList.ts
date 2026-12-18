@@ -23,7 +23,7 @@ export const reportCategories: Array<{
       { id: 'loan-disbursement', name: 'Loan Disbursement Report', endpoint: '/reports/loans/disbursement', description: 'Daily or monthly disbursements by branch and employee.', filters: { from: true, to: true, branchId: true, employeeId: true, loanType: true, groupBy: true } },
       { id: 'active-closed-loans', name: 'Active and Closed Loans', endpoint: '/reports/loans/portfolio', description: 'Review active and closed loan accounts.', filters: { from: true, to: true, branchId: true, employeeId: true, loanType: true } },
       { id: 'loan-application-status', name: 'Loan Application Status', endpoint: '/reports/loans/applications/status', description: 'Applications grouped by pending, approved, and rejected status.', filters: { from: true, to: true, branchId: true, employeeId: true, loanType: true } },
-      { id: 'personal-group-summary', name: 'Personal Loan vs Group Loan Summary', endpoint: '/reports/loans/type-summary', description: 'Compare personal and group loan volume and value.', filters: { from: true, to: true, branchId: true } },
+      { id: 'personal-group-summary', name: 'Personal Loan vs Group Loan Summary', endpoint: '/reports/loans/type-summary', description: 'Personal-loan figures are live. Group-loan figures are unavailable until group loans are implemented.', filters: { from: true, to: true, branchId: true } },
       { id: 'outstanding-principal-interest', name: 'Outstanding Principal and Interest', endpoint: '/reports/loans/outstanding', description: 'Outstanding principal and interest by account.', filters: { from: true, to: true, branchId: true, employeeId: true, loanType: true } },
     ],
   },

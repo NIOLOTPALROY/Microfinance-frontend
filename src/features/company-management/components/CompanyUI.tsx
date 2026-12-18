@@ -1,5 +1,5 @@
 import { useEffect, type FormEvent, type ReactNode } from 'react'
-import { Building2, CircleAlert, ShieldCheck, X } from 'lucide-react'
+import { Building2, CircleAlert, X } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 
 export type CompanyTableColumn = { key: string; label: string }
@@ -27,10 +27,6 @@ export function CompanyPage({ title, description, icon: Icon = Building2, action
         </div>
         {actions && <div className="company-page__actions">{actions}</div>}
       </header>
-      <div className="company-demo-banner" role="note">
-        <ShieldCheck size={17} aria-hidden="true" />
-        <span><strong>DEMO PREVIEW</strong> — Illustrative data only. Changes, approvals and payments are not saved or processed.</span>
-      </div>
       <div className="company-page__content">{children}</div>
     </main>
   )
@@ -111,30 +107,61 @@ export function CompanyNotice({ children, tone = 'info' }: { children: ReactNode
   return <div className={`company-notice company-notice--${tone}`} role="note"><CircleAlert size={16} aria-hidden="true" /><span>{children}</span></div>
 }
 
-export function CompanyField({ label, type = 'text', placeholder, required = false, multiline = false }: {
+export function CompanyField({
+  label,
+  type = 'text',
+  placeholder,
+  required = false,
+  multiline = false,
+  value,
+  onChange,
+  options,
+  disabled = false,
+}: {
   label: string
   type?: string
   placeholder?: string
   required?: boolean
   multiline?: boolean
+  value: string
+  onChange: (value: string) => void
+  options?: string[]
+  disabled?: boolean
 }) {
   return (
     <label className="company-field">
       <span>{label}{required && <i aria-hidden="true"> *</i>}</span>
       {multiline
-        ? <textarea placeholder={placeholder} required={required} rows={3} />
-        : <input type={type} placeholder={placeholder} required={required} />}
+        ? <textarea placeholder={placeholder} required={required} rows={3} value={value} onChange={event => onChange(event.target.value)} disabled={disabled} />
+        : options
+          ? <select required={required} value={value} onChange={event => onChange(event.target.value)} disabled={disabled}>
+              <option value="">Select</option>
+              {options.map(option => <option key={option}>{option}</option>)}
+            </select>
+          : <input type={type} placeholder={placeholder} required={required} value={value} onChange={event => onChange(event.target.value)} disabled={disabled} />}
     </label>
   )
 }
 
-export function CompanyActionDialog({ open, title, description, onClose, actionLabel = 'Save', readOnly = false, children }: {
+export function CompanyActionDialog({
+  open,
+  title,
+  description,
+  onClose,
+  onSubmit,
+  actionLabel = 'Save',
+  isSubmitting = false,
+  error,
+  children,
+}: {
   open: boolean
   title: string
   description: string
   onClose: () => void
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void
   actionLabel?: string
-  readOnly?: boolean
+  isSubmitting?: boolean
+  error?: string
   children: ReactNode
 }) {
   useEffect(() => {
@@ -148,24 +175,20 @@ export function CompanyActionDialog({ open, title, description, onClose, actionL
 
   if (!open) return null
 
-  function preventDemoSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-  }
-
   return (
     <div className="company-dialog-backdrop">
       <section className="company-dialog" role="dialog" aria-modal="true" aria-labelledby="company-dialog-title">
         <header className="company-dialog__header">
-          <div><span>COMPANY MANAGEMENT · DEMO</span><h2 id="company-dialog-title">{title}</h2></div>
+          <div><span>COMPANY MANAGEMENT</span><h2 id="company-dialog-title">{title}</h2></div>
           <button type="button" className="company-icon-button" onClick={onClose} aria-label="Close dialog"><X size={18} /></button>
         </header>
         <p className="company-dialog__description">{description}</p>
-        <form onSubmit={preventDemoSubmit}>
+        <form onSubmit={onSubmit}>
           <div className="company-dialog__fields">{children}</div>
-          {!readOnly && <CompanyNotice tone="warning">Saving is disabled until the backend API, permissions and audit logging are connected.</CompanyNotice>}
+          {error && <CompanyNotice tone="warning">{error}</CompanyNotice>}
           <footer className="company-dialog__footer">
             <button type="button" className="company-button company-button--secondary" onClick={onClose}>Close</button>
-            {!readOnly && <button type="submit" className="company-button" disabled>{actionLabel} · Awaiting integration</button>}
+            <button type="submit" className="company-button" disabled={isSubmitting}>{isSubmitting ? 'Saving…' : actionLabel}</button>
           </footer>
         </form>
       </section>

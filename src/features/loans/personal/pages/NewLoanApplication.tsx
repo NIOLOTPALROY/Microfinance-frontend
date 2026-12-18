@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
 import { ArrowLeft, ArrowRight, Check, FileText } from 'lucide-react'
+import { ToastContainer, toast } from 'react-toastify'
+import 'react-toastify/dist/ReactToastify.css'
 import memberService, { type MemberSearchResult } from '../../../members/services/memberService'
 import type { MemberRecord } from '../../../members/types'
 import personalLoanApplicationService, { type LoanOfficer } from '../../applications/services/personalLoanApplicationService'
@@ -286,7 +288,6 @@ export default function NewLoanApplication({ initialApplication, onCreateApplica
     String(initialApplication?.repayment.customIntervalDays ?? 1),
   )
   const [errors, setErrors] = useState<string[]>([])
-  const [message, setMessage] = useState('')
   const [formValues, setFormValues] = useState<Record<string, string>>(() => getInitialFormValues(initialApplication))
   const [documents, setDocuments] = useState<LoanDocument[]>(initialApplication?.documents ?? [])
   const [memberDocumentState, setMemberDocumentState] = useState<{
@@ -571,7 +572,6 @@ export default function NewLoanApplication({ initialApplication, onCreateApplica
     }
     setIsSaving(true)
     setErrors([])
-    setMessage('')
     const submittedAmount = amount
     const submittedRate = rate
     const submittedMethod = method
@@ -654,11 +654,11 @@ export default function NewLoanApplication({ initialApplication, onCreateApplica
       const applicationId = await onCreateApplication(application, status, draftApplicationId)
       if (status === 'Draft') setDraftApplicationId(applicationId)
       else setSubmissionComplete(true)
-      setMessage(status === 'Draft'
+      toast.success(status === 'Draft'
         ? `Draft ${applicationId} saved on the server.`
-        : `Application ${applicationId} saved and submitted for verification.`)
+        : `Application ${applicationId} saved and submitted for verification.`, { autoClose: 5000 })
     } catch (error) {
-      setErrors([error instanceof Error ? error.message : 'Could not save the personal loan application.'])
+      toast.error(error instanceof Error ? error.message : 'Could not save the personal loan application.', { autoClose: 5000 })
     } finally {
       setIsSaving(false)
     }
@@ -687,13 +687,11 @@ export default function NewLoanApplication({ initialApplication, onCreateApplica
     if (step === 3 && !getInstallmentDate(firstRepaymentDate, frequency, 0, customIntervalDays, nonWorkingDayAdjustment)) nextErrors.push('Enter a valid first repayment date.')
     if (step === 3 && (!Number.isInteger(gracePeriodDays) || gracePeriodDays < 0)) nextErrors.push('Grace period must be a whole number of zero or more days.')
     setErrors(nextErrors)
-    setMessage('')
     if (!nextErrors.length) goToStep(Math.min(6, step + 1))
   }
 
   function previous() {
     setErrors([])
-    setMessage('')
     goToStep(Math.max(0, step - 1))
   }
 
@@ -753,6 +751,7 @@ export default function NewLoanApplication({ initialApplication, onCreateApplica
   ]
   return (
     <>
+      <ToastContainer position="top-right" autoClose={5000} closeOnClick pauseOnHover />
       <LoanPageHeader
         title={initialApplication ? 'Correct personal loan application' : 'Personal loan application'}
         description={initialApplication
@@ -780,8 +779,6 @@ export default function NewLoanApplication({ initialApplication, onCreateApplica
               {initialApplication.internalNotes.map((note, index) => <span key={`${note}-${index}`}>{note}</span>)}
             </div>
           )}
-          {errors.length > 0 && <div className="loan-validation" role="alert">{errors.map(error => <span key={error}>{error}</span>)}</div>}
-          {message && <div className="loan-validation loan-validation--success" role="status">{message}</div>}
           <div className="loan-form-section-head">
             <div>
               <span>STEP {step + 1} OF {steps.length}</span>
@@ -1179,6 +1176,8 @@ export default function NewLoanApplication({ initialApplication, onCreateApplica
             </div>
           )}
 
+          {errors.length > 0 && <div className="loan-validation" role="alert" aria-live="assertive">{errors.map(error => <span key={error}>{error}</span>)}</div>}
+          {isSaving && <p className="loan-submission-status" role="status" aria-live="polite">Submitting application to the server…</p>}
           <footer className="loan-wizard-footer">
             <button type="button" className="loan-secondary" disabled={step === 0} onClick={previous}><ArrowLeft size={15} /> Previous</button>
             {step === 6 ? (

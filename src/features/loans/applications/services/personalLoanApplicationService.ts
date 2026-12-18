@@ -5,6 +5,7 @@ import type {
   LoanDisbursementProof,
   PersonalLoanApplication,
   PersonalLoanApplicationDraft,
+  PersonalLoanApplicationSummary,
 } from '../types'
 
 type SaveStatus = Extract<LoanApplicationStatus, 'Draft' | 'Pending Verification'>
@@ -28,13 +29,24 @@ function getErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'The personal loan request could not be completed.'
 }
 
-async function list(signal?: AbortSignal): Promise<PersonalLoanApplication[]> {
+async function list(signal?: AbortSignal): Promise<PersonalLoanApplicationSummary[]> {
   try {
-    const response = await apiClient.get<{ data: PersonalLoanApplication[] }>(
+    const response = await apiClient.get<{ data: PersonalLoanApplicationSummary[] }>(
       '/personal-loan-applications',
       { signal },
     )
     return response.data.data
+  } catch (error) {
+    throw new Error(getErrorMessage(error), { cause: error })
+  }
+}
+
+async function get(applicationId: string): Promise<PersonalLoanApplication> {
+  try {
+    const response = await apiClient.get<{ application: PersonalLoanApplication }>(
+      `/personal-loan-applications/${encodeURIComponent(applicationId)}`,
+    )
+    return response.data.application
   } catch (error) {
     throw new Error(getErrorMessage(error), { cause: error })
   }
@@ -143,6 +155,7 @@ async function getDisbursementProof(applicationId: string): Promise<LoanDisburse
 
 export default {
   list,
+  get,
   listLoanOfficers,
   save,
   verify,

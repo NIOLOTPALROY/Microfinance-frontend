@@ -1,6 +1,6 @@
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import CapitalContributionsPage from './pages/CapitalContributionsPage'
-import CompanyDashboardPage from './pages/CompanyDashboardPage'
+import CompanyDashboardPage from './pages/ConnectedCompanyDashboardPage'
 import { companyManagementNavigation } from './data/companyManagementNavigation'
 import './styles/company-management.css'
 

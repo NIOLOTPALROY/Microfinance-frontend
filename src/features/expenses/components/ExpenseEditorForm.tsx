@@ -1,15 +1,18 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { FileText, RotateCcw, Save, Trash2, X } from 'lucide-react'
-import { demoBranches, expenseFormCategories, expensePaymentMethods } from '../data/demoExpenseData'
-import type { ExpenseFormValues, ExpenseRecord } from '../types'
+import type { ExpenseCategory, ExpenseFormValues, ExpenseRecord } from '../types'
+import { expensesApi } from '../services/expensesApi'
 import { validateExpenseForm } from '../utils/expenseCalculations'
-import { ExpenseField, ExpenseNotice, ExpensePanel } from './ExpenseUI'
+import { ExpenseField, ExpensePanel } from './ExpenseUI'
+
+const paymentMethods = ['Bank transfer', 'Cheque', 'Cash', 'UPI', 'Card']
 
 function emptyValues(): ExpenseFormValues {
   const now = new Date()
   return {
     title: '',
     categoryName: '',
+    categoryId: '',
     expenseDate: new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10),
     amount: '',
     paymentMethod: '',
@@ -18,42 +21,25 @@ function emptyValues(): ExpenseFormValues {
     description: '',
     billFileName: '',
     billFileDataUrl: '',
+    billFileKey: '',
   }
-}
-
-function categoryForExpense(categoryName: string) {
-  const equivalents: Record<string, string> = {
-    Electricity: 'Electricity Bill',
-    Internet: 'Internet & Telephone',
-    Travel: 'Travel & Transport',
-    Stationery: 'Office Supplies',
-    'Office Equipment': 'Office Supplies',
-    'Employee Expenses': 'Staff Expenses',
-    'Legal & Professional': 'Legal & Compliance',
-  }
-  const category = equivalents[categoryName] ?? categoryName
-  return expenseFormCategories.includes(category as (typeof expenseFormCategories)[number])
-    ? category
-    : 'Miscellaneous'
 }
 
 function valuesFromExpense(expense?: ExpenseRecord): ExpenseFormValues {
   if (!expense) return emptyValues()
-  const paymentMethod = expensePaymentMethods.find(
-    method => method.toLowerCase() === expense.paymentMethod?.toLowerCase(),
-  ) ?? (expense.paymentMethod ? 'Other' : '')
-
   return {
     title: expense.title,
-    categoryName: categoryForExpense(expense.categoryName),
+    categoryName: expense.categoryName,
+    categoryId: expense.categoryId,
     expenseDate: expense.expenseDate,
-    amount: String(Number(expense.amount) + Number(expense.gstAmount)),
-    paymentMethod,
+    amount: expense.amount,
+    paymentMethod: expense.paymentMethod ?? '',
     branchId: expense.branchId ?? 'head-office',
     vendor: expense.vendor,
     description: expense.description ?? '',
     billFileName: expense.billFileName ?? '',
-    billFileDataUrl: expense.billFileDataUrl ?? '',
+    billFileDataUrl: '',
+    billFileKey: expense.billFileKey ?? '',
   }
 }
 
@@ -62,71 +48,66 @@ export default function ExpenseEditorForm({
   onSave,
   onCancel,
   title = 'Add New Expense',
+  categories,
+  branches,
+  isSaving = false,
+  error = '',
 }: {
   initialExpense?: ExpenseRecord
-  onSave: (values: ExpenseFormValues) => void
+  onSave: (values: ExpenseFormValues) => Promise<void>
   onCancel?: () => void
   title?: string
+  categories: ExpenseCategory[]
+  branches: Array<{ id: string; name: string }>
+  isSaving?: boolean
+  error?: string
 }) {
   const fileInput = useRef<HTMLInputElement>(null)
   const [values, setValues] = useState(() => valuesFromExpense(initialExpense))
   const [errors, setErrors] = useState<string[]>([])
   const [attachmentError, setAttachmentError] = useState('')
+  const [receiptFile, setReceiptFile] = useState<File | null>(null)
 
   function update<Key extends keyof ExpenseFormValues>(key: Key, value: ExpenseFormValues[Key]) {
     setValues(current => ({ ...current, [key]: value }))
     setErrors([])
   }
 
-  function selectAttachment(file?: File) {
-    if (!file) return
-    const supported = /\.(pdf|jpe?g|png)$/i.test(file.name)
-    if (!supported) {
-      setAttachmentError('Choose a PDF, JPG, JPEG, or PNG file.')
-      if (fileInput.current) fileInput.current.value = ''
-      return
-    }
-
-    setAttachmentError('')
-    const reader = new FileReader()
-    reader.onload = () => {
-      const attachmentDataUrl = reader.result
-      if (typeof attachmentDataUrl === 'string') {
-        setValues(current => ({
-          ...current,
-          billFileName: file.name,
-          billFileDataUrl: attachmentDataUrl,
-        }))
-      } else {
-        setAttachmentError('Could not preview this attachment. Please choose another file.')
-      }
-    }
-    reader.onerror = () => setAttachmentError('Could not read this attachment. Please try again.')
-    reader.readAsDataURL(file)
-  }
-
   function resetForm() {
     setValues(valuesFromExpense(initialExpense))
     setErrors([])
     setAttachmentError('')
+    setReceiptFile(null)
     if (fileInput.current) fileInput.current.value = ''
   }
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const validationErrors = validateExpenseForm(values)
     setErrors(validationErrors)
     if (validationErrors.length) return
-    onSave(values)
-    if (!initialExpense) resetForm()
+
+    try {
+      const attachment = receiptFile ? await expensesApi.uploadReceipt(receiptFile) : null
+      await onSave({
+        ...values,
+        ...(attachment ?? {}),
+      })
+      if (!initialExpense) resetForm()
+    } catch (uploadError) {
+      setAttachmentError(uploadError instanceof Error ? uploadError.message : 'Unable to upload the receipt.')
+    }
   }
 
-  const attachmentIsImage = values.billFileDataUrl.startsWith('data:image/')
+  const activeCategories = categories.filter(category => category.status === 'Active')
+  const branchName = values.branchId === 'head-office'
+    ? 'Head Office'
+    : branches.find(branch => branch.id === values.branchId)?.name ?? ''
 
   return (
     <ExpensePanel
       title={initialExpense ? 'Edit Expense' : title}
-      description="Enter the expense details. This is a local demo preview and is not saved to the server."
+      description="Submit an expense for review. Approval and payment are recorded separately."
       actions={onCancel && (
         <button type="button" className="expense-icon-button" onClick={onCancel} aria-label="Close expense form">
           <X size={19} />
@@ -136,16 +117,42 @@ export default function ExpenseEditorForm({
       <form className="expense-form" onSubmit={submit} noValidate>
         <div className="expense-form-grid">
           <ExpenseField label="Expense title" value={values.title} onChange={value => update('title', value)} required />
-          <ExpenseField label="Expense category" value={values.categoryName} onChange={value => update('categoryName', value)} options={[...expenseFormCategories]} required />
+          <ExpenseField
+            label="Expense category"
+            value={values.categoryName}
+            onChange={value => {
+              const category = activeCategories.find(item => item.name === value)
+              setValues(current => ({ ...current, categoryName: value, categoryId: category?.id ?? '' }))
+              setErrors([])
+            }}
+            options={activeCategories.map(category => category.name)}
+            required
+          />
           <ExpenseField label="Expense date" type="date" value={values.expenseDate} onChange={value => update('expenseDate', value)} required />
-          <ExpenseField label="Amount (₹)" type="number" min="0.01" value={values.amount} onChange={value => update('amount', value)} required />
-          <ExpenseField label="Payment method" value={values.paymentMethod} onChange={value => update('paymentMethod', value)} options={[...expensePaymentMethods]} required />
-          <ExpenseField label="Branch" value={demoBranches.find(branch => branch.id === values.branchId)?.name ?? ''} onChange={value => update('branchId', demoBranches.find(branch => branch.name === value)?.id ?? '')} options={demoBranches.map(branch => branch.name)} required />
+          <ExpenseField label="Amount (INR)" type="number" min="0.01" value={values.amount} onChange={value => update('amount', value)} required />
+          <ExpenseField label="Payment method" value={values.paymentMethod} onChange={value => update('paymentMethod', value)} options={paymentMethods} required />
+          <ExpenseField
+            label="Branch / Head Office"
+            value={branchName}
+            onChange={value => update('branchId', value === 'Head Office' ? 'head-office' : branches.find(branch => branch.name === value)?.id ?? '')}
+            options={['Head Office', ...branches.map(branch => branch.name)]}
+            required
+          />
           <ExpenseField label="Paid to / vendor name" value={values.vendor} onChange={value => update('vendor', value)} />
           <label className="expense-field expense-attachment-upload">
             <span>Bill / receipt attachment</span>
-            <input ref={fileInput} type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" onChange={event => selectAttachment(event.target.files?.[0])} />
-            <small>PDF, JPG, JPEG or PNG</small>
+            <input
+              ref={fileInput}
+              type="file"
+              accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+              onChange={event => {
+                const file = event.target.files?.[0] ?? null
+                setReceiptFile(file)
+                setAttachmentError('')
+                if (file) update('billFileName', file.name)
+              }}
+            />
+            <small>Private upload · PDF, JPG, JPEG or PNG</small>
           </label>
           <ExpenseField label="Description / remarks" value={values.description} onChange={value => update('description', value)} multiline />
         </div>
@@ -153,27 +160,22 @@ export default function ExpenseEditorForm({
         {attachmentError && <p className="expense-field-error" role="alert">{attachmentError}</p>}
         {values.billFileName && (
           <div className="expense-attachment-preview">
-            {attachmentIsImage
-              ? <img src={values.billFileDataUrl} alt={`Preview of ${values.billFileName}`} />
-              : <FileText size={26} aria-hidden="true" />}
-            <div>
-              <strong>{values.billFileName}</strong>
-              {values.billFileDataUrl && <a href={values.billFileDataUrl} target="_blank" rel="noreferrer">Preview attachment</a>}
-            </div>
-            <button type="button" className="expense-icon-button" onClick={() => {
+            <FileText size={26} aria-hidden="true" />
+            <div><strong>{values.billFileName}</strong></div>
+            {!initialExpense && <button type="button" className="expense-icon-button" onClick={() => {
+              setReceiptFile(null)
               update('billFileName', '')
-              update('billFileDataUrl', '')
               if (fileInput.current) fileInput.current.value = ''
-            }} aria-label="Remove attachment"><Trash2 size={17} /></button>
+            }} aria-label="Remove attachment"><Trash2 size={17} /></button>}
           </div>
         )}
 
-        {errors.length > 0 && <ul className="expense-validation-errors" role="alert">{errors.map(error => <li key={error}>{error}</li>)}</ul>}
-        <ExpenseNotice>Expenses are stored in local demo state only. Saving here does not create a server record.</ExpenseNotice>
+        {errors.length > 0 && <ul className="expense-validation-errors" role="alert">{errors.map(validationError => <li key={validationError}>{validationError}</li>)}</ul>}
+        {error && <p className="expense-field-error" role="alert">{error}</p>}
         <div className="expense-form-actions">
           {onCancel && <button type="button" className="expense-button expense-button--secondary" onClick={onCancel}>Cancel</button>}
           <button type="button" className="expense-button expense-button--secondary" onClick={resetForm}><RotateCcw size={17} /> Reset</button>
-          <button type="submit" className="expense-button"><Save size={17} /> Save Expense</button>
+          <button type="submit" className="expense-button" disabled={isSaving}>{isSaving ? 'Saving…' : <><Save size={17} /> Save Expense</>}</button>
         </div>
       </form>
     </ExpensePanel>

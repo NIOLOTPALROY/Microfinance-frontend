@@ -465,10 +465,6 @@ function MemberRegistrationPage({
   }
 
   const displayMemberNumber = initialMember?.memberNumber ?? 'Assigned after saving'
-  const agentSelectionUnavailable = !initialMember
-    && !registrationAgentsLoading
-    && registrationAgents.length === 0
-
   return (
     <main className="member-registration">
       <div className="member-registration__topline">
@@ -528,16 +524,27 @@ function MemberRegistrationPage({
               </p>
             )}
             <label className="member-form-field">
-              <span>Employee / Agent{!initialMember && <b aria-label="required"> *</b>}</span>
+              <span>
+                Employee / Agent
+                {!initialMember && !registrationAgentsLoading && registrationAgents.length > 0 && (
+                  <b aria-label="required"> *</b>
+                )}
+              </span>
               <select
                 name="registeredByEmployeeId"
-                required={!initialMember}
+                required={!initialMember && !registrationAgentsLoading && registrationAgents.length > 0}
                 disabled={registrationAgentsLoading || (registrationAgents.length === 0 && !initialMember)}
                 value={selectedRegistrationAgentId}
                 onChange={(event) => setSelectedRegistrationAgentId(event.target.value)}
               >
                 <option value="" disabled>
-                  {registrationAgentsLoading ? 'Loading employees…' : 'Select employee'}
+                  {registrationAgentsLoading
+                    ? 'Loading employees…'
+                    : registrationAgentsError
+                      ? 'Employee list unavailable'
+                      : registrationAgents.length === 0
+                        ? 'No active employees'
+                        : 'Select employee'}
                 </option>
                 {initialMember?.registeredByEmployeeId
                   && !registrationAgents.some(agent => agent.id === initialMember.registeredByEmployeeId)
@@ -552,7 +559,15 @@ function MemberRegistrationPage({
                   </option>
                 ))}
               </select>
-              {registrationAgentsError && <small role="alert">{registrationAgentsError}</small>}
+              {registrationAgentsError ? (
+                <small role="alert">
+                  {registrationAgentsError} The signed-in user is recorded as the creator; agent assignment is optional.
+                </small>
+              ) : !registrationAgentsLoading && registrationAgents.length === 0 ? (
+                <small className="member-form-field__hint" role="status">
+                  No active employees are available. The signed-in user is recorded as the creator; agent assignment is optional.
+                </small>
+              ) : null}
             </label>
           </div>
         </section>
@@ -568,10 +583,32 @@ function MemberRegistrationPage({
           />
         ))}
 
+        <section className="member-form-section">
+          <div className="member-form-section__heading">
+            <span>06</span>
+            <div>
+              <h2>WhatsApp communication consent</h2>
+              <p>Only enable this after the member has explicitly agreed to receive loan-related WhatsApp updates.</p>
+            </div>
+          </div>
+          <label className="member-consent-option">
+            <input type="hidden" name="communicationWhatsappConsent" value="false" />
+            <input
+              type="checkbox"
+              name="communicationWhatsappConsent"
+              value="true"
+              defaultChecked={initialMember?.communicationWhatsappConsent ?? false}
+            />
+            <span>
+              The member agrees to receive WhatsApp messages about loan application updates, disbursement, and repayment reminders at their registered mobile number.
+            </span>
+          </label>
+        </section>
+
         {initialMember && (
           <section className="member-form-section">
             <div className="member-form-section__heading">
-              <span>06</span>
+              <span>07</span>
               <div>
                 <h2>Current uploaded files</h2>
                 <p>Choose a replacement or mark a file for removal. Saved replacements are cleaned up after the update succeeds.</p>
@@ -629,7 +666,7 @@ function MemberRegistrationPage({
 
         <div className="member-registration__actions">
           <button type="reset" className="member-registration__reset" disabled={isSubmitting}>Reset form</button>
-          <button type="submit" className="member-registration__submit" disabled={isSubmitting || registrationAgentsLoading || agentSelectionUnavailable}>
+          <button type="submit" className="member-registration__submit" disabled={isSubmitting}>
             {isSubmitting ? 'Saving…' : initialMember ? 'Save changes' : 'Save member'}
           </button>
         </div>

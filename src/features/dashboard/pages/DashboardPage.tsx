@@ -20,11 +20,14 @@ import LoadingSkeleton from '../../reports/components/LoadingSkeleton'
 import { companyManagementNavigation } from '../../company-management/data/companyManagementNavigation'
 import { expenseNavigation } from '../../expenses/data/expenseNavigation'
 import type {
+  GroupLoanApplication,
   GroupLoanApplicationDraft,
   LoanApplication,
+  LoanApplicationListItem,
   LoanApplicationStatus,
   PersonalLoanApplication,
   PersonalLoanApplicationDraft,
+  PersonalLoanApplicationSummary,
 } from '../../loans/applications/types'
 import personalLoanApplicationService from '../../loans/applications/services/personalLoanApplicationService'
 import BranchPerformance from '../components/BranchPerformance'
@@ -62,6 +65,33 @@ function MemberModuleNav({ isRegistration, onNavigate }: { isRegistration: boole
       <button type="button" className={isRegistration ? 'active' : ''} aria-current={isRegistration ? 'page' : undefined} onClick={() => onNavigate('Register Member')}>Register Member</button>
     </nav>
   )
+}
+
+function toPersonalLoanApplicationSummary(
+  application: PersonalLoanApplication,
+): PersonalLoanApplicationSummary {
+  return {
+    id: application.id,
+    status: application.status,
+    submittedAt: application.submittedAt,
+    verificationStatus: application.verificationStatus,
+    verificationOfficer: application.verificationOfficer,
+    verificationResult: application.verificationResult,
+    currentApprovalLevel: application.currentApprovalLevel,
+    assignedApprover: application.assignedApprover,
+    applicationDecisionByName: application.applicationDecisionByName,
+    applicationDecisionAt: application.applicationDecisionAt,
+    disbursementProofStatus: application.disbursementProofStatus,
+    loanType: 'Personal',
+    applicantName: application.applicantName,
+    memberId: application.memberId,
+    mobileNumber: application.mobileNumber,
+    branch: application.branch,
+    requestedAmount: application.requestedAmount,
+    purpose: application.purpose,
+    applicationDate: application.applicationDate,
+    assignedEmployee: application.assignedEmployee,
+  }
 }
 
 const personalLoanItems = new Set([
@@ -149,7 +179,7 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
   const [registrationAgentsError, setRegistrationAgentsError] = useState<string | null>(null)
   const [memberBeingEdited, setMemberBeingEdited] = useState<MemberRecord | null>(null)
   const [memberFeedback, setMemberFeedback] = useState<string | null>(null)
-  const [loanApplications, setLoanApplications] = useState<LoanApplication[]>([])
+  const [loanApplications, setLoanApplications] = useState<LoanApplicationListItem[]>([])
   const [loanApplicationsLoaded, setLoanApplicationsLoaded] = useState(false)
   const [loanApplicationsLoading, setLoanApplicationsLoading] = useState(false)
   const [loanApplicationsError, setLoanApplicationsError] = useState<string | null>(null)
@@ -254,28 +284,11 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
   useEffect(() => {
     if (!loanApplicationItems.has(activeItem)) return
     const controller = new AbortController()
-    void personalLoanApplicationService.list(controller.signal)
-      .then((personalApplications) => {
-        if (controller.signal.aborted) return
-        setLoanApplications(current => [
-          ...current.filter(application => application.loanType !== 'Personal'),
-          ...personalApplications,
-        ])
-        setLoanApplicationsLoaded(true)
-      })
-      .catch((error: unknown) => {
-        if (!controller.signal.aborted) {
-          setLoanApplicationsError(
-            error instanceof Error ? error.message : 'Could not load personal loan applications.',
-          )
-          setLoanApplicationsLoaded(true)
-        }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoanApplicationsLoading(false)
-      })
+    queueMicrotask(() => {
+      if (!controller.signal.aborted) void loadPersonalLoanApplications(controller.signal)
+    })
     return () => controller.abort()
-  }, [activeItem])
+  }, [activeItem, loadPersonalLoanApplications])
 
   useEffect(() => {
     if (!canListBranches) return
@@ -493,33 +506,32 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
   }
 
   function createLoanApplication(
-    draft: PersonalLoanApplicationDraft | GroupLoanApplicationDraft,
+    draft: GroupLoanApplicationDraft,
     status: Extract<LoanApplicationStatus, 'Draft' | 'Pending Verification'>,
     existingId?: string,
   ): string {
     const now = new Date().toISOString()
     if (existingId) {
-      setLoanApplications((current) => current.map((application) => (
-        application.id === existingId
-          ? {
-              ...application,
-              ...draft,
-              status,
-              submittedAt: status === 'Pending Verification' ? now : application.submittedAt,
-              verificationStatus: status === 'Pending Verification' ? 'Pending' : application.verificationStatus,
-              verificationResult: status === 'Pending Verification' ? 'Not reviewed' : application.verificationResult,
-              activity: [...application.activity, {
-                action: status === 'Draft' ? 'Draft updated' : 'Application submitted',
-                actor: currentUser.displayName,
-                date: now,
-              }],
-            }
-          : application
-      )))
+      setLoanApplications(current => current.map(application => {
+        if (application.id !== existingId || application.loanType !== 'Group') return application
+        return {
+          ...application,
+          ...draft,
+          status,
+          submittedAt: status === 'Pending Verification' ? now : application.submittedAt,
+          verificationStatus: status === 'Pending Verification' ? 'Pending' : application.verificationStatus,
+          verificationResult: status === 'Pending Verification' ? 'Not reviewed' : application.verificationResult,
+          activity: [...application.activity, {
+            action: status === 'Draft' ? 'Draft updated' : 'Application submitted',
+            actor: currentUser.displayName,
+            date: now,
+          }],
+        }
+      }))
       return existingId
     }
     nextLoanApplicationSequence.current += 1
-    const application: LoanApplication = {
+    const application: GroupLoanApplication = {
       ...draft,
       id: `LA-${new Date().getFullYear()}-${String(nextLoanApplicationSequence.current).padStart(6, '0')}`,
       status,
@@ -547,15 +559,18 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
   ): Promise<string> {
     const application = await personalLoanApplicationService.save(draft, status, existingId)
     setLoanApplications(current => [
-      application,
+      toPersonalLoanApplicationSummary(application),
       ...current.filter(existing => existing.id !== application.id),
     ])
     return application.id
   }
 
   function updateLoanApplication(updatedApplication: LoanApplication) {
+    const listItem = updatedApplication.loanType === 'Personal'
+      ? toPersonalLoanApplicationSummary(updatedApplication)
+      : updatedApplication
     setLoanApplications((current) => current.map((application) => (
-      application.id === updatedApplication.id ? updatedApplication : application
+      application.id === updatedApplication.id ? listItem : application
     )))
   }
 
@@ -614,8 +629,8 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
             </Suspense>
           </div>
         ) : isFinancePath ? (
-          <div className="micro-content micro-content--expenses" id="finance-management">
-            <Suspense fallback={<div className="company-loading" role="status">Loading finance management…</div>}>
+          <div className="micro-content micro-content--expenses" id="expenses-management">
+            <Suspense fallback={<div className="company-loading" role="status">Loading expenses management…</div>}>
               <ExpensesRoutes />
             </Suspense>
           </div>

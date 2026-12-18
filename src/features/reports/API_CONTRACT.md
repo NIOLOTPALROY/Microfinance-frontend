@@ -1,6 +1,6 @@
 # Reports API Contract
 
-The frontend currently uses fictional fixtures with `USE_MOCK = true` in `services/reportsService.ts`. The API methods below use the shared Axios client, whose configured base URL already includes `/api`. No report endpoint is currently called by the UI.
+The reports UI uses the authenticated backend endpoints through `services/reportsApi.ts`; the shared Axios client already includes `/api`. Example IDs and amounts in this document are illustrative, not production data.
 
 ## Shared request contract
 
@@ -274,20 +274,17 @@ Relevant filters: `from`, `to`, `branchId`, `page`, `limit`, `sortBy`, `sortOrde
     "netProfit": 120100
   },
   "data": [
-    { "id": "PL-2026-10", "period": "October 2026", "periodDate": "2026-10-01", "branchId": "BR-MAIN", "branchName": "Main Branch", "interestIncome": 90200, "feeIncome": 10800, "penaltyIncome": 0, "operatingExpenses": 65000, "netProfit": 36000 }
+    { "id": "2026-10-01-BR-MAIN", "period": "October 2026", "periodDate": "2026-10-01", "branchId": "BR-MAIN", "branchName": "Main Branch", "interestIncome": "Not recorded", "feeIncome": "Not recorded", "penaltyIncome": "Not recorded", "totalLoanAmountGiven": 415000, "operatingExpenses": 65000, "netProfit": "Not recorded" }
   ],
   "pagination": { "page": 1, "limit": 10, "total": 3 }
 }
 ```
 
-`totalInvestment` means capital funds invested in the business, separate from loan
-disbursements. The current demo has no capital-funding records, so the UI displays
-“Not recorded” rather than inventing a value. In a live response, provide it as a
-numeric amount. `totalLoanAmountGiven` is the sum of personal and group loan
-disbursements matching the report filters. `interestIncome` is the recorded interest
-charged on personal and group loans; do not estimate it from a rate in this report.
-Calculate `netProfit` as `interestIncome + feeIncome + penaltyIncome - operatingExpenses`.
-`netProfit` may be negative, indicating a loss.
+`totalInvestment` is not currently recorded by this report. `totalLoanAmountGiven`
+includes persisted personal-loan disbursements only; group-loan data is unavailable.
+Interest, fee, and penalty income are returned as “Not recorded” because repayment
+records do not allocate payments to those components. `netProfit` is therefore also
+“Not recorded” rather than an estimate.
 
 ## Backend implementation notes
 
@@ -295,11 +292,11 @@ Calculate `netProfit` as `interestIncome + feeIncome + penaltyIncome - operating
 - Use server-side authorization for branch-scoped access and any sensitive financial data.
 - Keep monetary values numeric in JSON. The frontend formats them as INR.
 - The frontend expects stable row identifiers (`id`) and sortable field names matching each response row.
-- `reportsApi.ts` maps the report IDs to these endpoint paths. Switch `USE_MOCK` to `false` only after the backend endpoints are available.
+- `reportsApi.ts` maps report IDs to the live backend endpoints; `USE_MOCK` is `false`.
 
 ### Report filter options
 
-When `USE_MOCK` is `false`, the branch and employee dropdowns request:
+The branch and employee dropdowns request:
 
 `GET /api/reports/filter-options`
 

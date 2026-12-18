@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { FolderTree, Pencil, Plus, Search, Wallet } from 'lucide-react'
 import {
   ExpenseDialog,
@@ -10,53 +10,90 @@ import {
   ExpenseTable,
   type ExpenseTableRow,
 } from '../components/ExpenseUI'
-import { demoExpenseBudgets, demoExpenseCategories } from '../data/demoExpenseData'
-import type { ExpenseCategory } from '../types'
+import { expensesApi, type ExpenseCategoryInput } from '../services/expensesApi'
+import type { ExpenseCategory, ExpenseReportRow } from '../types'
 import { formatExpenseMoney } from '../utils/formatExpenseMoney'
 
-type CategoryDraft = Omit<ExpenseCategory, 'id'> & { parentCategoryId: string }
-
-const emptyDraft: CategoryDraft = {
+const emptyDraft: ExpenseCategoryInput = {
   name: '',
   description: '',
   parentCategoryId: '',
-  status: 'Active',
-  monthlyBudget: '',
-  annualBudget: '',
+  monthlyBudget: '0',
+  annualBudget: '0',
+}
+
+function isCanceled(error: unknown) {
+  return error instanceof Error && error.name === 'CanceledError'
 }
 
 export default function ExpenseCategoriesPage() {
   const [query, setQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
+  const [categories, setCategories] = useState<ExpenseCategory[]>([])
+  const [budgetRows, setBudgetRows] = useState<ExpenseReportRow[]>([])
   const [editingCategory, setEditingCategory] = useState<ExpenseCategory | null>(null)
   const [isAdding, setIsAdding] = useState(false)
-  const [draft, setDraft] = useState<CategoryDraft>(emptyDraft)
+  const [draft, setDraft] = useState<ExpenseCategoryInput>(emptyDraft)
+  const [isLoading, setIsLoading] = useState(true)
+  const [isSaving, setIsSaving] = useState(false)
+  const [error, setError] = useState('')
+  const [success, setSuccess] = useState('')
 
-  const categories = useMemo(() => demoExpenseCategories.filter(category =>
+  const loadData = useCallback(async (signal?: AbortSignal) => {
+    setError('')
+    try {
+      const [managedCategories, report] = await Promise.all([
+        expensesApi.listManagedCategories(signal),
+        expensesApi.getExpenseReport('budget-utilization', {}, signal),
+      ])
+      if (signal?.aborted) return
+      setCategories(managedCategories)
+      setBudgetRows(report.rows)
+    } catch (loadError) {
+      if (!isCanceled(loadError)) {
+        setError(loadError instanceof Error ? loadError.message : 'Unable to load categories and budgets.')
+      }
+    } finally {
+      if (!signal?.aborted) setIsLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    void Promise.resolve().then(() => {
+      if (!controller.signal.aborted) void loadData(controller.signal)
+    })
+    return () => controller.abort()
+  }, [loadData])
+
+  const filteredCategories = useMemo(() => categories.filter(category =>
     category.name.toLowerCase().includes(query.trim().toLowerCase()) &&
     (!statusFilter || category.status === statusFilter),
-  ), [query, statusFilter])
-  const annualBudgetTotal = demoExpenseCategories.reduce((sum, category) => sum + Number(category.annualBudget), 0)
-  const activeCount = demoExpenseCategories.filter(category => category.status === 'Active').length
+  ), [categories, query, statusFilter])
+  const annualBudgetTotal = categories.reduce((sum, category) => sum + Number(category.annualBudget), 0)
+  const activeCount = categories.filter(category => category.status === 'Active').length
+  const budgetByCategory = new Map(budgetRows.map(row => [String(row.categoryId), row]))
 
-  const rows: ExpenseTableRow[] = categories.map(category => {
-    const budget = demoExpenseBudgets.find(item => item.categoryId === category.id)
+  const rows: ExpenseTableRow[] = filteredCategories.map(category => {
+    const budget = budgetByCategory.get(category.id)
     const actual = Number(budget?.actualExpense ?? 0)
     const allocated = Number(category.monthlyBudget)
-    const utilization = allocated ? (actual / allocated) * 100 : 0
+    const utilization = allocated > 0 ? (actual / allocated) * 100 : 0
     return {
       id: category.id,
       name: <strong>{category.name}</strong>,
       description: category.description,
-      parent: '—',
+      parent: categories.find(item => item.id === category.parentCategoryId)?.name ?? '—',
       status: <ExpenseStatus tone={category.status === 'Active' ? 'green' : 'neutral'}>{category.status}</ExpenseStatus>,
       monthlyBudget: formatExpenseMoney(category.monthlyBudget),
       annualBudget: formatExpenseMoney(category.annualBudget),
       actual: formatExpenseMoney(actual),
       utilization: `${utilization.toFixed(1)}%`,
       actions: <span className="expense-row-actions">
-        <button type="button" className="expense-link-button" onClick={() => editCategory(category)}><Pencil size={13} /> Edit preview</button>
-        <button type="button" className="expense-link-button" disabled title="Deactivation requires backend authorization and audit logging">Deactivate</button>
+        <button type="button" className="expense-link-button" onClick={() => editCategory(category)}><Pencil size={13} /> Edit</button>
+        <button type="button" className="expense-link-button" onClick={() => void toggleCategory(category)}>
+          {category.status === 'Active' ? 'Deactivate' : 'Activate'}
+        </button>
       </span>,
     }
   })
@@ -64,6 +101,8 @@ export default function ExpenseCategoriesPage() {
   function closeDialog() {
     setIsAdding(false)
     setEditingCategory(null)
+    setDraft(emptyDraft)
+    setError('')
   }
 
   function editCategory(category: ExpenseCategory) {
@@ -72,28 +111,69 @@ export default function ExpenseCategoriesPage() {
       name: category.name,
       description: category.description,
       parentCategoryId: category.parentCategoryId ?? '',
-      status: category.status,
       monthlyBudget: category.monthlyBudget,
       annualBudget: category.annualBudget,
     })
   }
 
+  async function submitCategory(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setIsSaving(true)
+    setError('')
+    try {
+      const input = {
+        ...draft,
+        parentCategoryId: draft.parentCategoryId || (editingCategory ? '' : undefined),
+      }
+      if (editingCategory) {
+        await expensesApi.updateCategory(editingCategory.id, input)
+        setSuccess('Category updated.')
+      } else {
+        await expensesApi.createCategory(input)
+        setSuccess('Category created.')
+      }
+      closeDialog()
+      await loadData()
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : 'Unable to save the category.')
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  async function toggleCategory(category: ExpenseCategory) {
+    setError('')
+    try {
+      await expensesApi.updateCategory(category.id, { isActive: category.status !== 'Active' })
+      setSuccess(`Category ${category.status === 'Active' ? 'deactivated' : 'activated'}.`)
+      await loadData()
+    } catch (toggleError) {
+      setError(toggleError instanceof Error ? toggleError.message : 'Unable to update category status.')
+    }
+  }
+
   return (
     <ExpensePage
       title="Expense Categories"
-      description="Manage the categories and budget limits used to classify office and branch expenses."
-      actions={<button type="button" className="expense-button" onClick={() => { setEditingCategory(null); setDraft(emptyDraft); setIsAdding(true) }}><Plus size={16} /> Add category</button>}
+      description="Manage persisted categories and monthly and annual budget limits."
+      actions={<button type="button" className="expense-button" onClick={() => {
+        setError('')
+        setDraft(emptyDraft)
+        setEditingCategory(null)
+        setIsAdding(true)
+      }}><Plus size={16} /> Add category</button>}
     >
-      <ExpenseNotice tone="warning">Categories and budgets below are fictional defaults for UI preview. Add, edit and deactivate actions do not persist until the category API is connected.</ExpenseNotice>
+      {error && <ExpenseNotice tone="warning">{error} <button type="button" onClick={() => void loadData()}>Retry</button></ExpenseNotice>}
+      {success && <ExpenseNotice>{success}</ExpenseNotice>}
       <ExpenseMetricCards metrics={[
-        { label: 'Default categories', value: String(demoExpenseCategories.length), detail: 'Categories supplied for preview', icon: FolderTree },
-        { label: 'Active categories', value: String(activeCount), detail: 'Demo status only', icon: FolderTree, tone: 'green' },
-        { label: 'Annual budget total', value: formatExpenseMoney(annualBudgetTotal), detail: 'Illustrative category budgets', icon: Wallet, tone: 'violet' },
+        { label: 'Categories', value: String(categories.length), detail: 'Persisted expense categories', icon: FolderTree },
+        { label: 'Active categories', value: String(activeCount), detail: 'Available for expense submission', icon: FolderTree, tone: 'green' },
+        { label: 'Annual budget total', value: formatExpenseMoney(annualBudgetTotal), detail: 'Configured category budgets', icon: Wallet, tone: 'violet' },
       ]} />
       <section className="expense-toolbar" aria-label="Expense category filters">
         <label className="expense-search"><Search size={16} aria-hidden="true" /><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search category" aria-label="Search expense categories" /></label>
         <label className="expense-filter"><span>Status</span><select value={statusFilter} onChange={event => setStatusFilter(event.target.value)}><option value="">All statuses</option><option>Active</option><option>Inactive</option></select></label>
-        <span className="expense-result-count">{categories.length} categories</span>
+        <span className="expense-result-count">{isLoading ? 'Loading…' : `${filteredCategories.length} categories`}</span>
       </section>
       <ExpenseTable
         columns={[
@@ -113,17 +193,23 @@ export default function ExpenseCategoriesPage() {
       <ExpenseDialog
         open={isAdding || editingCategory !== null}
         title={editingCategory ? 'Edit expense category' : 'Add expense category'}
-        description="Category changes are only previewed here; they are not saved or activated."
+        description="Budget amounts are configured for the category and actuals come from approved expenses."
         onClose={closeDialog}
+        onSubmit={submitCategory}
+        submitLabel={editingCategory ? 'Save changes' : 'Create category'}
+        isSubmitting={isSaving}
+        error={error}
       >
-        <div className="expense-form-grid">
-          <ExpenseField label="Category name" value={draft.name} onChange={value => setDraft(current => ({ ...current, name: value }))} required />
-          <ExpenseField label="Category description" value={draft.description} onChange={value => setDraft(current => ({ ...current, description: value }))} multiline />
-          <ExpenseField label="Parent category" value={demoExpenseCategories.find(category => category.id === draft.parentCategoryId)?.name ?? ''} onChange={value => setDraft(current => ({ ...current, parentCategoryId: demoExpenseCategories.find(category => category.name === value)?.id ?? '' }))} options={demoExpenseCategories.map(category => category.name)} />
-          <ExpenseField label="Status" value={draft.status} onChange={value => setDraft(current => ({ ...current, status: value === 'Inactive' ? 'Inactive' : 'Active' }))} options={['Active', 'Inactive']} />
-          <ExpenseField label="Monthly budget (INR)" type="number" min="0" value={draft.monthlyBudget} onChange={value => setDraft(current => ({ ...current, monthlyBudget: value }))} required />
-          <ExpenseField label="Annual budget (INR)" type="number" min="0" value={draft.annualBudget} onChange={value => setDraft(current => ({ ...current, annualBudget: value }))} required />
-        </div>
+        <ExpenseField label="Category name" value={draft.name} onChange={value => setDraft(current => ({ ...current, name: value }))} required />
+        <ExpenseField label="Category description" value={draft.description} onChange={value => setDraft(current => ({ ...current, description: value }))} multiline />
+        <ExpenseField
+          label="Parent category"
+          value={categories.find(category => category.id === draft.parentCategoryId)?.name ?? ''}
+          onChange={value => setDraft(current => ({ ...current, parentCategoryId: categories.find(category => category.name === value)?.id ?? '' }))}
+          options={categories.filter(category => category.id !== editingCategory?.id).map(category => category.name)}
+        />
+        <ExpenseField label="Monthly budget (INR)" type="number" min="0" value={draft.monthlyBudget} onChange={value => setDraft(current => ({ ...current, monthlyBudget: value }))} required />
+        <ExpenseField label="Annual budget (INR)" type="number" min="0" value={draft.annualBudget} onChange={value => setDraft(current => ({ ...current, annualBudget: value }))} required />
       </ExpenseDialog>
     </ExpensePage>
   )

@@ -49,5 +49,6 @@ export type MemberRecord = {
   accountType?: string
   bankDocumentReference?: string
   bankVerification?: string
+  communicationWhatsappConsent?: boolean
   internalRemarks?: string
 }

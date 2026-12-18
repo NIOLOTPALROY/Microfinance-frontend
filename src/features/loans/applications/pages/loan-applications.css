@@ -181,49 +181,6 @@
   color: #fff;
 }
 
-.loan-application-stats {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-  margin: 17px 0 20px;
-}
-
-.loan-application-stats article {
-  position: relative;
-  display: grid;
-  min-height: 94px;
-  align-content: center;
-  gap: 8px;
-  padding: 18px 20px;
-  border: 1px solid #dfe9f4;
-  border-top: 3px solid #3478d2;
-  border-radius: 15px;
-  background: linear-gradient(135deg, #fff, #eff6ff);
-  box-shadow: 0 6px 18px rgb(37 76 131 / 7%);
-  transition: transform .18s ease, box-shadow .18s ease;
-}
-
-.loan-application-stats article:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 11px 24px rgb(37 76 131 / 11%);
-}
-
-.loan-application-stats article:nth-child(2) {
-  border-top-color: #159b83;
-  background: linear-gradient(135deg, #fff, #effbf7);
-}
-
-.loan-application-stats span {
-  color: #617994;
-  font-size: 12px;
-}
-
-.loan-application-stats strong {
-  color: #1d3d69;
-  font-size: 27px;
-  letter-spacing: -.4px;
-}
-
 .loan-application-list {
   overflow: hidden;
   border: 1px solid #dce7f3;
@@ -736,12 +693,6 @@
   font-weight: 700;
 }
 
-@media (max-width: 950px) {
-  .loan-application-stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
 @media (max-width: 620px) {
   .micro-content--loan-applications {
     padding: 15px;
@@ -758,18 +709,6 @@
 
   .loan-applications-notice {
     padding: 11px 12px;
-  }
-
-  .loan-application-stats {
-    gap: 8px;
-  }
-
-  .loan-application-stats article {
-    padding: 12px;
-  }
-
-  .loan-application-stats strong {
-    font-size: 19px;
   }
 
   .loan-application-filters {
@@ -817,6 +756,12 @@
   }
 }
 
+@media (max-width: 780px) {
+  .micro-content--loan-applications {
+    overflow-y: visible;
+  }
+}
+
 .micro-dashboard[data-theme="dark"] .loan-applications-module {
   color: #dce8f8;
 }
@@ -861,23 +806,10 @@
   color: #fff;
 }
 
-.micro-dashboard[data-theme="dark"] .loan-application-stats article {
-  border-color: #2b4563;
-  border-top-color: #6398ed;
-  background: linear-gradient(135deg, #172f4e, #122541);
-}
-
-.micro-dashboard[data-theme="dark"] .loan-application-stats article:nth-child(2) {
-  border-top-color: #36b79c;
-  background: linear-gradient(135deg, #15362f, #122541);
-}
-
-.micro-dashboard[data-theme="dark"] .loan-application-stats span,
 .micro-dashboard[data-theme="dark"] .loan-application-list__heading p {
   color: #a9bad0;
 }
 
-.micro-dashboard[data-theme="dark"] .loan-application-stats strong,
 .micro-dashboard[data-theme="dark"] .loan-application-list__heading h2 {
   color: #e4efff;
 }
