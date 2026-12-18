@@ -24,17 +24,17 @@ function summaryCards(summary: Record<string, string | number>, reportId: string
   const profitLossLabels: Record<string, string> = {
     totalInvestment: 'Total investment',
     totalLoanAmountGiven: 'Loan amount given',
-    interestIncome: 'Interest from personal and group loans',
+    interestIncome: 'Interest income',
     feeIncome: 'Processing fees',
     penaltyIncome: 'Penalties',
     operatingExpenses: 'Office expenses',
     netProfit: 'Profit / loss',
   }
   const profitLossDetails: Record<string, string> = {
-    totalInvestment: 'Capital funds are not recorded in the current demo data.',
-    totalLoanAmountGiven: 'Total personal and group loan disbursements',
-    interestIncome: 'Interest charged on personal and group loans',
-    netProfit: 'Interest + fees + penalties - office expenses',
+    totalInvestment: 'Verified capital contributions; not inferred from loan disbursements.',
+    totalLoanAmountGiven: 'Recorded personal-loan disbursements only.',
+    interestIncome: 'Repayment records do not separate principal, interest, fees, or penalties.',
+    netProfit: 'Not calculated when income components are not recorded.',
   }
 
   return Object.entries(summary).map(([key, value]) => {
@@ -125,7 +125,7 @@ export default function ReportDetailPage({ reportId }: Props) {
         <h1>{reportDefinition.name}</h1>
         <span>{reportDefinition.description}</span>
       </header>
-      <div className="reports-demo-notice" role="note">DEMO DATA: all figures below are fictional sample values. Filters update the report URL so the view can be shared.</div>
+      <div className="reports-demo-notice" role="note">Live report data is loaded from the server. Metrics without a persisted source are shown as “Not recorded”. Group-loan reporting is unavailable until that loan type is implemented.</div>
       <ReportFilters filters={filters} config={reportDefinition.filters} options={filterOptions.options ?? undefined} onChange={updateFilters} />
       {filterOptions.error && <div className="reports-inline-error" role="alert">
         {filterOptions.error.message} <button type="button" onClick={filterOptions.retry}>Retry loading filters</button>
@@ -156,7 +156,7 @@ export default function ReportDetailPage({ reportId }: Props) {
           onLimitChange={limit => updateFilters({ limit, page: 1 })}
           onSortChange={(sortBy, sortOrder) => updateFilters({ sortBy, sortOrder, page: 1 })}
           emptyTitle="No report rows match these filters"
-          emptyDescription="Adjust the search or filters to see available demo records."
+          emptyDescription="Adjust the search or filters to see persisted records."
         />
       </>}
     </main>

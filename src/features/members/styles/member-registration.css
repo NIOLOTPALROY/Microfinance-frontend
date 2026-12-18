@@ -382,7 +382,7 @@
 
 .member-registration__reset:disabled,
 .member-registration__submit:disabled {
-  cursor: wait;
+  cursor: not-allowed;
   opacity: .7;
 }
 

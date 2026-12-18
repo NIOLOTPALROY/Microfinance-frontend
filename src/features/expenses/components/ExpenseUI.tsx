@@ -1,5 +1,5 @@
 import { useEffect, type ComponentType, type FormEvent, type ReactNode } from 'react'
-import { CircleAlert, ReceiptText, ShieldCheck, X } from 'lucide-react'
+import { CircleAlert, ReceiptText, X } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 import { expenseNavigation } from '../data/expenseNavigation'
 
@@ -14,7 +14,7 @@ export function ExpensePage({ title, description, actions, children }: {
 }) {
   return (
     <main className="expense-page">
-      <nav className="expense-workspace-nav" aria-label="Finance Management">
+      <nav className="expense-workspace-nav" aria-label="Expenses Management">
         {expenseNavigation.map(({ label, path }) => (
           <NavLink key={path} to={path} end className={({ isActive }) => isActive ? 'is-active' : ''}>
             {label}
@@ -22,13 +22,9 @@ export function ExpensePage({ title, description, actions, children }: {
         ))}
       </nav>
       <header className="expense-page__header">
-        <div><span className="expense-page__eyebrow">FINANCE MANAGEMENT</span><h1>{title}</h1><p>{description}</p></div>
+        <div><span className="expense-page__eyebrow">EXPENSES MANAGEMENT</span><h1>{title}</h1><p>{description}</p></div>
         {actions && <div className="expense-page__actions">{actions}</div>}
       </header>
-      <div className="expense-demo-banner" role="note">
-        <ShieldCheck size={19} aria-hidden="true" />
-        <span><strong>DEMO PREVIEW</strong> — Expense records use frontend demo data. Changes stay in local module state and are not saved to the server.</span>
-      </div>
       <div className="expense-page__content">{children}</div>
     </main>
   )
@@ -136,13 +132,17 @@ export function ExpenseField({ label, value, onChange, type = 'text', placeholde
   )
 }
 
-export function ExpenseDialog({ open, title, description, onClose, children, footer }: {
+export function ExpenseDialog({ open, title, description, onClose, children, footer, onSubmit, submitLabel = 'Save', isSubmitting = false, error }: {
   open: boolean
   title: string
   description: string
   onClose: () => void
   children: ReactNode
   footer?: ReactNode
+  onSubmit?: (event: FormEvent<HTMLFormElement>) => void
+  submitLabel?: string
+  isSubmitting?: boolean
+  error?: string
 }) {
   useEffect(() => {
     if (!open) return
@@ -162,14 +162,15 @@ export function ExpenseDialog({ open, title, description, onClose, children, foo
   return (
     <div className="expense-dialog-backdrop">
       <section className="expense-dialog" role="dialog" aria-modal="true" aria-labelledby="expense-dialog-title">
-        <header className="expense-dialog__header"><div><span>FINANCE MANAGEMENT · DEMO</span><h2 id="expense-dialog-title">{title}</h2></div><button type="button" className="expense-icon-button" onClick={onClose} aria-label="Close dialog"><X size={18} /></button></header>
+        <header className="expense-dialog__header"><div><span>EXPENSES MANAGEMENT</span><h2 id="expense-dialog-title">{title}</h2></div><button type="button" className="expense-icon-button" onClick={onClose} aria-label="Close dialog"><X size={18} /></button></header>
         <p className="expense-dialog__description">{description}</p>
-        <form onSubmit={preventSubmit}>
+        <form onSubmit={onSubmit ?? preventSubmit}>
           <div className="expense-dialog__fields">{children}</div>
+          {error && <p className="expense-field-error" role="alert">{error}</p>}
           <footer className="expense-dialog__footer">
             {footer ?? <>
               <button type="button" className="expense-button expense-button--secondary" onClick={onClose}>Close</button>
-              <button type="submit" className="expense-button" disabled title="Saving is unavailable until backend integration">Save · Awaiting integration</button>
+              {onSubmit && <button type="submit" className="expense-button" disabled={isSubmitting}>{isSubmitting ? 'Saving…' : submitLabel}</button>}
             </>}
           </footer>
         </form>

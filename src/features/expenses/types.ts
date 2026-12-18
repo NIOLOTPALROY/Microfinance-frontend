@@ -5,6 +5,7 @@ export type ExpensePaymentStatus = 'Unpaid' | 'Partially Paid' | 'Paid' | 'Needs
 export type ExpenseLocationType = 'Head Office' | 'Branch'
 export type ExpenseFrequency = 'Monthly' | 'Quarterly' | 'Half-yearly' | 'Yearly'
 export type ExpenseRecordStatus = 'Active' | 'Inactive'
+export type ExpensePaymentMethod = 'Bank transfer' | 'Cheque' | 'Cash' | 'UPI' | 'Card'
 
 export type ExpenseRecord = {
   id: string
@@ -32,6 +33,10 @@ export type ExpenseRecord = {
   notes?: string
   billFileName?: string
   billFileDataUrl?: string
+  billFileKey?: string
+  submittedAt?: string
+  createdAt?: string
+  updatedAt?: string
 }
 
 export type ExpenseFormValues = {
@@ -40,11 +45,13 @@ export type ExpenseFormValues = {
   expenseDate: string
   amount: string
   paymentMethod: string
+  categoryId: string
   branchId: string
   vendor: string
   description: string
   billFileName: string
   billFileDataUrl: string
+  billFileKey: string
 }
 
 export type ExpenseCategory = {
@@ -68,6 +75,7 @@ export type RecurringExpense = {
   branchName: string
   frequency: ExpenseFrequency
   amount: ExpenseMoney
+  paymentMethod: ExpensePaymentMethod
   nextDueDate: string
   status: 'Active' | 'Paused'
 }
@@ -78,6 +86,21 @@ export type ExpenseBudget = {
   categoryId: string
   allocatedBudget: ExpenseMoney
   actualExpense: ExpenseMoney
+}
+
+export type ExpenseOptions = {
+  categories: ExpenseCategory[]
+  branches: Array<{ id: string; name: string }>
+}
+
+export type ExpensePayment = {
+  id: string
+  amount: ExpenseMoney
+  paymentMethod: ExpensePaymentMethod
+  paymentReference: string
+  paymentDate: string
+  recordedBy: string
+  createdAt: string
 }
 
 export type ExpenseApprovalRecord = {
@@ -145,4 +168,5 @@ export type ExpenseDraft = {
   description: string
   billFileName?: string
   notes: string
+  billFileKey?: string
 }

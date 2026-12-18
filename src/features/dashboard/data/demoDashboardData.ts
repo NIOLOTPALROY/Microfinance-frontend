@@ -92,7 +92,7 @@ export const dashboardNavigation: DashboardNavigationItem[] = [
       'Member Collection History',
     ],
   },
-  { label: 'Finance Management', icon: CircleDollarSign, children: ['Expense Dashboard', 'Add Expense', 'All Expenses', 'Pending Approval'] },
+  { label: 'Expenses Management', icon: CircleDollarSign, children: ['Expense Dashboard', 'Add Expense', 'All Expenses', 'Pending Approval', 'Categories & Budgets', 'Recurring Expenses', 'Expense Reports'] },
   { label: 'Branch Management', icon: Building2, children: ['All branches', 'Branch performance'] },
   {
     label: 'Employee Management',

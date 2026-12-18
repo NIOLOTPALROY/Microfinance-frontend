@@ -465,10 +465,6 @@ function MemberRegistrationPage({
   }
 
   const displayMemberNumber = initialMember?.memberNumber ?? 'Assigned after saving'
-  const agentSelectionUnavailable = !initialMember
-    && !registrationAgentsLoading
-    && registrationAgents.length === 0
-
   return (
     <main className="member-registration">
       <div className="member-registration__topline">
@@ -528,16 +524,27 @@ function MemberRegistrationPage({
               </p>
             )}
             <label className="member-form-field">
-              <span>Employee / Agent{!initialMember && <b aria-label="required"> *</b>}</span>
+              <span>
+                Employee / Agent
+                {!initialMember && !registrationAgentsLoading && registrationAgents.length > 0 && (
+                  <b aria-label="required"> *</b>
+                )}
+              </span>
               <select
                 name="registeredByEmployeeId"
-                required={!initialMember}
+                required={!initialMember && !registrationAgentsLoading && registrationAgents.length > 0}
                 disabled={registrationAgentsLoading || (registrationAgents.length === 0 && !initialMember)}
                 value={selectedRegistrationAgentId}
                 onChange={(event) => setSelectedRegistrationAgentId(event.target.value)}
               >
                 <option value="" disabled>
-                  {registrationAgentsLoading ? 'Loading employees…' : 'Select employee'}
+                  {registrationAgentsLoading
+                    ? 'Loading employees…'
+                    : registrationAgentsError
+                      ? 'Employee list unavailable'
+                      : registrationAgents.length === 0
+                        ? 'No active employees'
+                        : 'Select employee'}
                 </option>
                 {initialMember?.registeredByEmployeeId
                   && !registrationAgents.some(agent => agent.id === initialMember.registeredByEmployeeId)
@@ -552,7 +559,15 @@ function MemberRegistrationPage({
                   </option>
                 ))}
               </select>
-              {registrationAgentsError && <small role="alert">{registrationAgentsError}</small>}
+              {registrationAgentsError ? (
+                <small role="alert">
+                  {registrationAgentsError} The signed-in user is recorded as the creator; agent assignment is optional.
+                </small>
+              ) : !registrationAgentsLoading && registrationAgents.length === 0 ? (
+                <small className="member-form-field__hint" role="status">
+                  No active employees are available. The signed-in user is recorded as the creator; agent assignment is optional.
+                </small>
+              ) : null}
             </label>
           </div>
         </section>
@@ -651,7 +666,7 @@ function MemberRegistrationPage({
 
         <div className="member-registration__actions">
           <button type="reset" className="member-registration__reset" disabled={isSubmitting}>Reset form</button>
-          <button type="submit" className="member-registration__submit" disabled={isSubmitting || registrationAgentsLoading || agentSelectionUnavailable}>
+          <button type="submit" className="member-registration__submit" disabled={isSubmitting}>
             {isSubmitting ? 'Saving…' : initialMember ? 'Save changes' : 'Save member'}
           </button>
         </div>

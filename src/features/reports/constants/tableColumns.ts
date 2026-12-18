@@ -150,6 +150,7 @@ export const reportTableColumns = {
     column('processingFees', 'Processing fees'),
     column('penalties', 'Penalties'),
     column('totalIncome', 'Total income'),
+    column('recordedCollections', 'Recorded repayments'),
   ],
   'cash-book': [
     column('date', 'Date'),
@@ -165,6 +166,7 @@ export const reportTableColumns = {
     column('interestIncome', 'Interest from loans'),
     column('feeIncome', 'Processing fees'),
     column('penaltyIncome', 'Penalties'),
+    column('totalLoanAmountGiven', 'Loan amount given'),
     column('operatingExpenses', 'Office expenses'),
     column('netProfit', 'Profit / loss'),
   ],

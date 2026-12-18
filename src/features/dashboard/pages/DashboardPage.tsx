@@ -629,8 +629,8 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
             </Suspense>
           </div>
         ) : isFinancePath ? (
-          <div className="micro-content micro-content--expenses" id="finance-management">
-            <Suspense fallback={<div className="company-loading" role="status">Loading finance management…</div>}>
+          <div className="micro-content micro-content--expenses" id="expenses-management">
+            <Suspense fallback={<div className="company-loading" role="status">Loading expenses management…</div>}>
               <ExpensesRoutes />
             </Suspense>
           </div>
