@@ -10,7 +10,7 @@ import {
   X,
 } from 'lucide-react'
 import { formatLoanCurrency } from '../../personal/utils/loanFormatting'
-import type { LoanGroup } from '../data/demoLoanGroups'
+import type { LoanGroup } from '../data/groupLoanTypes'
 
 export default function ViewGroup({ groups }: { groups: LoanGroup[] }) {
   const [query, setQuery] = useState('')

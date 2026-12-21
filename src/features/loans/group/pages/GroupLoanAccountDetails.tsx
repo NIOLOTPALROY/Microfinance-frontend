@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { ArrowLeft, BadgeCheck, Banknote, CalendarDays, ChevronDown, Download, FileText, HandCoins, MapPin, UsersRound, X } from 'lucide-react'
 import { exportLoanCsv, formatLoanCurrency } from '../../personal/utils/loanFormatting'
-import type { LoanGroup, GroupLoanRecord } from '../data/demoLoanGroups'
+import type { LoanGroup, GroupLoanRecord } from '../data/groupLoanTypes'
 import GroupLoanDocumentPreview, { type GroupLoanDocumentType } from './GroupLoanDocumentPreview'
 
 export type GroupLoanPayment = {
@@ -220,7 +220,7 @@ export default function GroupLoanAccountDetails({
             </table>
           </div>
         ) : <div className="loan-account-transaction-empty"><strong>No future instalments are recorded for this account.</strong></div>}
-        <p className="group-loan-account-note">The demo account provides the next due date only; the full approved repayment schedule is not available.</p>
+        <p className="group-loan-account-note">Repayment dates and balances are calculated from the saved group loan account schedule.</p>
       </section>
 
       <section className="loan-account-detail-panel loan-account-transactions">
@@ -240,7 +240,7 @@ export default function GroupLoanAccountDetails({
               ))}</tbody>
             </table>
           </div>
-        ) : <div className="loan-account-transaction-empty"><strong>No repayments have been recorded in this demo session.</strong></div>}
+        ) : <div className="loan-account-transaction-empty"><strong>No repayments have been recorded for this account.</strong></div>}
       </section>
 
       <section className="loan-account-detail-panel loan-account-transactions">

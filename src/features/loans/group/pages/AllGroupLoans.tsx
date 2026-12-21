@@ -1,81 +1,138 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Download, Search } from 'lucide-react'
 import { LoanPageHeader } from '../../personal/components/LoanPageHeader'
 import { formatLoanCurrency, exportLoanCsv } from '../../personal/utils/loanFormatting'
-import { demoGroupLoans, demoLoanGroups, type GroupLoanRecord } from '../data/demoLoanGroups'
+import type { GroupLoanRecord, LoanGroup } from '../data/groupLoanTypes'
+import groupLoanService from '../services/groupLoanService'
 import GroupLoanAccountDetails, { type GroupLoanPayment } from './GroupLoanAccountDetails'
 
-function addRepaymentPeriods(
-  value: string,
-  periods: number,
-  frequency: GroupLoanRecord['frequency'],
-) {
-  if (value === '—') return value
-  const [year, month, day] = value.split('-').map(Number)
-  if (frequency === 'Monthly') {
-    const targetMonth = month - 1 + periods
-    const targetYear = year + Math.floor(targetMonth / 12)
-    const normalizedMonth = ((targetMonth % 12) + 12) % 12
-    const lastDay = new Date(targetYear, normalizedMonth + 1, 0).getDate()
-    return `${targetYear}-${String(normalizedMonth + 1).padStart(2, '0')}-${String(Math.min(day, lastDay)).padStart(2, '0')}`
-  }
-  const daysPerPeriod = frequency === 'Weekly' ? 7 : 14
-  const date = new Date(year, month - 1, day + daysPerPeriod * periods)
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
-}
-
 export default function AllGroupLoans({ overdueOnly = false }: { overdueOnly?: boolean }) {
-  const [loans, setLoans] = useState(demoGroupLoans)
+  const [loans, setLoans] = useState<GroupLoanRecord[]>([])
+  const [groups, setGroups] = useState<LoanGroup[]>([])
   const [paymentsByLoan, setPaymentsByLoan] = useState<Record<string, GroupLoanPayment[]>>({})
   const [query, setQuery] = useState('')
   const [branch, setBranch] = useState('All branches')
   const [status, setStatus] = useState(overdueOnly ? 'Overdue' : '')
   const [page, setPage] = useState(1)
   const [selectedLoanId, setSelectedLoanId] = useState<string | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    setLoading(true)
+    setLoadError(null)
+    Promise.all([
+      groupLoanService.listAccounts(overdueOnly, controller.signal),
+      groupLoanService.listGroups(controller.signal),
+    ]).then(([accountRows, groupRows]) => {
+      if (controller.signal.aborted) return
+      setLoans(accountRows)
+      setGroups(groupRows)
+    }).catch(error => {
+      if (!controller.signal.aborted) {
+        setLoadError(error instanceof Error ? error.message : 'Could not load group loans.')
+      }
+    }).finally(() => {
+      if (!controller.signal.aborted) setLoading(false)
+    })
+    return () => controller.abort()
+  }, [overdueOnly])
+
   const rows = useMemo(() => loans.filter(loan => {
     const matchesText = `${loan.id} ${loan.groupId} ${loan.groupName}`.toLowerCase().includes(query.toLowerCase())
-    return matchesText && (branch === 'All branches' || loan.branch === branch) && (!status || loan.status === status) && (!overdueOnly || loan.status === 'Overdue')
+    return matchesText
+      && (branch === 'All branches' || loan.branch === branch)
+      && (!status || loan.status === status)
+      && (!overdueOnly || loan.status === 'Overdue')
   }), [branch, loans, overdueOnly, query, status])
   const visibleRows = rows.slice((page - 1) * 5, page * 5)
   const title = overdueOnly ? 'Overdue group loans' : 'All group loans'
   const selectedLoan = loans.find(loan => loan.id === selectedLoanId)
 
-  function recordRepayment(loanId: string, payment: GroupLoanPayment) {
-    setLoans(current => current.map(loan => {
-      if (loan.id !== loanId) return loan
-      const outstanding = Math.max(0, loan.outstanding - payment.amount)
-      const coveredPeriods = loan.instalment > 0 ? Math.floor(payment.amount / loan.instalment) : 0
-      return {
+  async function openLoan(loanId: string) {
+    setSelectedLoanId(loanId)
+    try {
+      const result = await groupLoanService.getAccount(loanId)
+      setLoans(current => current.map(loan => loan.id === loanId ? {
         ...loan,
-        outstanding,
-        nextDue: outstanding === 0
-          ? '—'
-          : coveredPeriods > 0 ? addRepaymentPeriods(loan.nextDue, coveredPeriods, loan.frequency) : loan.nextDue,
-        daysOverdue: outstanding === 0 || coveredPeriods > 0 ? 0 : loan.daysOverdue,
-        status: outstanding === 0 ? 'Closed' : coveredPeriods > 0 ? 'Active' : loan.status,
-      }
-    }))
-    setPaymentsByLoan(current => ({
-      ...current,
-      [loanId]: [...(current[loanId] ?? []), payment],
-    }))
+        principal: result.account.principal,
+        outstanding: result.account.outstanding,
+        instalment: result.account.instalment,
+        nextDue: result.account.nextDue,
+        daysOverdue: result.account.daysOverdue,
+        status: result.account.status,
+      } : loan))
+      setPaymentsByLoan(current => ({
+        ...current,
+        [loanId]: result.account.transactions.map((transaction: { id: string; date: string; amount: number; paymentMethod: string; reference: string | null }) => ({
+          id: transaction.id,
+          date: transaction.date.slice(0, 10),
+          amount: transaction.amount,
+          paymentMethod: transaction.paymentMethod as GroupLoanPayment['paymentMethod'],
+          reference: transaction.reference ?? undefined,
+        })),
+      }))
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : 'Could not load the group loan account.')
+      setSelectedLoanId(null)
+    }
+  }
+
+  async function recordRepayment(loanId: string, payment: GroupLoanPayment) {
+    try {
+      const account = await groupLoanService.recordRepayment(loanId, {
+        amount: payment.amount,
+        paymentMethod: payment.paymentMethod,
+        reference: payment.reference,
+      })
+      setLoans(current => current.map(loan => loan.id === loanId ? {
+        ...loan,
+        principal: account.principal,
+        outstanding: account.outstanding,
+        instalment: account.instalment,
+        nextDue: account.nextDue,
+        daysOverdue: account.daysOverdue,
+        status: account.status,
+      } : loan))
+      setPaymentsByLoan(current => ({
+        ...current,
+        [loanId]: account.transactions.map((transaction: { id: string; date: string; amount: number; paymentMethod: string; reference: string | null }) => ({
+          id: transaction.id,
+          date: transaction.date.slice(0, 10),
+          amount: transaction.amount,
+          paymentMethod: transaction.paymentMethod as GroupLoanPayment['paymentMethod'],
+          reference: transaction.reference ?? undefined,
+        })),
+      }))
+    } catch (error) {
+      throw error
+    }
   }
 
   if (selectedLoan) {
     return (
       <GroupLoanAccountDetails
         loan={selectedLoan}
-        group={demoLoanGroups.find(group => group.id === selectedLoan.groupId)}
+        group={groups.find(group => group.id === selectedLoan.groupId)}
         payments={paymentsByLoan[selectedLoan.id] ?? []}
         onBack={() => setSelectedLoanId(null)}
-        onRecordRepayment={payment => recordRepayment(selectedLoan.id, payment)}
+        onRecordRepayment={payment => void recordRepayment(selectedLoan.id, payment)}
       />
     )
   }
 
+  if (loading) return <div className="loan-empty"><strong>Loading group loans…</strong></div>
+  if (loadError) return <div className="loan-empty" role="alert"><strong>{loadError}</strong></div>
+
   return (
     <div className="group-loan-page">
-      <LoanPageHeader eyebrow={overdueOnly ? 'GROUP COLLECTIONS' : 'GROUP LOAN PORTFOLIO'} title={title} description={overdueOnly ? 'Track late group instalments and prioritize follow-up.' : 'Review group loan accounts, balances and next repayment dates.'} action={<button className="loan-primary" type="button" onClick={() => exportLoanCsv(overdueOnly ? 'overdue-group-loans.csv' : 'group-loans.csv', rows.map(row => ({ GroupLoanAccount: row.id, Group: row.groupName, Branch: row.branch, Principal: row.principal, Outstanding: row.outstanding, Status: row.status })))}><Download size={15} /> Export CSV</button>} />
+      <LoanPageHeader
+        eyebrow={overdueOnly ? 'GROUP COLLECTIONS' : 'GROUP LOAN PORTFOLIO'}
+        title={title}
+        description={overdueOnly ? 'Track late group instalments and prioritize follow-up.' : 'Review group loan accounts, balances and next repayment dates.'}
+        action={<button className="loan-primary" type="button" onClick={() => exportLoanCsv(overdueOnly ? 'overdue-group-loans.csv' : 'group-loans.csv', rows.map(row => ({ GroupLoanAccount: row.id, Group: row.groupName, Branch: row.branch, Principal: row.principal, Outstanding: row.outstanding, Status: row.status })))}><Download size={15} /> Export CSV</button>}
+      />
       <section className={`group-loan-portfolio-summary${overdueOnly ? ' is-overdue' : ''}`}>
         <article><span>{overdueOnly ? 'Overdue accounts' : 'Total accounts'}</span><strong>{overdueOnly ? loans.filter(loan => loan.status === 'Overdue').length : loans.length}</strong></article>
         <article><span>{overdueOnly ? 'Total overdue' : 'Active accounts'}</span><strong>{overdueOnly ? formatLoanCurrency(loans.filter(loan => loan.status === 'Overdue').reduce((sum, loan) => sum + loan.instalment, 0)) : loans.filter(loan => loan.status === 'Active').length}</strong></article>
@@ -86,28 +143,28 @@ export default function AllGroupLoans({ overdueOnly = false }: { overdueOnly?: b
           <label className="loan-search"><Search size={15} /><input value={query} onChange={event => { setQuery(event.target.value); setPage(1) }} placeholder="Search group name, group ID or loan account" /></label>
           <label><span>Branch</span><select value={branch} onChange={event => { setBranch(event.target.value); setPage(1) }}>
             <option>All branches</option>
-            {[...new Set(loans.map(loan => loan.branch).filter(Boolean))].map(branchName =>
-              <option key={branchName}>{branchName}</option>,
-            )}
+            {[...new Set(loans.map(loan => loan.branch).filter(Boolean))].map(branchName => <option key={branchName}>{branchName}</option>)}
           </select></label>
           {!overdueOnly && <label><span>Status</span><select value={status} onChange={event => { setStatus(event.target.value); setPage(1) }}><option value="">All statuses</option><option>Active</option><option>Overdue</option><option>Closed</option></select></label>}
         </div>
         <div className="loan-table-scroll">
           <table className="loan-table">
             <thead><tr><th>Group loan account</th><th>Group</th><th>Branch</th><th>Principal</th><th>Outstanding</th><th>Instalment</th><th>Next due date</th>{overdueOnly && <th>Days overdue</th>}<th>Status</th></tr></thead>
-            <tbody>{visibleRows.map(loan => <tr key={loan.id}>
-              <td><button type="button" className="loan-account-number" onClick={() => setSelectedLoanId(loan.id)} aria-label={`View group loan account ${loan.id}`}>{loan.id}</button><small>{loan.groupId}</small></td>
-              <td>{loan.groupName}</td>
-              <td>{loan.branch}</td>
-              <td>{formatLoanCurrency(loan.principal)}</td>
-              <td>{formatLoanCurrency(loan.outstanding)}</td>
-              <td>{formatLoanCurrency(loan.instalment)} <small>{loan.frequency}</small></td>
-              <td>{loan.nextDue}</td>
-              {overdueOnly && <td className="group-loan-overdue-days">{loan.daysOverdue} days</td>}
-              <td><span className={`group-loan-status group-loan-status--${loan.status.toLowerCase()}`}>{loan.status}</span></td>
-            </tr>)}</tbody>
+            <tbody>{visibleRows.map(loan => (
+              <tr key={loan.id}>
+                <td><button type="button" className="loan-account-number" onClick={() => void openLoan(loan.id)}>{loan.id}</button><small>{loan.groupId}</small></td>
+                <td>{loan.groupName}</td>
+                <td>{loan.branch}</td>
+                <td>{formatLoanCurrency(loan.principal)}</td>
+                <td>{formatLoanCurrency(loan.outstanding)}</td>
+                <td>{formatLoanCurrency(loan.instalment)} <small>{loan.frequency}</small></td>
+                <td>{loan.nextDue}</td>
+                {overdueOnly && <td className="group-loan-overdue-days">{loan.daysOverdue} days</td>}
+                <td><span className={`group-loan-status group-loan-status--${loan.status.toLowerCase()}`}>{loan.status}</span></td>
+              </tr>
+            ))}</tbody>
           </table>
-          {!visibleRows.length && <div className="loan-empty"><Search size={23} /><strong>No group loans found</strong><span>Adjust your search or filters.</span></div>}
+          {!visibleRows.length && <div className="loan-empty"><Search size={23} /><strong>No group loans found</strong><span>Create or disburse a group loan to populate this view.</span></div>}
         </div>
         <footer className="loan-table-footer"><span>{rows.length} accounts</span><div><button type="button" disabled={page === 1} onClick={() => setPage(current => current - 1)}>Previous</button><b>{page}</b><button type="button" disabled={page * 5 >= rows.length} onClick={() => setPage(current => current + 1)}>Next</button></div></footer>
       </section>

@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { demoLoanGroups, type LoanGroup } from '../data/demoLoanGroups'
+import { useEffect, useState } from 'react'
+import type { LoanGroup } from '../data/groupLoanTypes'
 import GroupCreation from './GroupCreation'
 import ViewGroup from './ViewGroup'
 import NewGroupLoanApplication from './NewGroupLoanApplication'
@@ -9,6 +9,7 @@ import GroupLoanDashboard from './GroupLoanDashboard'
 import '../../personal/styles/personal-loans.css'
 import '../styles/group-loans.css'
 import type { GroupLoanApplicationDraft, LoanApplicationStatus } from '../../applications/types'
+import groupLoanService from '../services/groupLoanService'
 
 const groupLoanNavigation = [
   'Group Loan Dashboard',
@@ -31,8 +32,34 @@ type Props = {
 }
 
 export default function GroupLoansPage({ activePage, onNavigate, onCreateApplication }: Props) {
-  const [groups, setGroups] = useState(demoLoanGroups)
+  const [groups, setGroups] = useState<LoanGroup[]>([])
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const addGroup = (group: LoanGroup) => setGroups(current => [group, ...current])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    setLoading(true)
+    setLoadError(null)
+    groupLoanService.listGroups(controller.signal)
+      .then(loaded => {
+        if (!controller.signal.aborted) setGroups(loaded)
+      })
+      .catch(error => {
+        if (!controller.signal.aborted) setLoadError(error instanceof Error ? error.message : 'Could not load groups.')
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false)
+      })
+    return () => controller.abort()
+  }, [])
+
+  if (loading) {
+    return <div className="group-loan-empty-state">Loading group lending data…</div>
+  }
+  if (loadError) {
+    return <div className="group-loan-empty-state" role="alert">{loadError}</div>
+  }
 
   const page = (() => {
     switch (activePage) {
