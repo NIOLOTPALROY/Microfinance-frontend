@@ -68,6 +68,10 @@ Each feature owns its pages, components, styles, and data. `app/App.tsx` compose
 
 The Members menu includes member registration and a searchable directory with profile viewing, editing, and deletion. Member records are held in memory for the current dashboard session only; refresh clears changes. Registration files and KYC/bank details are not uploaded or retained, and no backend is connected.
 
+## Recurring deposits frontend preview
+
+The Term Deposits (RD) menu includes the RD dashboard, account opening, account list, collections, overdue follow-up, maturity/closure, and a maturity calculator. Account opening lets staff set the product name (default: “Term Deposit (RD)”), annual interest rate, daily/weekly/monthly/yearly deposit frequency, and a manual tenure counted in deposits at the selected frequency. The lock period has its own daily/weekly/monthly/yearly frequency and cannot extend beyond the RD maturity date. A 0–30 day grace period is supported before an instalment is marked overdue and late fees apply. Early closure stays unavailable until the lock period has elapsed from the account start date, while maturity payouts remain available. Member and account records are fictional demo data; account opening, collections, and closure updates are held in memory only and are not sent to a backend. The maturity preview assumes each deposit is made at the start of its frequency period and quarterly compounding; confirm product rules and calculation details with the backend before using it for production payouts.
+
 ## Authentication integration status
 
 The login UI supports email, password visibility, loading and error feedback. Password recovery and token refresh are not yet implemented by the server.

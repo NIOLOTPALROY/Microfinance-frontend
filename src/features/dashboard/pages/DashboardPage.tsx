@@ -11,6 +11,7 @@ import memberService, {
 import type { MemberRecord } from '../../members/types'
 import PersonalLoansPage from '../../loans/personal/pages/PersonalLoansPage'
 import GroupLoansPage from '../../loans/group/pages/GroupLoansPage'
+import TermDepositWorkspace from '../../term-deposits/pages/TermDepositWorkspace'
 import LoanApplicationsModule from '../../loans/applications/pages/LoanApplicationsModule'
 import EmployeeManagementPage from '../../hr/pages/EmployeeManagementPage'
 const TemplateEnginePage = lazy(() => import('../../hr/pages/TemplateEnginePage'))
@@ -102,12 +103,22 @@ const personalLoanItems = new Set([
   'Loan Calculator',
 ])
 const groupLoanItems = new Set([
+  'Group Loan Dashboard',
   'Group Creation',
   'View Group',
   'Group Loan Application',
   'Overdue Group Loans',
   'Group Loan Calculator',
   'All Group Loans',
+])
+const termDepositItems = new Set([
+  'RD Dashboard',
+  'Open RD Account',
+  'RD Accounts',
+  'RD Collection',
+  'Overdue RD',
+  'Maturity and Closure',
+  'RD Calculator',
 ])
 const loanApplicationItems = new Set([
   'Personal Loan Applications',
@@ -412,6 +423,7 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
     if (
       personalLoanItems.has(label) ||
       groupLoanItems.has(label) ||
+      termDepositItems.has(label) ||
       loanApplicationItems.has(label) ||
       employeeManagementItems.has(label) ||
       templateEngineItems.has(label) ||
@@ -669,7 +681,15 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
           </div>
         ) : groupLoanItems.has(activeItem) ? (
           <div className="micro-content micro-content--group-loans" id="group-loans">
-            <GroupLoansPage activePage={activeItem} onCreateApplication={(draft, status) => createLoanApplication(draft, status)} />
+            <GroupLoansPage
+              activePage={activeItem}
+              onNavigate={navigateTo}
+              onCreateApplication={(draft, status) => createLoanApplication(draft, status)}
+            />
+          </div>
+        ) : termDepositItems.has(activeItem) ? (
+          <div className="micro-content micro-content--term-deposits" id="term-deposits">
+            <TermDepositWorkspace activeView={activeItem} onViewChange={selectDashboardItem} />
           </div>
         ) : personalLoanItems.has(activeItem) ? (
           <div className="micro-content micro-content--loans" id="personal-loans">

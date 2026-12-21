@@ -10,10 +10,17 @@ export type LoanGroup = {
   id: string
   name: string
   branch: string
-  meetingDay: string
+  meetingDay?: string
   formedOn: string
   status: 'Eligible' | 'Review required'
   members: LoanGroupMember[]
+  leaderId?: string
+  treasurerId?: string
+  assignedAgentId?: string
+  assignedAgentName?: string
+  center?: string
+  meetingTime?: string
+  meetingPlace?: string
 }
 
 export type GroupLoanRecord = {
@@ -37,6 +44,7 @@ export const demoLoanGroups: LoanGroup[] = [
     branch: 'Main Branch',
     meetingDay: 'Wednesday',
     formedOn: '2023-08-14',
+    leaderId: 'MEM-10482',
     status: 'Eligible',
     members: [
       { id: 'MEM-10482', name: 'Ananya Roy', memberSince: '2024-04-18', savingsBalance: 12500, kycStatus: 'Verified' },
@@ -52,6 +60,7 @@ export const demoLoanGroups: LoanGroup[] = [
     branch: 'North Branch',
     meetingDay: 'Friday',
     formedOn: '2024-02-05',
+    leaderId: 'MEM-10041',
     status: 'Eligible',
     members: [
       { id: 'MEM-10041', name: 'Rekha Paul', memberSince: '2024-02-05', savingsBalance: 9200, kycStatus: 'Verified' },
@@ -66,6 +75,7 @@ export const demoLoanGroups: LoanGroup[] = [
     branch: 'South Branch',
     meetingDay: 'Tuesday',
     formedOn: '2022-11-18',
+    leaderId: 'MEM-09731',
     status: 'Review required',
     members: [
       { id: 'MEM-09731', name: 'Nisha Dutta', memberSince: '2022-11-18', savingsBalance: 17200, kycStatus: 'Verified' },

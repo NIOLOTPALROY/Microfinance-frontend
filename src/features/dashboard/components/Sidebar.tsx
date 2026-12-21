@@ -84,6 +84,8 @@ function Sidebar({
       if (collapsed) onToggleCollapsed()
       toggleExpanded(label)
       if (label === 'EMI Collection') selectItem('Collection Dashboard')
+      if (label === 'Group Loans') selectItem('Group Loan Dashboard')
+      if (label === 'Term Deposits (RD)') selectItem('RD Dashboard')
       return
     }
 
