@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { Download, X } from 'lucide-react'
 import { formatLoanCurrency } from '../../personal/utils/loanFormatting'
-import type { LoanGroup, GroupLoanRecord } from '../data/demoLoanGroups'
+import type { LoanGroup, GroupLoanRecord } from '../data/groupLoanTypes'
 
 export type GroupLoanDocumentType = 'consolidated-schedule' | 'separate-schedule' | 'sanction-letter'
 
@@ -60,7 +60,7 @@ function ConsolidatedSchedule({ loan }: { loan: GroupLoanRecord }) {
           </tr>
         </tbody>
       </table>
-      <p className="loan-account-document-muted">The demo account includes the next due instalment only; the full approved schedule is not recorded.</p>
+      <p className="loan-account-document-muted">This document shows the saved loan account and next recorded instalment.</p>
     </>
   )
 }
@@ -112,7 +112,7 @@ function SanctionLetter({ loan, group }: { loan: GroupLoanRecord; group?: LoanGr
         <strong>Group Loan Sanction Details</strong>
       </p>
       <p>Dear {loan.groupName},</p>
-      <p>This document summarizes the group-loan details currently available in the demonstration account.</p>
+      <p>This document summarizes the saved group-loan account details.</p>
       <section className="loan-account-document-section loan-account-document-sanction-particulars">
         <h2>Loan particulars</h2>
         <dl>
@@ -127,7 +127,7 @@ function SanctionLetter({ loan, group }: { loan: GroupLoanRecord; group?: LoanGr
         </dl>
       </section>
       <p>
-        This is a demo preview and not an approved sanction. Confirm the approved interest rate,
+        This preview is based on saved account data. Confirm the approved interest rate,
         tenure, full repayment schedule, member allocations, fees and signatures against verified records before issuance.
       </p>
       <p className="loan-account-sanction-closing">Yours sincerely,<br /><strong>For AM Door To Door Micro Foundation</strong></p>
@@ -202,7 +202,7 @@ export default function GroupLoanDocumentPreview({
           {documentType === 'sanction-letter' && <SanctionLetter loan={loan} group={group} />}
           <footer>
             <strong>AM DOOR TO DOOR MICRO FOUNDATION</strong>
-            <span>Confidential group account information · Demo preview only</span>
+            <span>Confidential group account information · System record</span>
           </footer>
         </article>
       </section>

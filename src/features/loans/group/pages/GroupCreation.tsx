@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react'
 import { Check, ChevronDown, CircleAlert, Search, UsersRound } from 'lucide-react'
 import memberService, { type MemberRegistrationAgent } from '../../../members/services/memberService'
 import togetherImage from '../../../../assets/together.png'
-import type { LoanGroup } from '../data/demoLoanGroups'
+import type { LoanGroup } from '../data/groupLoanTypes'
 import branchService from '../../../branches/services/branchService'
 import groupLoanService from '../services/groupLoanService'
+import type { BranchRecord } from '../../../branches/services/branchService'
 
 const centers = ['Center 1', 'Center 2', 'Center 3', 'Center 4']
 const groupDraftStorageKey = 'doortodoor.group-loans.create-draft'
@@ -84,6 +85,8 @@ export default function GroupCreation({ onCreate }: { onCreate: (group: LoanGrou
     savingsBalance: number
     kycStatus: 'Verified' | 'Pending'
   }>>([])
+  const [branches, setBranches] = useState<BranchRecord[]>([])
+  const [meetingDay, setMeetingDay] = useState('Wednesday')
 
   useEffect(() => {
     const controller = new AbortController()
@@ -101,6 +104,7 @@ export default function GroupCreation({ onCreate }: { onCreate: (group: LoanGrou
         kycStatus: member.kycStatus,
       })))
       if (branchRows.length) setBranch(branchRows.find(branch => branch.is_default)?.name ?? branchRows[0].name)
+      setBranches(branchRows.filter(branch => branch.is_active))
     }).catch(reason => {
       if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : 'Could not load group setup data.')
     })
@@ -231,7 +235,7 @@ export default function GroupCreation({ onCreate }: { onCreate: (group: LoanGrou
     }
   }
 
-  function createGroup(event: React.FormEvent<HTMLFormElement>) {
+  async function createGroup(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (name.trim().length < 3) {
       setError('Enter a group name with at least 3 characters.')
@@ -254,26 +258,43 @@ export default function GroupCreation({ onCreate }: { onCreate: (group: LoanGrou
       return
     }
 
-    const nextGroup: LoanGroup = {
-      id: groupCode,
-      name: name.trim(),
-      branch,
-      center,
-      formedOn,
-      status: selectedMembers.every(member => member.kycStatus === 'Verified') ? 'Eligible' : 'Review required',
-      members: selectedMembers,
-      leaderId: leader.id,
-      treasurerId: treasurer.id,
-      assignedAgentId: assignedAgent?.id,
-      assignedAgentName,
+    const selectedBranch = branches.find(item => item.name === branch)
+    if (!selectedBranch) {
+      setError('Choose a valid active branch.')
+      return
     }
-    onCreate(nextGroup)
-    setSuccess(`${nextGroup.name} was added to this demo session.`)
+    let createdGroup: LoanGroup | null = null
+    try {
+      createdGroup = await groupLoanService.createGroup({
+        name: name.trim(),
+        branchId: selectedBranch.id,
+        meetingDay,
+        formedOn,
+        memberIds: selectedIds,
+        leaderMemberId: leader.id,
+        treasurerMemberId: treasurer.id,
+        center,
+        assignedAgentId: assignedAgent?.id,
+        assignedAgentName,
+      })
+      onCreate({
+        ...createdGroup,
+        center,
+        treasurerId: treasurer.id,
+        assignedAgentId: assignedAgent?.id,
+        assignedAgentName,
+      })
+      setSuccess(`${createdGroup.name} was created successfully.`)
+    } catch (createError) {
+      setError(createError instanceof Error ? createError.message : 'Could not create the group.')
+      setSuccess('')
+      return
+    }
     try {
       window.sessionStorage.removeItem(groupDraftStorageKey)
     } catch (storageError) {
       console.error('Unable to clear the saved group creation draft.', storageError)
-      setSuccess(`${nextGroup.name} was created, but the saved draft could not be cleared.`)
+      setSuccess(`${createdGroup?.name ?? 'Group'} was created, but the saved draft could not be cleared.`)
     }
     setName('')
     setGroupCode(generateGroupCode())
@@ -319,7 +340,14 @@ export default function GroupCreation({ onCreate }: { onCreate: (group: LoanGrou
             </label>
             <label>Branch
               <select value={branch} onChange={event => setBranch(event.target.value)}>
-                <option>Main Branch</option><option>North Branch</option><option>South Branch</option><option>East Branch</option>
+                {branches.map(item => <option key={item.id} value={item.name}>{item.name}</option>)}
+              </select>
+            </label>
+            <label>Meeting day
+              <select value={meetingDay} onChange={event => setMeetingDay(event.target.value)}>
+                {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map(day =>
+                  <option key={day}>{day}</option>,
+                )}
               </select>
             </label>
             <label>Center
