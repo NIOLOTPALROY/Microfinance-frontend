@@ -25,10 +25,10 @@ function AppContent() {
 
   useEffect(() => {
     document.title = isRestoringSession
-      ? "Loading | DoorToDoor"
+      ? "Loading | AM Door To Door Micro Foundation"
       : isAuthenticated
-        ? "Dashboard | DoorToDoor"
-        : "Sign in | DoorToDoor";
+        ? "Dashboard | AM Door To Door Micro Foundation"
+        : "Sign in | AM Door To Door Micro Foundation";
   }, [isAuthenticated, isRestoringSession]);
 
   return (

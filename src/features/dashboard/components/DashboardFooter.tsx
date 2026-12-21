@@ -18,7 +18,7 @@ function DashboardFooter({ lastLoginAt }: DashboardFooterProps) {
     <footer className="micro-footer">
       <span><ShieldCheck size={15} /> RBI Registered NBFC-MFI</span>
       <i />
-      <span>DoorToDoor MicroFoundation Pvt. Ltd.</span>
+      <span>AM Door To Door Micro Foundation</span>
       <span className="micro-footer__spacer" />
       <span><Clock3 size={15} /> Last Login: {formattedLogin}</span>
       <span className="system-online"><i /> System Online</span>

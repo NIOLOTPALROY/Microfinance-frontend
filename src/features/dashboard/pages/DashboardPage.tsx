@@ -471,7 +471,7 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
   function showMission() {
     setNotice({
       title: 'Grow Together, Prosper Together',
-      description: 'DoorToDoor Microfinance supports responsible financial inclusion through transparent member registration, personal lending, repayment tracking, and branch-level service.',
+      description: 'AM Door To Door Micro Foundation supports responsible financial inclusion through transparent member registration, personal lending, repayment tracking, and branch-level service.',
     })
   }
 

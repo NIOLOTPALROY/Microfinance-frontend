@@ -96,7 +96,7 @@ function LetterPreviewDialog({ letter, onClose }: { letter: LetterPreview; onClo
     <div className="hr-letter-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) onClose() }}>
       <article className="hr-letter-preview" role="dialog" aria-modal="true" aria-labelledby="hr-letter-title">
         <header>
-          <div className="hr-letter-brand"><span>D</span><div><strong>DoorToDoor Microfinance</strong><small>PEOPLE OPERATIONS</small></div></div>
+          <div className="hr-letter-brand"><span>AM</span><div><strong>AM Door To Door Micro Foundation</strong><small>PEOPLE OPERATIONS</small></div></div>
           <button type="button" className="hr-icon-button" onClick={onClose} aria-label="Close preview"><X size={18} /></button>
         </header>
         <div className="hr-letter-paper">
@@ -105,7 +105,7 @@ function LetterPreviewDialog({ letter, onClose }: { letter: LetterPreview; onClo
           <p>To,<br /><strong>{letter.name}</strong><br />{letter.employeeNumber}</p>
           <p>Dear {letter.name.split(' ')[0]},</p>
           <p>This letter confirms your position as <strong>{letter.designation || 'Employee'}</strong> at the <strong>{letter.branch || 'assigned branch'}</strong>, with a joining date of <strong>{formatDate(letter.joiningDate)}</strong>.</p>
-          <p className="hr-letter-signoff">Regards,<br /><strong>Human Resources</strong><br />DoorToDoor Microfinance</p>
+          <p className="hr-letter-signoff">Regards,<br /><strong>Human Resources</strong><br />AM Door To Door Micro Foundation</p>
         </div>
         <footer><span>Generated from stored HR records</span><button type="button" className="hr-secondary-button" onClick={() => window.print()}><Printer size={14} /> Print / Save PDF</button></footer>
       </article>
@@ -118,7 +118,7 @@ function SalarySlipDialog({ slip, onClose }: { slip: SalarySlip; onClose: () => 
     <div className="hr-slip-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) onClose() }}>
       <article className="hr-slip-preview" role="dialog" aria-modal="true" aria-labelledby="hr-slip-title">
         <header>
-          <div className="hr-letter-brand"><span>D</span><div><strong>DoorToDoor Microfinance</strong><small>SALARY STATEMENT</small></div></div>
+          <div className="hr-letter-brand"><span>AM</span><div><strong>AM Door To Door Micro Foundation</strong><small>SALARY STATEMENT</small></div></div>
           <button type="button" className="hr-icon-button" onClick={onClose} aria-label="Close salary slip"><X size={18} /></button>
         </header>
         <section>

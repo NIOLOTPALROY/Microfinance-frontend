@@ -1,6 +1,6 @@
-# DoorToDoor MicroFoundation Dashboard
+# AM Door To Door Micro Foundation Dashboard
 
-The DoorToDoor admin UI is a React, TypeScript, and Vite application. Sign-in, session restoration, and sign-out use the server's cookie-based authentication API.
+The AM Door To Door Micro Foundation admin UI is a React, TypeScript, and Vite application. Sign-in, session restoration, and sign-out use the server's cookie-based authentication API.
 
 ## Development
 

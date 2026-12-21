@@ -40,7 +40,7 @@ function WelcomeBanner({ administratorName }: WelcomeBannerProps) {
       <div className="welcome-copy">
         <span className="welcome-copy__eyebrow">YOUR COMMUNITY, YOUR IMPACT</span>
         <h1>Welcome Back,<br />{administratorName}!</h1>
-        <p>DoorToDoor Microfinance Management System</p>
+        <p>AM Door To Door Micro Foundation</p>
         <strong className="welcome-ribbon">Small Loan... Big Change...</strong>
       </div>
 
@@ -60,7 +60,7 @@ function WelcomeBanner({ administratorName }: WelcomeBannerProps) {
           <path d="M133 132l56 6-7 43-59-5z" fill="#102c57" stroke="#efbf43" strokeWidth="2" />
           <path d="M151 146l9-7 10 8v9h-19z" fill="#f4c433" />
           <circle cx="160" cy="142" r="3" fill="#efb735" />
-          <text x="157" y="166" fill="white" fontSize="7" textAnchor="middle" fontWeight="bold">DoorToDoor</text>
+          <text x="157" y="166" fill="white" fontSize="4.8" textAnchor="middle" fontWeight="bold">AM DOOR TO DOOR</text>
           <path d="M92 73q4 5 8 0m35 0q4 5 8 0" fill="none" stroke="#fff" strokeWidth="2" />
           <circle cx="112" cy="68" r="2.5" fill="#d82736" />
           <circle cx="112" cy="78" r="2" fill="#e1ae31" />

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, HandCoins, X } from 'lucide-react'
+import brandLogo from '../../../assets/Logo.png'
 import { dashboardNavigation } from '../data/demoDashboardData'
 
 type SidebarProps = {
@@ -9,17 +10,6 @@ type SidebarProps = {
   onNavigate: (label: string) => void
   onToggleCollapsed: () => void
   onCloseMobile: () => void
-}
-
-function BrandMark() {
-  return (
-    <span className="microfinance-mark" aria-hidden="true">
-      <i className="microfinance-mark__person" />
-      <i className="microfinance-mark__left" />
-      <i className="microfinance-mark__right" />
-      <i className="microfinance-mark__leaf" />
-    </span>
-  )
 }
 
 function Sidebar({
@@ -112,9 +102,9 @@ function Sidebar({
         </button>
 
         <a className="micro-brand" href="#dashboard" onClick={() => selectItem('Dashboard')}>
-          <BrandMark />
-          <strong>DoorToDoor</strong>
-          <span>Microfinance</span>
+          <img className="microfinance-logo" src={brandLogo} alt="" />
+          <strong>AM Door To Door</strong>
+          <span>Micro Foundation</span>
           <small>Together for a Better Life</small>
         </a>
 

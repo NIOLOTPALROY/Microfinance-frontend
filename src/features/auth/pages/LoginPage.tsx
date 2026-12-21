@@ -20,7 +20,7 @@ function LoginPage() {
         <SignInForm />
 
         <footer className="form-footer">
-          <span>© 2025 DoorToDoor, Inc.</span>
+          <span>© 2026 AM Door To Door Micro Foundation</span>
           <nav aria-label="Legal">
             <a href="mailto:privacy@doortodoor.com">Privacy</a>
             <a href="mailto:legal@doortodoor.com">Terms</a>
