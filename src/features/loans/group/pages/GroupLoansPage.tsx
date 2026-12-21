@@ -1,6 +1,5 @@
-import { useState } from 'react'
-import type { LoanGroup } from '../data/demoLoanGroups'
-import { demoLoanGroups } from '../data/demoLoanGroups'
+import { useEffect, useState } from 'react'
+import type { LoanGroup } from '../data/groupLoanTypes'
 import GroupCreation from './GroupCreation'
 import ViewGroup from './ViewGroup'
 import NewGroupLoanApplication from './NewGroupLoanApplication'
@@ -9,6 +8,7 @@ import GroupLoanCalculator from './GroupLoanCalculator'
 import '../../personal/styles/personal-loans.css'
 import '../styles/group-loans.css'
 import type { GroupLoanApplicationDraft, LoanApplicationStatus } from '../../applications/types'
+import groupLoanService from '../services/groupLoanService'
 
 type Props = {
   activePage: string
@@ -16,12 +16,38 @@ type Props = {
     draft: GroupLoanApplicationDraft,
     status: Extract<LoanApplicationStatus, 'Draft' | 'Pending Verification'>,
     existingId?: string,
-  ) => string
+  ) => Promise<string>
 }
 
 export default function GroupLoansPage({ activePage, onCreateApplication }: Props) {
-  const [groups, setGroups] = useState(demoLoanGroups)
+  const [groups, setGroups] = useState<LoanGroup[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
   const addGroup = (group: LoanGroup) => setGroups(current => [group, ...current])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    setLoading(true)
+    setError(null)
+    groupLoanService.listGroups(controller.signal)
+      .then(loaded => {
+        if (!controller.signal.aborted) setGroups(loaded)
+      })
+      .catch(reason => {
+        if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : 'Could not load group data.')
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false)
+      })
+    return () => controller.abort()
+  }, [])
+
+  if (loading) {
+    return <div className="group-loan-empty-state">Loading group lending data…</div>
+  }
+  if (error) {
+    return <div className="group-loan-empty-state" role="alert">{error}</div>
+  }
 
   switch (activePage) {
     case 'Group Creation':

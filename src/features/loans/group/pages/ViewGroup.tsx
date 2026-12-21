@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { MapPin, Search, UsersRound } from 'lucide-react'
 import { LoanPageHeader } from '../../personal/components/LoanPageHeader'
 import { formatLoanCurrency } from '../../personal/utils/loanFormatting'
-import type { LoanGroup } from '../data/demoLoanGroups'
+import type { LoanGroup } from '../data/groupLoanTypes'
 
 export default function ViewGroup({ groups }: { groups: LoanGroup[] }) {
   const [query, setQuery] = useState('')
@@ -24,7 +24,12 @@ export default function ViewGroup({ groups }: { groups: LoanGroup[] }) {
       </section>
       <div className="group-directory-toolbar">
         <label><Search size={16} /><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search group name or ID" /></label>
-        <select value={branch} onChange={event => setBranch(event.target.value)}><option>All branches</option><option>Main Branch</option><option>North Branch</option><option>South Branch</option><option>East Branch</option></select>
+        <select value={branch} onChange={event => setBranch(event.target.value)}>
+          <option>All branches</option>
+          {[...new Set(groups.map(group => group.branch).filter(Boolean))].map(branchName =>
+            <option key={branchName}>{branchName}</option>,
+          )}
+        </select>
       </div>
       <section className="group-directory-grid">
         {filtered.map(group => (
