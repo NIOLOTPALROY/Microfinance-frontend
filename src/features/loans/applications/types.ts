@@ -18,6 +18,14 @@ export type LoanDocument = {
   category?: string
 }
 
+export type GroupLoanMemberDocument = {
+  memberId: string
+  memberRecordId: string
+  memberName: string
+  name: string
+  fileReference: string
+}
+
 export type LoanApplicationActivity = {
   action: string
   actor: string
@@ -140,14 +148,23 @@ export type GroupLoanApplicationDraft = {
   loan: {
     product: string
     tenureMonths: number
+    tenure?: number
+    tenureType?: 'Days' | 'Weeks' | 'Months'
     remarks: string
   }
   terms: {
     interestMethod: InterestMethod
     annualRate: number
     frequency: RepaymentFrequency
+    customIntervalDays?: number
     processingFee: number
     insuranceCharge: number
+    penaltyAmount: number
+    gracePeriodDays: number
+    memberAllocations: Array<{
+      memberId: string
+      amount: number
+    }>
     firstRepaymentDate: string
     estimatedInterest: number
     estimatedTotalRepayment: number
@@ -155,8 +172,8 @@ export type GroupLoanApplicationDraft = {
     perMemberPrincipal: number
     perMemberInstalment: number
     numberOfInstalments: number
-    meetingDayAdjustment: string
   }
+  memberDocuments: GroupLoanMemberDocument[]
   documents: LoanDocument[]
 }
 

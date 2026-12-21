@@ -64,6 +64,8 @@ function Header({
       { label: 'Personal Loan Applications', description: 'Loan applications', detail: 'Open personal loan applications.' },
       { label: 'All Loan Accounts', description: 'Personal loans', detail: 'Open active personal loan accounts.' },
       { label: 'EMI Collection', description: 'Collections', detail: 'Open the EMI collection workspace.' },
+      { label: 'RD Dashboard', description: 'Term deposits', detail: 'Open the recurring deposit portfolio.' },
+      { label: 'Open RD Account', description: 'Term deposits', detail: 'Create a recurring deposit account.' },
       { label: 'Loan Reports', description: 'Reports', detail: 'Open loan reports.' },
     ]
     return navigationEntries.filter(({ label, description }) =>

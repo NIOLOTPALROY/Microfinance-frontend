@@ -5,6 +5,8 @@ import type {
   LoanDisbursementProof,
   PersonalLoanApplication,
   PersonalLoanApplicationDraft,
+  GroupLoanApplicationDraft,
+  GroupLoanApplication,
   PersonalLoanApplicationSummary,
 } from '../types'
 
@@ -31,11 +33,17 @@ function getErrorMessage(error: unknown): string {
 
 async function list(signal?: AbortSignal): Promise<PersonalLoanApplicationSummary[]> {
   try {
-    const response = await apiClient.get<{ data: PersonalLoanApplicationSummary[] }>(
-      '/personal-loan-applications',
-      { signal },
-    )
-    return response.data.data
+    const [personal, group] = await Promise.all([
+      apiClient.get<{ data: PersonalLoanApplicationSummary[] }>(
+        '/personal-loan-applications',
+        { signal },
+      ),
+      apiClient.get<{ data: PersonalLoanApplicationSummary[] }>(
+        '/group-loan-applications',
+        { signal },
+      ),
+    ])
+    return [...personal.data.data, ...group.data.data]
   } catch (error) {
     throw new Error(getErrorMessage(error), { cause: error })
   }
@@ -43,6 +51,12 @@ async function list(signal?: AbortSignal): Promise<PersonalLoanApplicationSummar
 
 async function get(applicationId: string): Promise<PersonalLoanApplication> {
   try {
+    if (applicationId.startsWith('GLA-')) {
+      const response = await apiClient.get<{ application: GroupLoanApplication }>(
+        `/group-loan-applications/${encodeURIComponent(applicationId)}`,
+      )
+      return response.data.application as unknown as PersonalLoanApplication
+    }
     const response = await apiClient.get<{ application: PersonalLoanApplication }>(
       `/personal-loan-applications/${encodeURIComponent(applicationId)}`,
     )
@@ -65,19 +79,30 @@ async function listLoanOfficers(signal?: AbortSignal): Promise<LoanOfficer[]> {
 }
 
 async function save(
-  application: PersonalLoanApplicationDraft,
+  application: PersonalLoanApplicationDraft | GroupLoanApplicationDraft,
   status: SaveStatus,
   existingId?: string,
 ): Promise<PersonalLoanApplication> {
   try {
     const body = { application, status }
+    const endpoint = application.loanType === 'Group'
+      ? '/group-loan-applications'
+      : '/personal-loan-applications';
+    if (application.loanType === 'Group') {
+      if (existingId) throw new Error('Editing saved group applications is not available yet.')
+      const response = await apiClient.post<{ application: GroupLoanApplication }>(
+        endpoint,
+        body,
+      )
+      return response.data.application as unknown as PersonalLoanApplication
+    }
     const response = existingId
       ? await apiClient.patch<{ application: PersonalLoanApplication }>(
           `/personal-loan-applications/${encodeURIComponent(existingId)}`,
           body,
         )
       : await apiClient.post<{ application: PersonalLoanApplication }>(
-          '/personal-loan-applications',
+          endpoint,
           body,
         )
     return response.data.application
