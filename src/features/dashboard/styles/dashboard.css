@@ -80,71 +80,16 @@
   content: "";
 }
 
-.microfinance-mark {
-  position: relative;
-  display: block;
-  width: 67px;
-  height: 57px;
-  margin-bottom: 1px;
-}
-
-.microfinance-mark i {
-  position: absolute;
-  display: block;
-}
-
-.microfinance-mark__person {
-  top: 2px;
-  left: 28px;
-  width: 13px;
-  height: 13px;
-  border-radius: 50%;
-  background: #ffc933;
-  box-shadow: -15px 9px 0 -2px #ffd12d, 15px 8px 0 -2px #20c6e8;
-}
-
-.microfinance-mark__left {
-  bottom: 8px;
-  left: 3px;
-  width: 30px;
-  height: 15px;
-  border: 5px solid #8ccf28;
-  border-top: 0;
-  border-radius: 0 0 25px 25px;
-  transform: rotate(20deg);
-}
-
-.microfinance-mark__right {
-  right: 2px;
-  bottom: 8px;
-  width: 30px;
-  height: 15px;
-  border: 5px solid #10b8e4;
-  border-top: 0;
-  border-radius: 0 0 25px 25px;
-  transform: rotate(-20deg);
-}
-
-.microfinance-mark__leaf {
-  top: 23px;
-  left: 26px;
-  width: 14px;
-  height: 24px;
-  border-radius: 14px 0 14px 0;
-  background: #ffd346;
-  transform: rotate(35deg);
-}
-
 .micro-brand > strong {
   color: #ffdd54;
-  font-size: 19px;
+  font-size: 16px;
   font-weight: 800;
-  letter-spacing: -.7px;
+  letter-spacing: -.35px;
   line-height: 1.05;
   text-shadow: 0 2px 3px rgba(0, 0, 0, .28);
 }
 
-.micro-brand > span:nth-of-type(2) {
+.micro-brand > span {
   margin-top: 2px;
   color: #f3f8ff;
   font-size: 15px;
@@ -156,6 +101,13 @@
   color: #ffd34d;
   font-size: 9px;
   font-style: italic;
+}
+
+.microfinance-logo {
+  width: 59px;
+  height: 59px;
+  margin-bottom: 2px;
+  object-fit: contain;
 }
 
 .micro-nav {
@@ -1437,12 +1389,12 @@
     padding: 8px 0;
   }
 
-  .microfinance-mark {
+  .microfinance-logo {
     transform: scale(.8);
   }
 
   .micro-brand > strong,
-  .micro-brand > span:nth-of-type(2),
+  .micro-brand > span,
   .micro-brand > small,
   .micro-nav__label,
   .micro-nav__badge,
@@ -1534,7 +1486,7 @@
   }
 
   .micro-brand > strong,
-  .micro-brand > span:nth-of-type(2),
+  .micro-brand > span,
   .micro-brand > small,
   .micro-nav__label,
   .micro-nav__chevron {
@@ -1542,10 +1494,10 @@
   }
 
   .micro-brand > strong {
-    font-size: 19px;
+    font-size: 16px;
   }
 
-  .micro-brand > span:nth-of-type(2) {
+  .micro-brand > span {
     font-size: 15px;
   }
 
@@ -1553,7 +1505,7 @@
     font-size: 9px;
   }
 
-  .microfinance-mark {
+  .microfinance-logo {
     transform: none;
   }
 
@@ -2418,7 +2370,7 @@ select.period-select {
 }
 
 .micro-sidebar--collapsed .micro-brand > strong,
-.micro-sidebar--collapsed .micro-brand > span:nth-of-type(2),
+.micro-sidebar--collapsed .micro-brand > span,
 .micro-sidebar--collapsed .micro-brand > small,
 .micro-sidebar--collapsed .micro-nav__label,
 .micro-sidebar--collapsed .micro-nav__badge,
@@ -2428,7 +2380,7 @@ select.period-select {
   display: none;
 }
 
-.micro-sidebar--collapsed .microfinance-mark {
+.micro-sidebar--collapsed .microfinance-logo {
   transform: scale(.8);
 }
 
@@ -2474,7 +2426,7 @@ select.period-select {
   }
 
   .micro-dashboard--expanded .micro-brand > strong,
-  .micro-dashboard--expanded .micro-brand > span:nth-of-type(2),
+  .micro-dashboard--expanded .micro-brand > span,
   .micro-dashboard--expanded .micro-brand > small,
   .micro-dashboard--expanded .micro-nav__label,
   .micro-dashboard--expanded .micro-nav__badge,
@@ -2564,7 +2516,7 @@ select.period-select {
   }
 
   .micro-sidebar--collapsed .micro-brand > strong,
-  .micro-sidebar--collapsed .micro-brand > span:nth-of-type(2),
+  .micro-sidebar--collapsed .micro-brand > span,
   .micro-sidebar--collapsed .micro-brand > small,
   .micro-sidebar--collapsed .micro-nav__label,
   .micro-sidebar--collapsed .micro-nav__expand,
@@ -2576,7 +2528,7 @@ select.period-select {
     display: flex;
   }
 
-  .micro-sidebar--collapsed .microfinance-mark {
+  .micro-sidebar--collapsed .microfinance-logo {
     transform: none;
   }
 

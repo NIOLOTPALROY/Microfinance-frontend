@@ -124,6 +124,24 @@ export type CollectionFilters = {
 
 export type RepaymentFilters = Pick<CollectionFilters, 'fromDate' | 'toDate' | 'page' | 'limit'>
 
+export type ManualUpiPaymentClaim = {
+  id: string
+  accountNumber: string
+  memberId: string
+  memberName: string
+  memberNumber: string
+  amount: number
+  utr: string
+  status: 'Pending' | 'Verified' | 'Rejected'
+  payerUpiId: string | null
+  payerName: string | null
+  memberNote: string | null
+  submittedAt: string
+  reviewedByName: string | null
+  reviewedAt: string | null
+  rejectionReason: string | null
+}
+
 function getErrorMessage(error: unknown): string {
   if (axios.isAxiosError(error)) {
     const response = error.response?.data as unknown
@@ -239,6 +257,41 @@ async function listRepayments(
   }
 }
 
+async function listManualUpiClaims(signal?: AbortSignal): Promise<ManualUpiPaymentClaim[]> {
+  try {
+    const response = await apiClient.get<{ data: ManualUpiPaymentClaim[] }>(
+      '/personal-loan-upi-payments',
+      { signal },
+    )
+    return response.data.data
+  } catch (error) {
+    throw new Error(getErrorMessage(error), { cause: error })
+  }
+}
+
+async function verifyManualUpiClaim(claimId: string): Promise<ManualUpiPaymentClaim> {
+  try {
+    const response = await apiClient.post<{ claim: ManualUpiPaymentClaim }>(
+      `/personal-loan-upi-payments/${encodeURIComponent(claimId)}/verify`,
+    )
+    return response.data.claim
+  } catch (error) {
+    throw new Error(getErrorMessage(error), { cause: error })
+  }
+}
+
+async function rejectManualUpiClaim(claimId: string, reason: string): Promise<ManualUpiPaymentClaim> {
+  try {
+    const response = await apiClient.post<{ claim: ManualUpiPaymentClaim }>(
+      `/personal-loan-upi-payments/${encodeURIComponent(claimId)}/reject`,
+      { reason },
+    )
+    return response.data.claim
+  } catch (error) {
+    throw new Error(getErrorMessage(error), { cause: error })
+  }
+}
+
 export default {
   list,
   listOverdue,
@@ -246,4 +299,7 @@ export default {
   recordRepayment,
   listCollectionInstallments,
   listRepayments,
+  listManualUpiClaims,
+  verifyManualUpiClaim,
+  rejectManualUpiClaim,
 }

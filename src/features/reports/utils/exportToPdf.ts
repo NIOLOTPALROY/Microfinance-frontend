@@ -25,7 +25,7 @@ export default function exportToPdf<Row>(title: string, columns: ReportColumn<Ro
   }).join('')}</tr>`).join('')
 
   printWindow.document.write(`<!doctype html>
-    <html><head><title>${escapeHtml(title)} - DoorToDoor Reports</title>
+    <html><head><title>${escapeHtml(title)} - AM Door To Door Micro Foundation Reports</title>
     <meta charset="utf-8"><style>
       body{font:12px Arial,sans-serif;color:#17345e;padding:24px}
       h1{font-size:20px;margin:0 0 6px}
@@ -36,7 +36,7 @@ export default function exportToPdf<Row>(title: string, columns: ReportColumn<Ro
       td{font-size:10px}
       @media print{body{padding:0}}
     </style></head><body>
-    <h1>${escapeHtml(title)}</h1><p>DoorToDoor Microfinance · DEMO DATA · ${new Date().toLocaleString('en-IN')}</p>
+    <h1>${escapeHtml(title)}</h1><p>AM Door To Door Micro Foundation · DEMO DATA · ${new Date().toLocaleString('en-IN')}</p>
     <table><thead><tr>${headers}</tr></thead><tbody>${body}</tbody></table>
     <script>window.onload=()=>window.print()</script></body></html>`)
   printWindow.document.close()

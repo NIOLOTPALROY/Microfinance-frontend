@@ -3,7 +3,7 @@ import BrandLogo from './BrandLogo'
 
 function BrandPanel() {
   return (
-    <section className="brand-panel" aria-label="DoorToDoor overview">
+    <section className="brand-panel" aria-label="AM Door To Door Micro Foundation overview">
       <div className="brand-panel__glow brand-panel__glow--one" />
       <div className="brand-panel__glow brand-panel__glow--two" />
       <div className="brand-panel__content">

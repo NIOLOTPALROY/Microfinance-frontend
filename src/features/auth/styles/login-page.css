@@ -74,37 +74,43 @@
   text-decoration: none;
 }
 
+.brand__logo {
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  object-fit: contain;
+  transition: transform 300ms;
+}
+
+.brand:hover .brand__logo {
+  transform: scale(1.05);
+}
+
+.brand__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  line-height: 1.05;
+}
+
+.brand__title {
+  color: #fff;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -.4px;
+}
+
+.brand__subtitle {
+  color: #c9d4d0;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+}
+
 .brand__light {
   color: #a7b0a7;
   font-weight: 400;
-}
-
-.brand__mark {
-  position: relative;
-  display: inline-flex;
-  width: 32px;
-  height: 32px;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  border: 1px solid rgba(201, 243, 106, 0.54);
-  border-radius: 10px;
-  background: rgba(201, 243, 106, 0.08);
-  transform: rotate(-8deg);
-}
-
-.brand__mark span {
-  width: 5px;
-  border-radius: 4px;
-  background: var(--accent);
-}
-
-.brand__mark span:first-child {
-  height: 11px;
-}
-
-.brand__mark span:last-child {
-  height: 17px;
 }
 
 .brand-copy {
@@ -770,10 +776,20 @@ a:focus-visible {
     letter-spacing: -0.6px;
   }
 
-  .mobile-brand .brand__mark {
-    width: 27px;
-    height: 27px;
-    margin-right: 2px;
+  .mobile-brand .brand__logo {
+    width: 38px;
+    height: 38px;
+    flex-basis: 38px;
+  }
+
+  .mobile-brand .brand__title {
+    color: #17201d;
+    font-size: 14px;
+  }
+
+  .mobile-brand .brand__subtitle {
+    color: #66736b;
+    font-size: 8px;
   }
 
   .help-link,
