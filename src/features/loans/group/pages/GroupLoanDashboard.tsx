@@ -5,8 +5,10 @@ import {
   UsersRound,
   Wallet,
 } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { formatLoanCurrency } from '../../personal/utils/loanFormatting'
-import { demoGroupLoans, type LoanGroup } from '../data/demoLoanGroups'
+import type { GroupLoanRecord, LoanGroup } from '../data/groupLoanTypes'
+import groupLoanService from '../services/groupLoanService'
 
 type Props = {
   groups: LoanGroup[]
@@ -14,12 +16,37 @@ type Props = {
 }
 
 export default function GroupLoanDashboard({ groups, onNavigate }: Props) {
-  const activeLoans = demoGroupLoans.filter(loan => loan.status !== 'Closed')
-  const overdueLoans = demoGroupLoans.filter(loan => loan.status === 'Overdue')
+  const [loans, setLoans] = useState<GroupLoanRecord[]>([])
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    setLoading(true)
+    setLoadError(null)
+    groupLoanService.listAccounts(false, controller.signal)
+      .then(rows => {
+        if (!controller.signal.aborted) setLoans(rows)
+      })
+      .catch(error => {
+        if (!controller.signal.aborted) setLoadError(error instanceof Error ? error.message : 'Could not load group loans.')
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false)
+      })
+    return () => controller.abort()
+  }, [])
+
+  const activeLoans = loans.filter(loan => loan.status !== 'Closed')
+  const overdueLoans = loans.filter(loan => loan.status === 'Overdue')
   const outstanding = activeLoans.reduce((total, loan) => total + loan.outstanding, 0)
   const overdueAmount = overdueLoans.reduce((total, loan) => total + loan.instalment, 0)
   const memberCount = groups.reduce((total, group) => total + group.members.length, 0)
   const eligibleGroupCount = groups.filter(group => group.status === 'Eligible').length
+
+  if (loadError) {
+    return <div className="loan-empty" role="alert"><strong>{loadError}</strong></div>
+  }
 
   const metrics = [
     {
@@ -121,7 +148,7 @@ export default function GroupLoanDashboard({ groups, onNavigate }: Props) {
               <tr><th>Loan account</th><th>Group</th><th>Branch</th><th>Principal</th><th>Outstanding</th><th>Next due</th><th>Status</th></tr>
             </thead>
             <tbody>
-              {demoGroupLoans.map(loan => (
+              {loans.map(loan => (
                 <tr key={loan.id}>
                   <td><b>{loan.id}</b></td>
                   <td>{loan.groupName}</td>
@@ -136,7 +163,7 @@ export default function GroupLoanDashboard({ groups, onNavigate }: Props) {
           </table>
         </div>
         <footer className="group-dashboard-table-footer">
-          <span>{demoGroupLoans.length} group loan accounts</span>
+          <span>{loading ? 'Loading…' : `${loans.length} group loan accounts`}</span>
           <span>{activeLoans.length} open · {overdueLoans.length} overdue</span>
         </footer>
       </section>

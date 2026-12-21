@@ -73,6 +73,12 @@ async function createGroup(input: {
   formedOn: string
   memberIds: string[]
   leaderMemberId?: string
+  treasurerMemberId?: string
+  center?: string
+  meetingTime?: string
+  meetingPlace?: string
+  assignedAgentId?: string
+  assignedAgentName?: string
 }): Promise<LoanGroup> {
   try {
     const response = await apiClient.post<{
@@ -132,9 +138,54 @@ async function listAccounts(overdueOnly = false, signal?: AbortSignal): Promise<
   }
 }
 
+async function getAccount(accountNumber: string, signal?: AbortSignal): Promise<{
+    account: GroupLoanRecord & {
+      schedule: Array<{ installmentNumber: number; dueDate: string; amount: number; paidAmount: number; status: string }>;
+      transactions: Array<{ id: string; date: string; amount: number; paymentMethod: string; reference: string | null; receivedBy: string }>;
+    };
+  }> {
+    try {
+      const response = await apiClient.get<{
+        account: GroupLoanRecord & {
+          schedule: Array<{ installmentNumber: number; dueDate: string; amount: number; paidAmount: number; status: string }>;
+          transactions: Array<{ id: string; date: string; amount: number; paymentMethod: string; reference: string | null; receivedBy: string }>;
+        };
+      }>(`/group-loans/${encodeURIComponent(accountNumber)}`, { signal })
+      return response.data
+    } catch (error) {
+      throw new Error(getErrorMessage(error), { cause: error })
+    }
+  }
+
+async function recordRepayment(
+    accountNumber: string,
+    input: {
+      amount: number;
+      paymentMethod: 'Cash' | 'Bank transfer' | 'UPI' | 'Cheque';
+      reference?: string;
+    },
+  ): Promise<GroupLoanRecord & {
+    schedule: Array<{ installmentNumber: number; dueDate: string; amount: number; paidAmount: number; status: string }>;
+    transactions: Array<{ id: string; date: string; amount: number; paymentMethod: string; reference: string | null; receivedBy: string }>;
+  }> {
+    try {
+      const response = await apiClient.post<{
+        account: GroupLoanRecord & {
+          schedule: Array<{ installmentNumber: number; dueDate: string; amount: number; paidAmount: number; status: string }>;
+          transactions: Array<{ id: string; date: string; amount: number; paymentMethod: string; reference: string | null; receivedBy: string }>;
+        };
+      }>(`/group-loans/${encodeURIComponent(accountNumber)}/repayments`, input)
+      return response.data.account
+    } catch (error) {
+      throw new Error(getErrorMessage(error), { cause: error })
+  }
+}
+
 export default {
   listMembers,
   listGroups,
   createGroup,
   listAccounts,
+  getAccount,
+  recordRepayment,
 }

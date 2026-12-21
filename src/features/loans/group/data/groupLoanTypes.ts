@@ -10,10 +10,17 @@ export type LoanGroup = {
   id: string
   name: string
   branch: string
-  meetingDay: string
+  meetingDay?: string
   formedOn: string
   status: 'Eligible' | 'Review required'
   members: LoanGroupMember[]
+  leaderId?: string
+  treasurerId?: string
+  assignedAgentId?: string
+  assignedAgentName?: string
+  center?: string
+  meetingTime?: string
+  meetingPlace?: string
 }
 
 export type GroupLoanRecord = {
