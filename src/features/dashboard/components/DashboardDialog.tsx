@@ -32,7 +32,7 @@ function DashboardDialog({ notice, onClose }: DashboardDialogProps) {
         <button className="dashboard-dialog__close" type="button" onClick={onClose} ref={closeButtonRef} aria-label="Close dialog">
           <X size={18} />
         </button>
-        <span className="dashboard-dialog__eyebrow">DOORTODOOR MICROFOUNDATION</span>
+        <span className="dashboard-dialog__eyebrow">AM DOOR TO DOOR MICRO FOUNDATION</span>
         <h2 id="dashboard-dialog-title">{notice.title}</h2>
         <p>{notice.description}</p>
         {notice.items && notice.items.length > 0 && (

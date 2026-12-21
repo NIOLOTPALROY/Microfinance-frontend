@@ -657,7 +657,9 @@ function GroupDetails({ application }: { application: GroupLoanApplication }) {
           ['Remarks', application.loan.remarks],
           ['Purpose', application.purpose],
           ['Requested group amount', formatLoanCurrency(application.requestedAmount)],
-          ['Tenure', `${application.loan.tenureMonths} months`],
+          ['Tenure', application.loan.tenure !== undefined && application.loan.tenureType
+            ? `${application.loan.tenure} ${application.loan.tenure === 1 ? application.loan.tenureType.slice(0, -1).toLowerCase() : application.loan.tenureType.toLowerCase()}`
+            : `${application.loan.tenureMonths} months`],
           ['Application date', application.applicationDate],
           ['Assigned employee', application.assignedEmployee],
         ]} />
@@ -669,6 +671,10 @@ function GroupDetails({ application }: { application: GroupLoanApplication }) {
           ['Repayment frequency', application.terms.frequency],
           ['Processing fee', formatLoanCurrency(application.terms.processingFee)],
           ['Insurance charge', formatLoanCurrency(application.terms.insuranceCharge)],
+          ['Penalty configuration', application.terms.penaltyAmount > 0
+            ? `${formatLoanCurrency(application.terms.penaltyAmount)} per overdue ${application.terms.frequency === 'Custom' ? `${application.terms.customIntervalDays ?? 0}-day period` : application.terms.frequency.toLowerCase()}, after ${application.terms.gracePeriodDays} grace days`
+            : 'No penalty'],
+          ['Grace period', `${application.terms.gracePeriodDays} days`],
           ['First repayment date', application.terms.firstRepaymentDate],
           ['Estimated interest', formatLoanCurrency(application.terms.estimatedInterest)],
           ['Estimated total repayment', formatLoanCurrency(application.terms.estimatedTotalRepayment)],
@@ -676,8 +682,18 @@ function GroupDetails({ application }: { application: GroupLoanApplication }) {
           ['Indicative per-member principal', formatLoanCurrency(application.terms.perMemberPrincipal)],
           ['Indicative per-member instalment', formatLoanCurrency(application.terms.perMemberInstalment)],
           ['Number of instalments', application.terms.numberOfInstalments],
-          ['Meeting-day adjustment', application.terms.meetingDayAdjustment],
         ]} />
+      </DetailSection>
+      <DetailSection title="Amount per member">
+        <div className="loan-detail-members">{application.terms.memberAllocations.map(allocation => {
+          const member = application.group.members.find(item => item.id === allocation.memberId)
+          return <article key={allocation.memberId}><strong>{member?.name ?? allocation.memberId}</strong><span>{allocation.memberId}</span><b>Requested {formatLoanCurrency(allocation.amount)}</b></article>
+        })}</div>
+      </DetailSection>
+      <DetailSection title="Member documents">
+        {application.memberDocuments.length
+          ? <div className="loan-detail-members">{application.memberDocuments.map((document, index) => <article key={`${document.memberId}-${document.fileReference}-${index}`}><strong>{document.name}</strong><span>{document.memberName} · {document.memberId}</span><b>Linked from member profile</b></article>)}</div>
+          : <p className="loan-detail-empty">No uploaded documents were found in the selected member profiles.</p>}
       </DetailSection>
       <DocumentsSection documents={application.documents} />
       <DetailSection title="Personal and financial information"><p className="loan-detail-empty">The submitted group form captures group membership and loan terms; additional financial assessment data is not collected by the current form.</p></DetailSection>

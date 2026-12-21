@@ -126,7 +126,7 @@ function SignInForm() {
           </form>
 
           <div className="signup-prompt">
-            <span>New to DoorToDoor?</span>
+            <span>New to AM Door To Door?</span>
             <a href="mailto:sales@doortodoor.com">Talk to our team <ArrowRight size={15} /></a>
           </div>
         </>
