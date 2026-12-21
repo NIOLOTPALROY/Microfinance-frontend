@@ -1,0 +1,140 @@
+import axios from 'axios'
+import apiClient from '../../../../services/apiClient'
+import type { LoanGroup, LoanGroupMember, GroupLoanRecord } from '../data/groupLoanTypes'
+
+function getErrorMessage(error: unknown): string {
+  if (axios.isAxiosError(error)) {
+    const response = error.response?.data as unknown
+    if (response && typeof response === 'object' && 'message' in response && typeof response.message === 'string') {
+      return response.message
+    }
+    if (response && typeof response === 'object' && 'error' in response && typeof response.error === 'string') {
+      return response.error
+    }
+  }
+  return error instanceof Error ? error.message : 'The group loan request could not be completed.'
+}
+
+async function listMembers(signal?: AbortSignal) {
+  try {
+    const response = await apiClient.get<{
+      data: Array<{
+        id: string
+        name: string
+        memberNumber: string
+        mobileNumber: string
+        kycStatus: 'Verified' | 'Pending'
+      }>
+    }>('/group-loan-groups/members', { signal })
+    return response.data.data
+  } catch (error) {
+    throw new Error(getErrorMessage(error), { cause: error })
+  }
+}
+
+async function listGroups(signal?: AbortSignal): Promise<LoanGroup[]> {
+  try {
+    const response = await apiClient.get<{
+      data: Array<{
+        id: string
+        number: string
+        name: string
+        branch: string
+        meetingDay: string
+        formedOn: string
+        status: LoanGroup['status']
+        members: Array<LoanGroupMember & { isLeader?: boolean }>
+      }>
+    }>('/group-loan-groups', { signal })
+    return response.data.data.map(group => ({
+      id: group.number || group.id,
+      name: group.name,
+      branch: group.branch,
+      meetingDay: group.meetingDay,
+      formedOn: group.formedOn,
+      status: group.status,
+      members: group.members.map(member => ({
+        id: member.id,
+        name: member.name,
+        memberSince: member.memberSince,
+        savingsBalance: member.savingsBalance,
+        kycStatus: member.kycStatus,
+      })),
+    }))
+  } catch (error) {
+    throw new Error(getErrorMessage(error), { cause: error })
+  }
+}
+
+async function createGroup(input: {
+  name: string
+  branchId: string
+  meetingDay: string
+  formedOn: string
+  memberIds: string[]
+  leaderMemberId?: string
+}): Promise<LoanGroup> {
+  try {
+    const response = await apiClient.post<{
+      group: {
+        id: string
+        number: string
+        name: string
+        branch: string
+        meetingDay: string
+        formedOn: string
+        status: LoanGroup['status']
+        members: Array<LoanGroupMember & { isLeader?: boolean }>
+      }
+    }>('/group-loan-groups', input)
+    const group = response.data.group
+    return {
+      id: group.number || group.id,
+      name: group.name,
+      branch: group.branch,
+      meetingDay: group.meetingDay,
+      formedOn: group.formedOn,
+      status: group.status,
+      members: group.members.map(member => ({
+        id: member.id,
+        name: member.name,
+        memberSince: member.memberSince,
+        savingsBalance: member.savingsBalance,
+        kycStatus: member.kycStatus,
+      })),
+    }
+  } catch (error) {
+    throw new Error(getErrorMessage(error), { cause: error })
+  }
+}
+
+async function listAccounts(overdueOnly = false, signal?: AbortSignal): Promise<GroupLoanRecord[]> {
+  try {
+    const response = await apiClient.get<{ data: Array<Omit<GroupLoanRecord, 'id'> & { id: string }> }>(
+      overdueOnly ? '/group-loans/overdue' : '/group-loans',
+      { signal },
+    )
+    return response.data.data.map(row => ({
+      id: row.id,
+      groupId: row.groupId,
+      groupName: row.groupName,
+      branch: row.branch,
+      principal: row.principal,
+      outstanding: row.outstanding,
+      instalment: row.instalment,
+      frequency: row.frequency,
+      nextDue: row.nextDue,
+      daysOverdue: row.daysOverdue,
+      status: row.status,
+    }))
+  } catch (error) {
+    throw new Error(getErrorMessage(error), { cause: error })
+  }
+}
+
+export default {
+  listMembers,
+  listGroups,
+  createGroup,
+  listAccounts,
+}

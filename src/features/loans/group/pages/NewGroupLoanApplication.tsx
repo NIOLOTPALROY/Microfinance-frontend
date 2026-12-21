@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, Check, CircleAlert, HandCoins, UploadCloud, User
 import { LoanPageHeader } from '../../personal/components/LoanPageHeader'
 import { formatLoanCurrency } from '../../personal/utils/loanFormatting'
 import { calculateLoan, type InterestMethod, type RepaymentFrequency } from '../../personal/utils/loanCalculations'
-import { demoLoanGroups, type LoanGroup } from '../data/demoLoanGroups'
+import type { LoanGroup } from '../data/groupLoanTypes'
 import type { GroupLoanApplicationDraft, LoanApplicationStatus, LoanDocument } from '../../applications/types'
 import '../styles/group-loans.css'
 
@@ -15,10 +15,10 @@ type Props = {
     draft: GroupLoanApplicationDraft,
     status: Extract<LoanApplicationStatus, 'Draft' | 'Pending Verification'>,
     existingId?: string,
-  ) => string
+  ) => Promise<string>
 }
 
-export default function NewGroupLoanApplication({ groups = demoLoanGroups, onCreateApplication }: Props) {
+export default function NewGroupLoanApplication({ groups = [], onCreateApplication }: Props) {
   const [step, setStep] = useState(0)
   const [groupId, setGroupId] = useState(groups[0]?.id ?? '')
   const [selectedMemberIds, setSelectedMemberIds] = useState(groups[0]?.members.map(member => member.id) ?? [])
@@ -106,7 +106,7 @@ export default function NewGroupLoanApplication({ groups = demoLoanGroups, onCre
     return formValues[name] ?? fallback
   }
 
-  function completeApplication(status: Extract<LoanApplicationStatus, 'Draft' | 'Pending Verification'>) {
+  async function completeApplication(status: Extract<LoanApplicationStatus, 'Draft' | 'Pending Verification'>) {
     if (submissionComplete) return
     const submittedAmount = Number(formValue('requested_group_amount', String(amount)))
     const submittedRate = Number(formValue('annual_interest_rate', String(rate)))
@@ -167,15 +167,19 @@ export default function NewGroupLoanApplication({ groups = demoLoanGroups, onCre
       documents,
     }
     setErrors([])
-    const applicationId = onCreateApplication(draft, status, draftApplicationId)
-    if (status === 'Draft') setDraftApplicationId(applicationId)
-    else setSubmissionComplete(true)
-    setMessage(status === 'Draft' ? `Draft ${applicationId} saved in this dashboard session.` : `Group loan application ${applicationId} submitted for verification.`)
+    try {
+      const applicationId = await onCreateApplication(draft, status, draftApplicationId)
+      if (status === 'Draft') setDraftApplicationId(applicationId)
+      else setSubmissionComplete(true)
+      setMessage(status === 'Draft' ? `Draft ${applicationId} saved.` : `Group loan application ${applicationId} submitted for verification.`)
+    } catch (reason) {
+      setErrors([reason instanceof Error ? reason.message : 'Could not save the group loan application.'])
+    }
   }
 
   function submitApplication(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    completeApplication('Pending Verification')
+    void completeApplication('Pending Verification')
   }
 
   return (
@@ -189,7 +193,7 @@ export default function NewGroupLoanApplication({ groups = demoLoanGroups, onCre
       <form className="group-loan-wizard" onChange={captureFormChange} onSubmit={submitApplication}>
         <div className="group-loan-wizard__intro">
           <div className="group-loan-wizard__icon"><UsersRound size={20} /></div>
-          <div><strong>Group application</strong><span>Application details are held in demo state and are not sent to a backend.</span></div>
+          <div><strong>Group application</strong><span>Application details are saved and submitted through the server.</span></div>
           <span className="group-loan-reference">NEW APPLICATION</span>
         </div>
         <nav className="group-loan-stepper" aria-label="Group loan application progress">
@@ -331,7 +335,7 @@ export default function NewGroupLoanApplication({ groups = demoLoanGroups, onCre
             {step < steps.length - 1 ? (
               <button type="button" className="loan-primary" onClick={continueToNextStep}>Continue <ArrowRight size={15} /></button>
             ) : (
-              <div><button type="button" className="loan-secondary" onClick={() => completeApplication('Draft')}>Save as draft</button><button type="submit" className="loan-primary" disabled={submissionComplete}>Submit application <ArrowRight size={15} /></button></div>
+              <div><button type="button" className="loan-secondary" onClick={() => void completeApplication('Draft')}>Save as draft</button><button type="submit" className="loan-primary" disabled={submissionComplete}>Submit application <ArrowRight size={15} /></button></div>
             )}
           </footer>
         </div>

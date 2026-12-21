@@ -1,20 +1,50 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Check, UsersRound } from 'lucide-react'
 import { LoanPageHeader } from '../../personal/components/LoanPageHeader'
-import { demoLoanGroups, type LoanGroup, type LoanGroupMember } from '../data/demoLoanGroups'
-
-const availableMembers: LoanGroupMember[] = Array.from(
-  new Map(demoLoanGroups.flatMap(group => group.members).map(member => [member.id, member])).values(),
-)
+import type { LoanGroup } from '../data/groupLoanTypes'
+import groupLoanService from '../services/groupLoanService'
+import branchService, { type BranchRecord } from '../../../branches/services/branchService'
 
 export default function GroupCreation({ onCreate }: { onCreate: (group: LoanGroup) => void }) {
   const [name, setName] = useState('')
-  const [branch, setBranch] = useState('Main Branch')
+  const [branch, setBranch] = useState('')
   const [meetingDay, setMeetingDay] = useState('Wednesday')
   const [formedOn, setFormedOn] = useState('2026-12-04')
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+  const [availableMembers, setAvailableMembers] = useState<Array<{
+    id: string
+    name: string
+    memberNumber: string
+    memberSince: string
+    savingsBalance: number
+    kycStatus: 'Verified' | 'Pending'
+  }>>([])
+  const [branches, setBranches] = useState<BranchRecord[]>([])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    Promise.all([
+      groupLoanService.listMembers(controller.signal),
+      branchService.list(controller.signal),
+    ]).then(([members, branchRows]) => {
+      if (controller.signal.aborted) return
+      setAvailableMembers(members.map(member => ({
+        id: member.id,
+        name: member.name,
+        memberNumber: member.memberNumber,
+        memberSince: 'Registered',
+        savingsBalance: 0,
+        kycStatus: member.kycStatus,
+      })))
+      setBranches(branchRows.filter(branch => branch.is_active))
+      if (branchRows.length) setBranch(branchRows.find(branch => branch.is_default)?.name ?? branchRows[0].name)
+    }).catch(reason => {
+      if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : 'Could not load group setup data.')
+    })
+    return () => controller.abort()
+  }, [])
 
   function toggleMember(id: string) {
     setSelectedIds(current => current.includes(id) ? current.filter(memberId => memberId !== id) : [...current, id])
@@ -22,7 +52,7 @@ export default function GroupCreation({ onCreate }: { onCreate: (group: LoanGrou
     setSuccess('')
   }
 
-  function createGroup(event: React.FormEvent<HTMLFormElement>) {
+  async function createGroup(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const members = availableMembers.filter(member => selectedIds.includes(member.id))
     if (name.trim().length < 3) {
@@ -34,19 +64,27 @@ export default function GroupCreation({ onCreate }: { onCreate: (group: LoanGrou
       return
     }
 
-    const nextGroup: LoanGroup = {
-      id: `GRP-${Math.floor(2000 + Math.random() * 8000)}`,
-      name: name.trim(),
-      branch,
-      meetingDay,
-      formedOn,
-      status: members.every(member => member.kycStatus === 'Verified') ? 'Eligible' : 'Review required',
-      members,
+    const selectedBranch = branches.find(item => item.name === branch)
+    if (!selectedBranch) {
+      setError('Choose a valid active branch.')
+      return
     }
-    onCreate(nextGroup)
-    setSuccess(`${nextGroup.name} was added to this demo session.`)
-    setName('')
-    setSelectedIds([])
+    try {
+      const nextGroup = await groupLoanService.createGroup({
+        name: name.trim(),
+        branchId: selectedBranch.id,
+        meetingDay,
+        formedOn,
+        memberIds: selectedIds,
+        leaderMemberId: selectedIds[0],
+      })
+      onCreate(nextGroup)
+      setSuccess(`${nextGroup.name} was created successfully.`)
+      setName('')
+      setSelectedIds([])
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Could not create the group.')
+    }
   }
 
   return (
@@ -57,7 +95,7 @@ export default function GroupCreation({ onCreate }: { onCreate: (group: LoanGrou
           <div className="group-create-card__head"><span className="group-loan-wizard__icon"><UsersRound size={20} /></span><div><h2>Group profile</h2><p>Enter the group details and meeting schedule.</p></div></div>
           <div className="group-loan-fields">
             <label>Group name<input required value={name} onChange={event => setName(event.target.value)} placeholder="e.g. Udaya Women’s Group" /></label>
-            <label>Branch<select value={branch} onChange={event => setBranch(event.target.value)}><option>Main Branch</option><option>North Branch</option><option>South Branch</option><option>East Branch</option></select></label>
+            <label>Branch<select value={branch} onChange={event => setBranch(event.target.value)}>{branches.map(item => <option key={item.id} value={item.name}>{item.name}</option>)}</select></label>
             <label>Regular meeting day<select value={meetingDay} onChange={event => setMeetingDay(event.target.value)}>{['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map(day => <option key={day}>{day}</option>)}</select></label>
             <label>Formation date<input type="date" value={formedOn} onChange={event => setFormedOn(event.target.value)} /></label>
           </div>

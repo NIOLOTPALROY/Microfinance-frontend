@@ -3,6 +3,7 @@ import { AlertCircle, CheckCircle2, CreditCard, Search, X } from 'lucide-react'
 import personalLoanAccountService, {
   type LoanAccount,
   type LoanAccountSummary,
+  type ManualUpiPaymentClaim,
   type RepaymentInput,
 } from '../../loans/personal/services/personalLoanAccountService'
 import { formatLoanCurrency } from '../../loans/personal/utils/loanFormatting'
@@ -49,6 +50,10 @@ export default function EmiPaymentEntry() {
   const [success, setSuccess] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+  const [upiClaims, setUpiClaims] = useState<ManualUpiPaymentClaim[]>([])
+  const [upiClaimsLoading, setUpiClaimsLoading] = useState(true)
+  const [upiClaimsError, setUpiClaimsError] = useState<string | null>(null)
+  const [upiActionError, setUpiActionError] = useState<string | null>(null)
   const submissionInProgress = useRef(false)
   const today = localToday()
   const numericAmount = Number(amount)
@@ -69,6 +74,25 @@ export default function EmiPaymentEntry() {
       })
     return () => controller.abort()
   }, [accountsRetry])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    setUpiClaimsLoading(true)
+    setUpiClaimsError(null)
+    personalLoanAccountService.listManualUpiClaims(controller.signal)
+      .then(claims => {
+        if (!controller.signal.aborted) setUpiClaims(claims)
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) {
+          setUpiClaimsError(error instanceof Error ? error.message : 'Could not load UPI payment claims.')
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setUpiClaimsLoading(false)
+      })
+    return () => controller.abort()
+  }, [])
 
   useEffect(() => {
     const timeout = window.setTimeout(() => setDebouncedQuery(query.trim().toLowerCase()), 250)
@@ -214,6 +238,41 @@ export default function EmiPaymentEntry() {
     }
   }
 
+  async function reloadUpiClaims() {
+    setUpiClaimsLoading(true)
+    setUpiClaimsError(null)
+    setUpiActionError(null)
+    try {
+      setUpiClaims(await personalLoanAccountService.listManualUpiClaims())
+    } catch (error) {
+      setUpiClaimsError(error instanceof Error ? error.message : 'Could not load UPI payment claims.')
+    } finally {
+      setUpiClaimsLoading(false)
+    }
+  }
+
+  async function verifyUpiClaim(claimId: string) {
+    setUpiActionError(null)
+    try {
+      await personalLoanAccountService.verifyManualUpiClaim(claimId)
+      await reloadUpiClaims()
+    } catch (error) {
+      setUpiActionError(error instanceof Error ? error.message : 'Could not verify UPI payment.')
+    }
+  }
+
+  async function rejectUpiClaim(claimId: string) {
+    const reason = window.prompt('Reason for rejecting this UTR payment')
+    if (!reason?.trim()) return
+    setUpiActionError(null)
+    try {
+      await personalLoanAccountService.rejectManualUpiClaim(claimId, reason.trim())
+      await reloadUpiClaims()
+    } catch (error) {
+      setUpiActionError(error instanceof Error ? error.message : 'Could not reject UPI payment.')
+    }
+  }
+
   return (
     <div className="emi-payment-entry">
       {accountsError && (
@@ -228,6 +287,29 @@ export default function EmiPaymentEntry() {
       )}
       {success && <div className="emi-payment-entry__success" role="status"><CheckCircle2 size={17} />{success}</div>}
       {refreshError && <div className="emi-payment-entry__error" role="alert"><AlertCircle size={16} />{refreshError}</div>}
+
+      <section className="emi-payment-entry__search-card" aria-labelledby="upi-verification-title">
+        <div className="emi-payment-entry__section-heading">
+          <div><span>UPI</span><h3 id="upi-verification-title">Pending member payment claims</h3></div>
+          <button type="button" onClick={() => void reloadUpiClaims()} disabled={upiClaimsLoading}>Refresh</button>
+        </div>
+        {upiClaimsLoading && <p className="emi-payment-entry__hint" role="status">Loading UPI payment claims…</p>}
+        {upiClaimsError && <div className="emi-payment-entry__error" role="alert"><AlertCircle size={16} />{upiClaimsError}</div>}
+        {upiActionError && <div className="emi-payment-entry__error" role="alert"><AlertCircle size={16} />{upiActionError}</div>}
+        {!upiClaimsLoading && !upiClaims.length && <p className="emi-payment-entry__hint">No pending UPI payment claims.</p>}
+        {!upiClaimsLoading && upiClaims.map(claim => (
+          <div className="emi-payment-entry__result-primary" key={claim.id} style={{ display: 'grid', gap: 6, padding: '12px 0', borderTop: '1px solid #e5e7eb' }}>
+            <strong>{claim.memberName || claim.memberNumber} · {formatLoanCurrency(claim.amount)}</strong>
+            <small>{claim.accountNumber} · UTR: {claim.utr}</small>
+            {claim.payerUpiId && <small>Payer UPI: {claim.payerUpiId}</small>}
+            {claim.memberNote && <small>Member note: {claim.memberNote}</small>}
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button type="button" onClick={() => void verifyUpiClaim(claim.id)}>Verify payment</button>
+              <button type="button" onClick={() => void rejectUpiClaim(claim.id)}>Reject</button>
+            </div>
+          </div>
+        ))}
+      </section>
 
       <section className="emi-payment-entry__search-card" aria-labelledby="emi-payment-search-title">
         <div className="emi-payment-entry__section-heading">
