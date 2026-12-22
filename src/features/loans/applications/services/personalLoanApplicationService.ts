@@ -7,7 +7,7 @@ import type {
   PersonalLoanApplicationDraft,
   GroupLoanApplicationDraft,
   GroupLoanApplication,
-  PersonalLoanApplicationSummary,
+  LoanApplicationListItem,
 } from '../types'
 
 type SaveStatus = Extract<LoanApplicationStatus, 'Draft' | 'Pending Verification'>
@@ -15,6 +15,25 @@ type SaveStatus = Extract<LoanApplicationStatus, 'Draft' | 'Pending Verification
 export type LoanOfficer = {
   id: string
   name: string
+}
+
+export type ApplicationListFilters = {
+  page: number
+  limit: number
+  search?: string
+  branch?: string
+  status?: string
+  employee?: string
+  from?: string
+  to?: string
+  loanType?: 'Personal' | 'Group'
+}
+
+export type ApplicationListPage = {
+  data: LoanApplicationListItem[]
+  total: number
+  page: number
+  limit: number
 }
 
 function getErrorMessage(error: unknown): string {
@@ -31,19 +50,13 @@ function getErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'The personal loan request could not be completed.'
 }
 
-async function list(signal?: AbortSignal): Promise<PersonalLoanApplicationSummary[]> {
+async function list(filters: ApplicationListFilters, signal?: AbortSignal): Promise<ApplicationListPage> {
   try {
-    const [personal, group] = await Promise.all([
-      apiClient.get<{ data: PersonalLoanApplicationSummary[] }>(
-        '/personal-loan-applications',
-        { signal },
-      ),
-      apiClient.get<{ data: PersonalLoanApplicationSummary[] }>(
-        '/group-loan-applications',
-        { signal },
-      ),
-    ])
-    return [...personal.data.data, ...group.data.data]
+    const response = await apiClient.get<ApplicationListPage>('/loan-applications', {
+      params: filters,
+      signal,
+    })
+    return response.data
   } catch (error) {
     throw new Error(getErrorMessage(error), { cause: error })
   }

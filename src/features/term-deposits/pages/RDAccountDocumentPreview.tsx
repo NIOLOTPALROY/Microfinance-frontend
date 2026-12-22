@@ -2,8 +2,8 @@ import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { Download, X } from 'lucide-react'
 import { formatLoanCurrency } from '../../loans/personal/utils/loanFormatting'
-import type { RDAccount } from '../types'
-import { formatRDDate, getLocalDateInputValue, getRDInstallmentSchedule } from '../utils/rdCalculations'
+import type { RDAccountDetails } from '../types'
+import { formatRDDate, getLocalDateInputValue } from '../utils/rdCalculations'
 
 export type RDAccountDocumentType = 'consolidated-schedule' | 'separate-schedule' | 'account-certificate'
 
@@ -13,22 +13,12 @@ const documentTitles: Record<RDAccountDocumentType, string> = {
   'account-certificate': 'RD Account Certificate',
 }
 
-function ScheduleTable({ account, separate = false }: { account: RDAccount; separate?: boolean }) {
-  const schedule = getRDInstallmentSchedule(
-    account.startDate,
-    account.tenurePeriods,
-    account.installmentAmount,
-    account.frequency,
-    account.paidInstallments,
-    getLocalDateInputValue(),
-    account.gracePeriodDays,
-  )
-
+function ScheduleTable({ account, separate = false }: { account: RDAccountDetails; separate?: boolean }) {
   return (
     <>
       <table className="loan-account-document-table">
         <thead><tr>{separate && <th>Member</th>}<th>No.</th><th>Due date</th><th>Instalment amount</th><th>Status</th></tr></thead>
-        <tbody>{schedule.map(installment => (
+        <tbody>{account.schedule.map(installment => (
           <tr key={installment.number}>
             {separate && <td>{account.member.name}</td>}
             <td>{installment.number}</td>
@@ -39,13 +29,13 @@ function ScheduleTable({ account, separate = false }: { account: RDAccount; sepa
         ))}</tbody>
       </table>
       <p className="loan-account-document-muted">
-        {schedule.length} {account.frequency.toLowerCase()} instalments · Quarterly compounding estimate.
+        {account.schedule.length} {account.frequency.toLowerCase()} instalments · Quarterly compounding estimate.
       </p>
     </>
   )
 }
 
-function AccountCertificate({ account }: { account: RDAccount }) {
+function AccountCertificate({ account }: { account: RDAccountDetails }) {
   return (
     <div className="loan-account-sanction-letter">
       <div className="loan-account-sanction-recipient">
@@ -58,7 +48,7 @@ function AccountCertificate({ account }: { account: RDAccount }) {
         <strong>Recurring Deposit Account Details</strong>
       </p>
       <p>Dear {account.member.name},</p>
-      <p>This certificate summarizes the recurring deposit details currently available in the demonstration account.</p>
+      <p>This certificate summarizes the recurring deposit details recorded for this account.</p>
       <section className="loan-account-document-section loan-account-document-sanction-particulars">
         <h2>Account particulars</h2>
         <dl>
@@ -89,7 +79,7 @@ export default function RDAccountDocumentPreview({
   documentType,
   onClose,
 }: {
-  account: RDAccount
+  account: RDAccountDetails
   documentType: RDAccountDocumentType
   onClose: () => void
 }) {
@@ -119,7 +109,7 @@ export default function RDAccountDocumentPreview({
             {Array.from({ length: 10 }, (_, index) => <span key={index}>AM DOOR TO DOOR MICRO FOUNDATION</span>)}
           </div>
           <div className="loan-account-document-letterhead">
-            <img className="loan-account-document-logo" src="/assets/AM_DOOR_TO_DOOR_MICRO_FOUNDATION.png" alt="AM Door To Door Micro Foundation logo" />
+            <img className="loan-account-document-logo" src="/assets/AM_DOOR_TO_DOOR_MICRO_FOUNDATION.webp" alt="AM Door To Door Micro Foundation logo" />
             <div className="loan-account-document-company">
               <strong>AM DOOR TO DOOR</strong>
               <span>MICRO FOUNDATION</span>
@@ -155,7 +145,7 @@ export default function RDAccountDocumentPreview({
           {documentType === 'account-certificate' && <AccountCertificate account={account} />}
           <footer>
             <strong>AM DOOR TO DOOR MICRO FOUNDATION</strong>
-            <span>Confidential RD account information · Demo preview only</span>
+            <span>Confidential RD account information · System-generated record</span>
           </footer>
         </article>
       </section>

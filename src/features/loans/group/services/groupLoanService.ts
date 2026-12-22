@@ -43,7 +43,14 @@ async function listGroups(signal?: AbortSignal): Promise<LoanGroup[]> {
         meetingDay: string
         formedOn: string
         status: LoanGroup['status']
-        members: Array<LoanGroupMember & { isLeader?: boolean }>
+        leaderId?: string
+        treasurerId?: string
+        assignedAgentId?: string
+        assignedAgentName?: string
+        center?: string
+        meetingTime?: string
+        meetingPlace?: string
+        members: Array<LoanGroupMember & { isLeader?: boolean; isTreasurer?: boolean }>
       }>
     }>('/group-loan-groups', { signal })
     return response.data.data.map(group => ({
@@ -53,12 +60,21 @@ async function listGroups(signal?: AbortSignal): Promise<LoanGroup[]> {
       meetingDay: group.meetingDay,
       formedOn: group.formedOn,
       status: group.status,
+      leaderId: group.leaderId ?? group.members.find(member => member.isLeader)?.id,
+      treasurerId: group.treasurerId ?? group.members.find(member => member.isTreasurer)?.id,
+      assignedAgentId: group.assignedAgentId,
+      assignedAgentName: group.assignedAgentName,
+      center: group.center,
+      meetingTime: group.meetingTime,
+      meetingPlace: group.meetingPlace,
       members: group.members.map(member => ({
         id: member.id,
         name: member.name,
         memberSince: member.memberSince,
         savingsBalance: member.savingsBalance,
         kycStatus: member.kycStatus,
+        isLeader: member.isLeader,
+        isTreasurer: member.isTreasurer,
       })),
     }))
   } catch (error) {
@@ -90,7 +106,14 @@ async function createGroup(input: {
         meetingDay: string
         formedOn: string
         status: LoanGroup['status']
-        members: Array<LoanGroupMember & { isLeader?: boolean }>
+        leaderId?: string
+        treasurerId?: string
+        assignedAgentId?: string
+        assignedAgentName?: string
+        center?: string
+        meetingTime?: string
+        meetingPlace?: string
+        members: Array<LoanGroupMember & { isLeader?: boolean; isTreasurer?: boolean }>
       }
     }>('/group-loan-groups', input)
     const group = response.data.group
@@ -101,12 +124,21 @@ async function createGroup(input: {
       meetingDay: group.meetingDay,
       formedOn: group.formedOn,
       status: group.status,
+      leaderId: group.leaderId ?? group.members.find(member => member.isLeader)?.id,
+      treasurerId: group.treasurerId ?? group.members.find(member => member.isTreasurer)?.id,
+      assignedAgentId: group.assignedAgentId,
+      assignedAgentName: group.assignedAgentName,
+      center: group.center,
+      meetingTime: group.meetingTime,
+      meetingPlace: group.meetingPlace,
       members: group.members.map(member => ({
         id: member.id,
         name: member.name,
         memberSince: member.memberSince,
         savingsBalance: member.savingsBalance,
         kycStatus: member.kycStatus,
+        isLeader: member.isLeader,
+        isTreasurer: member.isTreasurer,
       })),
     }
   } catch (error) {
@@ -140,15 +172,17 @@ async function listAccounts(overdueOnly = false, signal?: AbortSignal): Promise<
 
 async function getAccount(accountNumber: string, signal?: AbortSignal): Promise<{
     account: GroupLoanRecord & {
-      schedule: Array<{ installmentNumber: number; dueDate: string; amount: number; paidAmount: number; status: string }>;
-      transactions: Array<{ id: string; date: string; amount: number; paymentMethod: string; reference: string | null; receivedBy: string }>;
+    schedule: Array<{ installmentNumber: number; dueDate: string; amount: number; paidAmount: number; principalAmount: number; interestAmount: number; principalPaid: number; interestPaid: number; status: string }>;
+      transactions: Array<{ id: string; date: string; amount: number; paymentMethod: string; reference: string | null; receivedBy: string; principalAllocated: number | null; interestAllocated: number | null }>;
+    memberAllocations: NonNullable<GroupLoanRecord['memberAllocations']>;
     };
   }> {
     try {
       const response = await apiClient.get<{
         account: GroupLoanRecord & {
-          schedule: Array<{ installmentNumber: number; dueDate: string; amount: number; paidAmount: number; status: string }>;
-          transactions: Array<{ id: string; date: string; amount: number; paymentMethod: string; reference: string | null; receivedBy: string }>;
+          schedule: Array<{ installmentNumber: number; dueDate: string; amount: number; paidAmount: number; principalAmount: number; interestAmount: number; principalPaid: number; interestPaid: number; status: string }>;
+          transactions: Array<{ id: string; date: string; amount: number; paymentMethod: string; reference: string | null; receivedBy: string; principalAllocated: number | null; interestAllocated: number | null }>;
+          memberAllocations: NonNullable<GroupLoanRecord['memberAllocations']>;
         };
       }>(`/group-loans/${encodeURIComponent(accountNumber)}`, { signal })
       return response.data
@@ -163,16 +197,19 @@ async function recordRepayment(
       amount: number;
       paymentMethod: 'Cash' | 'Bank transfer' | 'UPI' | 'Cheque';
       reference?: string;
+      idempotencyKey: string;
     },
   ): Promise<GroupLoanRecord & {
-    schedule: Array<{ installmentNumber: number; dueDate: string; amount: number; paidAmount: number; status: string }>;
-    transactions: Array<{ id: string; date: string; amount: number; paymentMethod: string; reference: string | null; receivedBy: string }>;
+    schedule: Array<{ installmentNumber: number; dueDate: string; amount: number; paidAmount: number; principalAmount: number; interestAmount: number; principalPaid: number; interestPaid: number; status: string }>;
+    transactions: Array<{ id: string; date: string; amount: number; paymentMethod: string; reference: string | null; receivedBy: string; principalAllocated: number | null; interestAllocated: number | null }>;
+    memberAllocations: NonNullable<GroupLoanRecord['memberAllocations']>;
   }> {
     try {
       const response = await apiClient.post<{
         account: GroupLoanRecord & {
-          schedule: Array<{ installmentNumber: number; dueDate: string; amount: number; paidAmount: number; status: string }>;
-          transactions: Array<{ id: string; date: string; amount: number; paymentMethod: string; reference: string | null; receivedBy: string }>;
+          schedule: Array<{ installmentNumber: number; dueDate: string; amount: number; paidAmount: number; principalAmount: number; interestAmount: number; principalPaid: number; interestPaid: number; status: string }>;
+          transactions: Array<{ id: string; date: string; amount: number; paymentMethod: string; reference: string | null; receivedBy: string; principalAllocated: number | null; interestAllocated: number | null }>;
+          memberAllocations: NonNullable<GroupLoanRecord['memberAllocations']>;
         };
       }>(`/group-loans/${encodeURIComponent(accountNumber)}/repayments`, input)
       return response.data.account

@@ -12,6 +12,14 @@ import {
 import { formatLoanCurrency } from '../../personal/utils/loanFormatting'
 import type { LoanGroup } from '../data/groupLoanTypes'
 
+function savingsSummary(members: LoanGroup['members']): string {
+  if (!members.length || members.some(member => (
+    member.savingsBalance === null || member.savingsBalance === undefined
+  ))) return 'Not tracked'
+  const total = members.reduce((sum, member) => sum + (member.savingsBalance ?? 0), 0)
+  return formatLoanCurrency(total)
+}
+
 export default function ViewGroup({ groups }: { groups: LoanGroup[] }) {
   const [query, setQuery] = useState('')
   const [branch, setBranch] = useState('All branches')
@@ -85,7 +93,6 @@ export default function ViewGroup({ groups }: { groups: LoanGroup[] }) {
         <div className="group-directory-grid">
           {filtered.map(group => {
             const leader = group.members.find(member => member.id === group.leaderId)
-            const totalSavings = group.members.reduce((sum, member) => sum + member.savingsBalance, 0)
             const formedDate = new Date(`${group.formedOn}T00:00:00`).toLocaleDateString('en-IN', {
               month: 'short',
               year: 'numeric',
@@ -111,7 +118,7 @@ export default function ViewGroup({ groups }: { groups: LoanGroup[] }) {
                 </p>
                 <div className="group-directory-card__stats">
                   <span><small>Members</small><strong>{group.members.length}</strong></span>
-                  <span><small>Total savings</small><strong>{formatLoanCurrency(totalSavings)}</strong></span>
+                  <span><small>Total savings</small><strong>{savingsSummary(group.members)}</strong></span>
                 </div>
                 <div className="group-directory-card__assignments">
                   <span>Group leader<strong>{leader?.name ?? 'Not assigned'}</strong></span>
@@ -156,7 +163,7 @@ export default function ViewGroup({ groups }: { groups: LoanGroup[] }) {
             <div className="group-detail-meta">
               <span><small>Meeting schedule</small><strong>{selected.meetingDay ? `${selected.meetingDay} · ${selected.meetingTime ?? '—'}` : 'Not set'}</strong></span>
               <span><small>Members</small><strong>{selected.members.length}</strong></span>
-              <span><small>Total savings</small><strong>{formatLoanCurrency(selected.members.reduce((sum, member) => sum + member.savingsBalance, 0))}</strong></span>
+              <span><small>Total savings</small><strong>{savingsSummary(selected.members)}</strong></span>
             </div>
             <div className="group-detail-assignments">
               <span>Group leader<strong>{selected.members.find(member => member.id === selected.leaderId)?.name ?? 'Not assigned'}</strong></span>

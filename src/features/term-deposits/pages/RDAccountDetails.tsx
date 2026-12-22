@@ -1,17 +1,18 @@
 import { useState, type FormEvent } from 'react'
 import { ArrowLeft, BadgeCheck, Banknote, CalendarDays, ChevronDown, Download, FileText, HandCoins, PiggyBank, UsersRound, X } from 'lucide-react'
 import { exportLoanCsv, formatLoanCurrency } from '../../loans/personal/utils/loanFormatting'
-import type { RDAccount, RDAccountPayment, RDStatus } from '../types'
-import { formatRDDate, getLocalDateInputValue, getRDInstallmentSchedule } from '../utils/rdCalculations'
+import type { RDAccountDetails as RDAccountType, RDAccountPayment, RDStatus } from '../types'
+import { formatRDDate } from '../utils/rdCalculations'
 import RDAccountDocumentPreview, { type RDAccountDocumentType } from './RDAccountDocumentPreview'
 import '../../loans/personal/styles/personal-loans.css'
 import '../styles/term-deposits.css'
 
 type Props = {
-  account: RDAccount
+  account: RDAccountType
   payments: RDAccountPayment[]
+  isSubmitting: boolean
   onBack: () => void
-  onRecordRepayment: (payment: RDAccountPayment) => void
+  onRecordRepayment: (payment: Pick<RDAccountPayment, 'paymentMethod' | 'reference'>) => Promise<unknown>
 }
 
 type PaymentMethod = RDAccountPayment['paymentMethod']
@@ -20,7 +21,7 @@ function getStatusClass(status: RDStatus) {
   return `rd-status rd-status--${status.toLowerCase()}`
 }
 
-export default function RDAccountDetails({ account, payments, onBack, onRecordRepayment }: Props) {
+export default function RDAccountDetails({ account, payments, isSubmitting, onBack, onRecordRepayment }: Props) {
   const [vaultMenuOpen, setVaultMenuOpen] = useState(false)
   const [repaymentOpen, setRepaymentOpen] = useState(false)
   const [repaymentAmount, setRepaymentAmount] = useState(String(account.installmentAmount))
@@ -28,20 +29,12 @@ export default function RDAccountDetails({ account, payments, onBack, onRecordRe
   const [paymentReference, setPaymentReference] = useState('')
   const [repaymentError, setRepaymentError] = useState('')
   const [documentType, setDocumentType] = useState<RDAccountDocumentType | null>(null)
-  const schedule = getRDInstallmentSchedule(
-    account.startDate,
-    account.tenurePeriods,
-    account.installmentAmount,
-    account.frequency,
-    account.paidInstallments,
-    getLocalDateInputValue(),
-    account.gracePeriodDays,
-  )
+  const schedule = account.schedule
   const nextInstallment = schedule.find(installment => installment.status === 'Due' || installment.status === 'Overdue')
   const accountStatus = account.status === 'Active' && schedule.some(installment => installment.status === 'Overdue')
     ? 'Overdue'
     : account.status
-  const paidAmount = account.installmentAmount * account.paidInstallments
+  const paidAmount = account.totalCollected
   const totalDeposits = account.installmentAmount * account.tenurePeriods
   const progress = account.tenurePeriods
     ? Math.min(100, Math.round((account.paidInstallments / account.tenurePeriods) * 100))
@@ -77,7 +70,7 @@ export default function RDAccountDetails({ account, payments, onBack, onRecordRe
     ])
   }
 
-  function submitRepayment(event: FormEvent<HTMLFormElement>) {
+  async function submitRepayment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const amount = Number(repaymentAmount)
     if (!Number.isFinite(amount) || amount <= 0) {
@@ -92,16 +85,17 @@ export default function RDAccountDetails({ account, payments, onBack, onRecordRe
       setRepaymentError('All scheduled instalments have already been collected.')
       return
     }
-    onRecordRepayment({
-      id: `${account.id}-PAY-${Date.now()}`,
-      date: getLocalDateInputValue(),
-      amount,
-      paymentMethod,
-      reference: paymentReference.trim() || undefined,
-    })
-    setRepaymentOpen(false)
-    setRepaymentError('')
-    setPaymentReference('')
+    try {
+      await onRecordRepayment({
+        paymentMethod,
+        reference: paymentReference.trim() || undefined,
+      })
+      setRepaymentOpen(false)
+      setRepaymentError('')
+      setPaymentReference('')
+    } catch (error) {
+      setRepaymentError(error instanceof Error ? error.message : 'Could not record the instalment.')
+    }
   }
 
   return (
@@ -133,7 +127,7 @@ export default function RDAccountDetails({ account, payments, onBack, onRecordRe
               </div>
             )}
           </div>
-          <button type="button" className="loan-account-action-primary" disabled={accountStatus !== 'Active' && accountStatus !== 'Overdue'} onClick={() => { setRepaymentOpen(true); setRepaymentError('') }}><Banknote size={15} /> Repayment</button>
+          <button type="button" className="loan-account-action-primary" disabled={isSubmitting || (accountStatus !== 'Active' && accountStatus !== 'Overdue')} onClick={() => { setRepaymentOpen(true); setRepaymentError('') }}><Banknote size={15} /> Repayment</button>
           <button type="button" onClick={downloadStatement}><FileText size={15} /> Statement</button>
         </div>
       </header>
@@ -233,7 +227,7 @@ export default function RDAccountDetails({ account, payments, onBack, onRecordRe
               ))}</tbody>
             </table>
           </div>
-        ) : <div className="loan-account-transaction-empty"><strong>No instalment collections recorded in this demo session.</strong></div>}
+        ) : <div className="loan-account-transaction-empty"><strong>No instalment collections have been recorded.</strong></div>}
       </section>
 
       {repaymentOpen && (
@@ -247,7 +241,7 @@ export default function RDAccountDetails({ account, payments, onBack, onRecordRe
               <label>Payment method<select value={paymentMethod} onChange={event => setPaymentMethod(event.target.value as PaymentMethod)}><option>Cash</option><option>Bank transfer</option><option>UPI</option><option>Cheque</option></select></label>
               <label>Reference (optional)<input maxLength={100} value={paymentReference} onChange={event => setPaymentReference(event.target.value)} placeholder="Receipt or transaction reference" /></label>
               {repaymentError && <p className="loan-account-modal-error" role="alert">{repaymentError}</p>}
-              <footer><button type="button" className="loan-account-modal-secondary" onClick={() => setRepaymentOpen(false)}>Cancel</button><button type="submit" className="loan-account-modal-submit">Record instalment</button></footer>
+              <footer><button type="button" className="loan-account-modal-secondary" onClick={() => setRepaymentOpen(false)}>Cancel</button><button type="submit" className="loan-account-modal-submit" disabled={isSubmitting}>{isSubmitting ? 'Recording…' : 'Record instalment'}</button></footer>
             </form>
           </section>
         </div>

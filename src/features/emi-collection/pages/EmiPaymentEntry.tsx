@@ -59,10 +59,18 @@ export default function EmiPaymentEntry() {
   const numericAmount = Number(amount)
 
   useEffect(() => {
+    if (!debouncedQuery) {
+      setAccounts([])
+      setAccountsLoading(false)
+      setAccountsError(null)
+      return
+    }
     const controller = new AbortController()
-    personalLoanAccountService.list(controller.signal)
-      .then(items => {
-        if (!controller.signal.aborted) setAccounts(items)
+    setAccountsLoading(true)
+    setAccountsError(null)
+    personalLoanAccountService.listPage({ search: debouncedQuery, page: 1, limit: 25 }, controller.signal)
+      .then(result => {
+        if (!controller.signal.aborted) setAccounts(result.data)
       })
       .catch((error: unknown) => {
         if (!controller.signal.aborted) {
@@ -73,7 +81,7 @@ export default function EmiPaymentEntry() {
         if (!controller.signal.aborted) setAccountsLoading(false)
       })
     return () => controller.abort()
-  }, [accountsRetry])
+  }, [accountsRetry, debouncedQuery])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -117,14 +125,7 @@ export default function EmiPaymentEntry() {
     return () => controller.abort()
   }, [selectedAccountNo, accountRetry])
 
-  const matchingAccounts = useMemo(() => {
-    if (!debouncedQuery) return []
-    return accounts.filter(item => (
-      `${item.accountNo} ${item.customerName} ${item.mobileNumber} ${item.memberId} ${item.branch} ${item.product}`
-        .toLowerCase()
-        .includes(debouncedQuery)
-    ))
-  }, [accounts, debouncedQuery])
+  const matchingAccounts = accounts
 
   const nextInstallment = useMemo(() => {
     if (!account) return null

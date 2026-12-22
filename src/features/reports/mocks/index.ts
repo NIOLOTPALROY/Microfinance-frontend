@@ -1,5 +1,4 @@
 import { activeClosedLoansMock } from './activeClosedLoans'
-import { branchPerformanceMock } from './branchPerformance'
 import { cashBookMock } from './cashBook'
 import { collectionEfficiencyMock } from './collectionEfficiency'
 import { dailyCollectionMock } from './dailyCollection'
@@ -25,7 +24,6 @@ export const mockReportDatasets: Record<string, MockReportDataset<ReportRow>> = 
   'due-upcoming-emi': dueUpcomingEmiMock,
   'overdue-defaulters': overdueDefaultersMock,
   'collection-efficiency': collectionEfficiencyMock,
-  'branch-performance': branchPerformanceMock,
   'employee-performance': employeePerformanceMock,
   'income-report': incomeReportMock,
   'cash-book': cashBookMock,

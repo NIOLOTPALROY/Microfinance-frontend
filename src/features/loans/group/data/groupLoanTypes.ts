@@ -2,8 +2,10 @@ export type LoanGroupMember = {
   id: string
   name: string
   memberSince: string
-  savingsBalance: number
+  savingsBalance: number | null
   kycStatus: 'Verified' | 'Pending'
+  isLeader?: boolean
+  isTreasurer?: boolean
 }
 
 export type LoanGroup = {
@@ -35,4 +37,13 @@ export type GroupLoanRecord = {
   nextDue: string
   daysOverdue: number
   status: 'Active' | 'Overdue' | 'Closed'
+  memberAllocations?: Array<{
+    memberId: string
+    memberName: string
+    memberNumber: string
+    principal: number
+    processingFee: number
+    insuranceCharge: number
+    netDisbursement: number
+  }>
 }

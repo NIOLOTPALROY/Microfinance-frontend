@@ -130,10 +130,15 @@ export const reportTableColumns = {
   ],
   'branch-performance': [
     column('branchName', 'Branch'),
+    column('loansDisbursed', 'Loans disbursed'),
     column('disbursedAmount', 'Disbursed'),
     column('collectedAmount', 'Collected'),
+    column('amountDue', 'Amount due'),
     column('outstandingAmount', 'Outstanding'),
+    column('activeAccounts', 'Active accounts'),
+    column('closedAccounts', 'Closed accounts'),
     column('collectionEfficiency', 'Efficiency'),
+    column('asOfDate', 'Outstanding as of'),
   ],
   'employee-performance': [
     column('employeeName', 'Employee'),

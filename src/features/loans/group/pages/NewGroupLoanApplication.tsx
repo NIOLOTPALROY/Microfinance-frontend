@@ -348,6 +348,7 @@ export default function NewGroupLoanApplication({ groups = [], onCreateApplicati
       group: {
         id: group.id,
         name: group.name,
+        leaderId: submittedLeader?.id,
         leaderName: submittedLeader?.name ?? 'Not selected',
         memberCount: selectedMembers.length,
         meetingDay: group.meetingDay ?? 'Not scheduled',
