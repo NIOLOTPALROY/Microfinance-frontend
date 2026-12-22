@@ -39,7 +39,7 @@ function summaryCards(summary: Record<string, string | number>, reportId: string
 
   return Object.entries(summary).map(([key, value]) => {
     const lowerKey = key.toLowerCase()
-    const currency = /amount|disbursed|outstanding|collected|target|achieved|income|fees|penalt|cash|profit|balance|expenses|investment/.test(lowerKey)
+    const currency = /amount|disbursed|outstanding|collected|target|achieved|income|fees|penalt|cash|profit|balance|expenses|investment|due/.test(lowerKey)
     const percent = /percent|efficiency|achievement/.test(lowerKey)
     const isProfitLoss = reportId === 'profit-loss'
     return {
@@ -125,7 +125,7 @@ export default function ReportDetailPage({ reportId }: Props) {
         <h1>{reportDefinition.name}</h1>
         <span>{reportDefinition.description}</span>
       </header>
-      <div className="reports-demo-notice" role="note">Live report data is loaded from the server. Metrics without a persisted source are shown as “Not recorded”. Group-loan reporting is unavailable until that loan type is implemented.</div>
+      <div className="reports-demo-notice" role="note">Report data is loaded from persisted server records. Metrics without a recorded source are shown as “Not recorded”.</div>
       <ReportFilters filters={filters} config={reportDefinition.filters} options={filterOptions.options ?? undefined} onChange={updateFilters} />
       {filterOptions.error && <div className="reports-inline-error" role="alert">
         {filterOptions.error.message} <button type="button" onClick={filterOptions.retry}>Retry loading filters</button>

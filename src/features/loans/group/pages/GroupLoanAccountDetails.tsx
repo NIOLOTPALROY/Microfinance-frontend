@@ -10,6 +10,15 @@ export type GroupLoanPayment = {
   amount: number
   paymentMethod: 'Cash' | 'Bank transfer' | 'UPI' | 'Cheque'
   reference?: string
+  principalAllocated?: number | null
+  interestAllocated?: number | null
+}
+
+export type GroupLoanRepaymentSubmission = {
+  amount: number
+  paymentMethod: PaymentMethod
+  reference?: string
+  idempotencyKey: string
 }
 
 type Props = {
@@ -17,7 +26,7 @@ type Props = {
   group?: LoanGroup
   payments: GroupLoanPayment[]
   onBack: () => void
-  onRecordRepayment: (payment: GroupLoanPayment) => void
+  onRecordRepayment: (payment: GroupLoanRepaymentSubmission) => Promise<void>
 }
 
 type PaymentMethod = GroupLoanPayment['paymentMethod']
@@ -29,11 +38,6 @@ function formatAccountDate(value: string) {
     month: 'short',
     year: 'numeric',
   }).format(new Date(`${value}T00:00:00`))
-}
-
-function getLocalDateInputValue() {
-  const date = new Date()
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 }
 
 export default function GroupLoanAccountDetails({
@@ -49,6 +53,8 @@ export default function GroupLoanAccountDetails({
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('Cash')
   const [paymentReference, setPaymentReference] = useState('')
   const [repaymentError, setRepaymentError] = useState('')
+  const [pendingRepayment, setPendingRepayment] = useState<GroupLoanRepaymentSubmission | null>(null)
+  const [savingRepayment, setSavingRepayment] = useState(false)
   const [documentType, setDocumentType] = useState<GroupLoanDocumentType | null>(null)
   const principalRepaid = Math.max(0, loan.principal - loan.outstanding)
   const repaymentProgress = loan.principal > 0
@@ -72,6 +78,8 @@ export default function GroupLoanAccountDetails({
         EntryType: 'Repayment',
         Date: payment.date,
         Amount: payment.amount,
+        PrincipalAllocated: payment.principalAllocated ?? 'Not itemized',
+        InterestAllocated: payment.interestAllocated ?? 'Not itemized',
         PaymentMethod: payment.paymentMethod,
         Reference: payment.reference ?? '',
         Outstanding: '',
@@ -80,7 +88,7 @@ export default function GroupLoanAccountDetails({
     ])
   }
 
-  function submitRepayment(event: FormEvent<HTMLFormElement>) {
+  async function submitRepayment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const amount = Number(repaymentAmount)
     if (!Number.isFinite(amount) || amount <= 0) {
@@ -91,13 +99,24 @@ export default function GroupLoanAccountDetails({
       setRepaymentError(`The amount cannot exceed the outstanding balance of ${formatLoanCurrency(loan.outstanding)}.`)
       return
     }
-    onRecordRepayment({
-      id: `${loan.id}-PAY-${Date.now()}`,
-      date: getLocalDateInputValue(),
+    const submission = pendingRepayment ?? {
       amount,
       paymentMethod,
       reference: paymentReference.trim() || undefined,
-    })
+      idempotencyKey: crypto.randomUUID(),
+    }
+    setSavingRepayment(true)
+    setRepaymentError('')
+    try {
+      await onRecordRepayment(submission)
+    } catch (error) {
+      setPendingRepayment(submission)
+      setRepaymentError(error instanceof Error ? error.message : 'The repayment could not be recorded.')
+      setSavingRepayment(false)
+      return
+    }
+    setSavingRepayment(false)
+    setPendingRepayment(null)
     setRepaymentOpen(false)
     setRepaymentError('')
     setRepaymentAmount('')
@@ -228,12 +247,14 @@ export default function GroupLoanAccountDetails({
         {payments.length ? (
           <div className="loan-table-scroll">
             <table className="loan-table loan-account-transaction-table">
-              <thead><tr><th scope="col">Date</th><th scope="col">Transaction ID</th><th scope="col">Amount</th><th scope="col">Method</th><th scope="col">Reference</th></tr></thead>
+              <thead><tr><th scope="col">Date</th><th scope="col">Transaction ID</th><th scope="col">Amount</th><th scope="col">Principal</th><th scope="col">Interest</th><th scope="col">Method</th><th scope="col">Reference</th></tr></thead>
               <tbody>{payments.map(payment => (
                 <tr key={payment.id}>
                   <td>{formatAccountDate(payment.date)}</td>
                   <td><strong>{payment.id}</strong></td>
                   <td>{formatLoanCurrency(payment.amount)}</td>
+                  <td>{payment.principalAllocated === null || payment.principalAllocated === undefined ? 'Not itemized' : formatLoanCurrency(payment.principalAllocated)}</td>
+                  <td>{payment.interestAllocated === null || payment.interestAllocated === undefined ? 'Not itemized' : formatLoanCurrency(payment.interestAllocated)}</td>
                   <td>{payment.paymentMethod}</td>
                   <td>{payment.reference || '—'}</td>
                 </tr>
@@ -248,15 +269,20 @@ export default function GroupLoanAccountDetails({
         {group?.members.length ? (
           <div className="loan-table-scroll">
             <table className="loan-table loan-account-transaction-table">
-              <thead><tr><th scope="col">No.</th><th scope="col">Member name</th><th scope="col">Member ID</th><th scope="col">KYC status</th></tr></thead>
-              <tbody>{group.members.map((member, index) => (
-                <tr key={member.id}>
-                  <td>{index + 1}</td>
-                  <td><strong>{member.name}</strong></td>
-                  <td>{member.id}</td>
-                  <td>{member.kycStatus}</td>
-                </tr>
-              ))}</tbody>
+              <thead><tr><th scope="col">No.</th><th scope="col">Member name</th><th scope="col">Member ID</th><th scope="col">KYC status</th><th scope="col">Principal allocation</th><th scope="col">Net disbursement</th></tr></thead>
+              <tbody>{group.members.map((member, index) => {
+                const allocation = loan.memberAllocations?.find(item => item.memberId === member.id)
+                return (
+                  <tr key={member.id}>
+                    <td>{index + 1}</td>
+                    <td><strong>{member.name}</strong></td>
+                    <td>{member.id}</td>
+                    <td>{member.kycStatus}</td>
+                    <td>{allocation ? formatLoanCurrency(allocation.principal) : 'Not recorded'}</td>
+                    <td>{allocation ? formatLoanCurrency(allocation.netDisbursement) : 'Not recorded'}</td>
+                  </tr>
+                )
+              })}</tbody>
             </table>
           </div>
         ) : <div className="loan-account-transaction-empty"><strong>Group member details are not available.</strong></div>}
@@ -268,11 +294,11 @@ export default function GroupLoanAccountDetails({
             <header><div><span>GROUP ACCOUNT PAYMENT</span><h2 id="group-loan-repayment-title">Record repayment</h2></div><button type="button" onClick={() => setRepaymentOpen(false)} aria-label="Close repayment dialog"><X size={18} /></button></header>
             <p>Record a received payment for group loan account <strong>{loan.id}</strong>.</p>
             <form onSubmit={submitRepayment}>
-              <label>Repayment amount<input type="number" min="0.01" max={loan.outstanding} step="0.01" value={repaymentAmount} onChange={event => setRepaymentAmount(event.target.value)} autoFocus required /></label>
-              <label>Payment method<select value={paymentMethod} onChange={event => setPaymentMethod(event.target.value as PaymentMethod)}><option>Cash</option><option>Bank transfer</option><option>UPI</option><option>Cheque</option></select></label>
-              <label>Reference (optional)<input value={paymentReference} onChange={event => setPaymentReference(event.target.value)} placeholder="Receipt or transaction reference" /></label>
+              <label>Repayment amount<input type="number" min="0.01" max={loan.outstanding} step="0.01" value={repaymentAmount} onChange={event => setRepaymentAmount(event.target.value)} autoFocus required disabled={savingRepayment || pendingRepayment !== null} /></label>
+              <label>Payment method<select value={paymentMethod} onChange={event => setPaymentMethod(event.target.value as PaymentMethod)} disabled={savingRepayment || pendingRepayment !== null}><option>Cash</option><option>Bank transfer</option><option>UPI</option><option>Cheque</option></select></label>
+              <label>Reference (optional)<input value={paymentReference} onChange={event => setPaymentReference(event.target.value)} placeholder="Receipt or transaction reference" disabled={savingRepayment || pendingRepayment !== null} /></label>
               {repaymentError && <p className="loan-account-modal-error" role="alert">{repaymentError}</p>}
-              <footer><button type="button" className="loan-account-modal-secondary" onClick={() => setRepaymentOpen(false)}>Cancel</button><button type="submit" className="loan-account-modal-submit">Record repayment</button></footer>
+              <footer><button type="button" className="loan-account-modal-secondary" onClick={() => setRepaymentOpen(false)} disabled={savingRepayment}>Cancel</button><button type="submit" className="loan-account-modal-submit" disabled={savingRepayment}>{savingRepayment ? 'Saving…' : pendingRepayment ? 'Retry repayment' : 'Record repayment'}</button></footer>
             </form>
           </section>
         </div>

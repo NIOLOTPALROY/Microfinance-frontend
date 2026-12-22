@@ -4,7 +4,10 @@ import { LoanPageHeader } from '../../personal/components/LoanPageHeader'
 import { formatLoanCurrency, exportLoanCsv } from '../../personal/utils/loanFormatting'
 import type { GroupLoanRecord, LoanGroup } from '../data/groupLoanTypes'
 import groupLoanService from '../services/groupLoanService'
-import GroupLoanAccountDetails, { type GroupLoanPayment } from './GroupLoanAccountDetails'
+import GroupLoanAccountDetails, {
+  type GroupLoanPayment,
+  type GroupLoanRepaymentSubmission,
+} from './GroupLoanAccountDetails'
 
 export default function AllGroupLoans({ overdueOnly = false }: { overdueOnly?: boolean }) {
   const [loans, setLoans] = useState<GroupLoanRecord[]>([])
@@ -20,8 +23,6 @@ export default function AllGroupLoans({ overdueOnly = false }: { overdueOnly?: b
 
   useEffect(() => {
     const controller = new AbortController()
-    setLoading(true)
-    setLoadError(null)
     Promise.all([
       groupLoanService.listAccounts(overdueOnly, controller.signal),
       groupLoanService.listGroups(controller.signal),
@@ -29,6 +30,7 @@ export default function AllGroupLoans({ overdueOnly = false }: { overdueOnly?: b
       if (controller.signal.aborted) return
       setLoans(accountRows)
       setGroups(groupRows)
+      setLoadError(null)
     }).catch(error => {
       if (!controller.signal.aborted) {
         setLoadError(error instanceof Error ? error.message : 'Could not load group loans.')
@@ -62,15 +64,18 @@ export default function AllGroupLoans({ overdueOnly = false }: { overdueOnly?: b
         nextDue: result.account.nextDue,
         daysOverdue: result.account.daysOverdue,
         status: result.account.status,
+        memberAllocations: result.account.memberAllocations,
       } : loan))
       setPaymentsByLoan(current => ({
         ...current,
-        [loanId]: result.account.transactions.map((transaction: { id: string; date: string; amount: number; paymentMethod: string; reference: string | null }) => ({
+        [loanId]: result.account.transactions.map(transaction => ({
           id: transaction.id,
           date: transaction.date.slice(0, 10),
           amount: transaction.amount,
           paymentMethod: transaction.paymentMethod as GroupLoanPayment['paymentMethod'],
           reference: transaction.reference ?? undefined,
+          principalAllocated: transaction.principalAllocated,
+          interestAllocated: transaction.interestAllocated,
         })),
       }))
     } catch (error) {
@@ -79,35 +84,34 @@ export default function AllGroupLoans({ overdueOnly = false }: { overdueOnly?: b
     }
   }
 
-  async function recordRepayment(loanId: string, payment: GroupLoanPayment) {
-    try {
-      const account = await groupLoanService.recordRepayment(loanId, {
-        amount: payment.amount,
-        paymentMethod: payment.paymentMethod,
-        reference: payment.reference,
-      })
-      setLoans(current => current.map(loan => loan.id === loanId ? {
-        ...loan,
-        principal: account.principal,
-        outstanding: account.outstanding,
-        instalment: account.instalment,
-        nextDue: account.nextDue,
-        daysOverdue: account.daysOverdue,
-        status: account.status,
-      } : loan))
-      setPaymentsByLoan(current => ({
-        ...current,
-        [loanId]: account.transactions.map((transaction: { id: string; date: string; amount: number; paymentMethod: string; reference: string | null }) => ({
-          id: transaction.id,
-          date: transaction.date.slice(0, 10),
-          amount: transaction.amount,
-          paymentMethod: transaction.paymentMethod as GroupLoanPayment['paymentMethod'],
-          reference: transaction.reference ?? undefined,
-        })),
-      }))
-    } catch (error) {
-      throw error
-    }
+  async function recordRepayment(loanId: string, payment: GroupLoanRepaymentSubmission) {
+    const account = await groupLoanService.recordRepayment(loanId, {
+      amount: payment.amount,
+      paymentMethod: payment.paymentMethod,
+      reference: payment.reference,
+      idempotencyKey: payment.idempotencyKey,
+    })
+    setLoans(current => current.map(loan => loan.id === loanId ? {
+      ...loan,
+      principal: account.principal,
+      outstanding: account.outstanding,
+      instalment: account.instalment,
+      nextDue: account.nextDue,
+      daysOverdue: account.daysOverdue,
+      status: account.status,
+    } : loan))
+    setPaymentsByLoan(current => ({
+      ...current,
+      [loanId]: account.transactions.map(transaction => ({
+        id: transaction.id,
+        date: transaction.date.slice(0, 10),
+        amount: transaction.amount,
+        paymentMethod: transaction.paymentMethod as GroupLoanPayment['paymentMethod'],
+        reference: transaction.reference ?? undefined,
+        principalAllocated: transaction.principalAllocated,
+        interestAllocated: transaction.interestAllocated,
+      })),
+    }))
   }
 
   if (selectedLoan) {
@@ -117,7 +121,7 @@ export default function AllGroupLoans({ overdueOnly = false }: { overdueOnly?: b
         group={groups.find(group => group.id === selectedLoan.groupId)}
         payments={paymentsByLoan[selectedLoan.id] ?? []}
         onBack={() => setSelectedLoanId(null)}
-        onRecordRepayment={payment => void recordRepayment(selectedLoan.id, payment)}
+        onRecordRepayment={payment => recordRepayment(selectedLoan.id, payment)}
       />
     )
   }

@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Building2, Check, CircleAlert, LoaderCircle, Plus, RotateCcw, Search } from 'lucide-react'
 import branchService, { type BranchRecord } from '../services/branchService'
+import BranchPerformancePage from './BranchPerformancePage'
 import '../styles/branch-management.css'
 
 type FormState = { code: string; name: string }
 const emptyForm = (): FormState => ({ code: '', name: '' })
 
-export default function BranchManagementPage() {
+function BranchDirectoryPage() {
   const [branches, setBranches] = useState<BranchRecord[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -270,4 +271,16 @@ export default function BranchManagementPage() {
       )}
     </section>
   )
+}
+
+export default function BranchManagementPage({
+  activePage = 'All branches',
+  onNavigate,
+}: {
+  activePage?: string
+  onNavigate: (page: string) => void
+}) {
+  return activePage === 'Branch performance'
+    ? <BranchPerformancePage onNavigate={onNavigate} />
+    : <BranchDirectoryPage />
 }

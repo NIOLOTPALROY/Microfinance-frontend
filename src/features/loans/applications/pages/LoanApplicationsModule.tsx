@@ -649,7 +649,7 @@ function GroupDetails({ application }: { application: GroupLoanApplication }) {
           ['Group formation date', application.group.formedOn],
           ['Mobile number', application.mobileNumber],
         ]} />
-        <div className="loan-detail-members">{application.group.members.map(member => <article key={member.id}><strong>{member.name}</strong><span>{member.id} · KYC {member.kycStatus}</span><b>Savings {formatLoanCurrency(member.savingsBalance)}</b></article>)}</div>
+        <div className="loan-detail-members">{application.group.members.map(member => <article key={member.id}><strong>{member.name}</strong><span>{member.id} · KYC {member.kycStatus}</span><b>Savings {member.savingsBalance === null || member.savingsBalance === undefined ? 'Not tracked' : formatLoanCurrency(member.savingsBalance)}</b></article>)}</div>
       </DetailSection>
       <DetailSection title="Group loan details">
         <DetailGrid values={[

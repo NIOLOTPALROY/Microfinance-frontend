@@ -82,7 +82,7 @@ export default function GroupCreation({ onCreate }: { onCreate: (group: LoanGrou
     name: string
     memberNumber: string
     memberSince: string
-    savingsBalance: number
+    savingsBalance: number | null
     kycStatus: 'Verified' | 'Pending'
   }>>([])
   const [branches, setBranches] = useState<BranchRecord[]>([])
@@ -100,7 +100,7 @@ export default function GroupCreation({ onCreate }: { onCreate: (group: LoanGrou
         name: member.name,
         memberNumber: member.memberNumber,
         memberSince: 'Registered',
-        savingsBalance: 0,
+        savingsBalance: null,
         kycStatus: member.kycStatus,
       })))
       if (branchRows.length) setBranch(branchRows.find(branch => branch.is_default)?.name ?? branchRows[0].name)
@@ -263,7 +263,7 @@ export default function GroupCreation({ onCreate }: { onCreate: (group: LoanGrou
       setError('Choose a valid active branch.')
       return
     }
-    let createdGroup: LoanGroup | null = null
+    let createdGroup: LoanGroup
     try {
       createdGroup = await groupLoanService.createGroup({
         name: name.trim(),
@@ -294,7 +294,7 @@ export default function GroupCreation({ onCreate }: { onCreate: (group: LoanGrou
       window.sessionStorage.removeItem(groupDraftStorageKey)
     } catch (storageError) {
       console.error('Unable to clear the saved group creation draft.', storageError)
-      setSuccess(`${createdGroup?.name ?? 'Group'} was created, but the saved draft could not be cleared.`)
+      setSuccess(`${createdGroup.name} was created, but the saved draft could not be cleared.`)
     }
     setName('')
     setGroupCode(generateGroupCode())

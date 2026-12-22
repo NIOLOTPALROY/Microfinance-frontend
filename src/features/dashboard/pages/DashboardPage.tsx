@@ -135,7 +135,7 @@ const employeeManagementItems = new Set([
   'Salary Slips',
 ])
 const templateEngineItems = new Set(['Template Engine'])
-const branchManagementItems = new Set(['All branches'])
+const branchManagementItems = new Set(['All branches', 'Branch performance'])
 const companyManagementItems = new Set<string>(companyManagementNavigation.map(({ label }) => label))
 const expenseNavigationItems = new Set<string>(expenseNavigation.map(({ label }) => label))
 const emiCollectionItems = new Map<string, string>([
@@ -434,7 +434,6 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
     const sectionIds: Record<string, string> = {
       Dashboard: 'dashboard',
       'Branch Management': 'branch-performance',
-      'Branch performance': 'branch-performance',
     }
     const sectionId = sectionIds[label]
 
@@ -461,7 +460,7 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
   function showBranchDetails() {
     setNotice({
       title: 'Branch Performance',
-      description: 'Persisted personal-loan disbursement totals by branch:',
+      description: 'Persisted personal and group loan disbursement totals by branch:',
       items: dashboardSummary?.branchPerformance.map(({ name, amount }) => `${name} — ₹${amount.toLocaleString('en-IN')}`) ?? ['No disbursed loans yet.'],
     })
   }
@@ -627,7 +626,7 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
         ) : branchManagementItems.has(activeItem) ? (
           <div className="micro-content micro-content--branches" id="branch-management">
             {currentUser.roles.includes('admin')
-              ? <BranchManagementPage />
+              ? <BranchManagementPage activePage={activeItem} onNavigate={navigateTo} />
               : <section className="branch-page"><div className="branch-alert branch-alert--error" role="alert">Branch management is available to administrators only.</div></section>}
           </div>
         ) : loanApplicationItems.has(activeItem) ? (
