@@ -30,7 +30,7 @@ import hrWorkflowService, {
 import type { HrWorkflowPageName } from '../data/hrWorkflowPages'
 import '../styles/hr-workflows.css'
 
-const salaryViewPermission = 'hr.salary.view'
+const salaryViewPermission = 'hr.salary_records.read'
 type Props = {
   activePage: HrWorkflowPageName
   employees: EmployeeDirectoryRecord[]
@@ -179,6 +179,19 @@ function parseComponent(name: string, amount: string): SalaryComponent[] {
 export default function HrWorkflowPage({ activePage, employees, branches: branchRecords, branchError, onViewProfile }: Props) {
   const { hasPermission, hasRole } = useAuth()
   const canViewSalary = hasRole('admin') || hasPermission(salaryViewPermission)
+  const canViewSalarySlips = hasRole('admin') || hasPermission('hr.salary_slips.read')
+  const canCreateOffer = hasRole('admin')
+    || (hasPermission('hr.offer_letters.create') && hasPermission('branches.read'))
+  const canUpdateOffer = hasRole('admin') || hasPermission('hr.offer_letters.update')
+  const canCreateJoining = hasRole('admin') || hasPermission('hr.joining_letters.create')
+  const canUpdateJoining = hasRole('admin') || hasPermission('hr.joining_letters.update')
+  const canManageAttendance = hasRole('admin') || hasPermission('hr.attendance.manage')
+  const canCreateLeave = hasRole('admin') || hasPermission('hr.leave_requests.create')
+  const canReviewLeave = hasRole('admin') || hasPermission('hr.leave_requests.review')
+  const canCreateSalary = hasRole('admin') || hasPermission('hr.salary_records.create')
+  const canUpdateSalary = hasRole('admin') || hasPermission('hr.salary_records.update')
+  const canGenerateSalarySlips = hasRole('admin') || hasPermission('hr.salary_slips.generate')
+  const canUpdateSalarySlips = hasRole('admin') || hasPermission('hr.salary_slips.update')
   const [query, setQuery] = useState('')
   const [selectedBranch, setSelectedBranch] = useState('')
   const [month, setMonth] = useState(currentMonth)
@@ -220,7 +233,7 @@ export default function HrWorkflowPage({ activePage, employees, branches: branch
     ...employees.map(employee => employee.branchName).filter(Boolean),
   ])].sort(), [branchRecords, employees])
   const queryValue = query.trim().toLowerCase()
-  const loadKey = `${activePage}:${month}:${canViewSalary}:${reloadToken}`
+  const loadKey = `${activePage}:${month}:${canViewSalary}:${canViewSalarySlips}:${reloadToken}`
   const loading = loadedKey !== loadKey
   const error = loadError?.key === loadKey ? loadError.message : ''
   const filtered = <T extends { employee_name?: string; employee_number?: string; branch_name?: string | null }>(rows: T[]) =>
@@ -261,7 +274,7 @@ export default function HrWorkflowPage({ activePage, employees, branches: branch
             if (canViewSalary) setSalaryRecords(await hrWorkflowService.listSalaryRecords())
             break
           case 'Salary Slips':
-            if (canViewSalary) setSalarySlips(await hrWorkflowService.listSalarySlips(month))
+            if (canViewSalarySlips) setSalarySlips(await hrWorkflowService.listSalarySlips(month))
             break
           case 'HR Reports':
             setReport(await hrWorkflowService.getReport(month))
@@ -281,7 +294,7 @@ export default function HrWorkflowPage({ activePage, employees, branches: branch
     }
     void load()
     return () => { active = false }
-  }, [activePage, canViewSalary, loadKey, month])
+  }, [activePage, canViewSalary, canViewSalarySlips, loadKey, month])
 
   async function perform(action: () => Promise<void>, successMessage: string) {
     setSaving(true)
@@ -375,7 +388,7 @@ export default function HrWorkflowPage({ activePage, employees, branches: branch
             { label: 'Awaiting response', value: offers.filter(row => row.status === 'sent').length, hint: 'Sent to candidates', icon: <Clock3 size={17} /> },
             { label: 'Accepted offers', value: offers.filter(row => row.status === 'accepted').length, hint: 'Offer accepted', icon: <BadgeCheck size={17} /> },
           ]} />
-          <section className="hr-card hr-workflow-card">
+          {canCreateOffer && <section className="hr-card hr-workflow-card">
             <header className="hr-workflow-card-header"><div><h2>Create offer letter</h2><span>Saved to the HR register</span></div></header>
             <form className="hr-workflow-form hr-form-grid" onSubmit={submit(() => void perform(async () => {
               await hrWorkflowService.createOfferLetter({
@@ -398,11 +411,11 @@ export default function HrWorkflowPage({ activePage, employees, branches: branch
               <label>Offered salary<input type="number" min="0" step="0.01" value={offerForm.offered_salary} onChange={e => setOfferForm({ ...offerForm, offered_salary: e.target.value })} /></label>
               <button className="hr-primary-button" disabled={saving}>Create offer</button>
             </form>
-          </section>
+          </section>}
           <section className="hr-card hr-workflow-card">
             <header className="hr-workflow-card-header"><div><h2>Offer letter register</h2><span>{filteredOffers.length} matching records</span></div>{searchTools}</header>
             <div className="hr-table-scroll"><table className="hr-employee-table hr-workflow-table"><thead><tr><th>Offer ID</th><th>Candidate</th><th>Position</th><th>Branch</th><th>Joining date</th><th>Status</th><th>Action</th></tr></thead><tbody>
-              {filteredOffers.map(row => <tr key={row.id}><td>{row.offer_number}</td><td><strong>{row.candidate_name}</strong><small className="hr-table-subline">{row.candidate_email ?? row.mobile_number ?? 'Candidate'}</small></td><td>{row.designation}</td><td>{row.branch_name}</td><td>{formatDate(row.joining_date)}</td><td><StatusBadge>{label(row.status)}</StatusBadge></td><td className="hr-workflow-actions"><button className="hr-row-action" type="button" onClick={() => previewOffer(row)}><FileText size={14} /> Preview</button>{row.status === 'draft' && <button className="hr-row-action hr-row-action--approve" type="button" disabled={saving} onClick={() => void perform(async () => { await hrWorkflowService.updateOfferLetterStatus(row.id, 'sent'); await reloadList() }, 'Offer marked as sent.')}><Check size={14} /> Mark sent</button>}{row.status === 'sent' && <><button className="hr-row-action hr-row-action--approve" type="button" disabled={saving} onClick={() => void perform(async () => { await hrWorkflowService.updateOfferLetterStatus(row.id, 'accepted'); await reloadList() }, 'Offer accepted.')}><Check size={14} /> Accept</button><button className="hr-row-action hr-row-action--reject" type="button" disabled={saving} onClick={() => void perform(async () => { await hrWorkflowService.updateOfferLetterStatus(row.id, 'declined'); await reloadList() }, 'Offer declined.')}><X size={14} /> Decline</button><button className="hr-row-action hr-row-action--reject" type="button" disabled={saving} onClick={() => void perform(async () => { await hrWorkflowService.updateOfferLetterStatus(row.id, 'withdrawn'); await reloadList() }, 'Offer withdrawn.')}><X size={14} /> Withdraw</button></>}</td></tr>)}
+              {filteredOffers.map(row => <tr key={row.id}><td>{row.offer_number}</td><td><strong>{row.candidate_name}</strong><small className="hr-table-subline">{row.candidate_email ?? row.mobile_number ?? 'Candidate'}</small></td><td>{row.designation}</td><td>{row.branch_name}</td><td>{formatDate(row.joining_date)}</td><td><StatusBadge>{label(row.status)}</StatusBadge></td><td className="hr-workflow-actions"><button className="hr-row-action" type="button" onClick={() => previewOffer(row)}><FileText size={14} /> Preview</button>{canUpdateOffer && row.status === 'draft' && <button className="hr-row-action hr-row-action--approve" type="button" disabled={saving} onClick={() => void perform(async () => { await hrWorkflowService.updateOfferLetterStatus(row.id, 'sent'); await reloadList() }, 'Offer marked as sent.')}><Check size={14} /> Mark sent</button>}{canUpdateOffer && row.status === 'sent' && <><button className="hr-row-action hr-row-action--approve" type="button" disabled={saving} onClick={() => void perform(async () => { await hrWorkflowService.updateOfferLetterStatus(row.id, 'accepted'); await reloadList() }, 'Offer accepted.')}><Check size={14} /> Accept</button><button className="hr-row-action hr-row-action--reject" type="button" disabled={saving} onClick={() => void perform(async () => { await hrWorkflowService.updateOfferLetterStatus(row.id, 'declined'); await reloadList() }, 'Offer declined.')}><X size={14} /> Decline</button><button className="hr-row-action hr-row-action--reject" type="button" disabled={saving} onClick={() => void perform(async () => { await hrWorkflowService.updateOfferLetterStatus(row.id, 'withdrawn'); await reloadList() }, 'Offer withdrawn.')}><X size={14} /> Withdraw</button></>}</td></tr>)}
             </tbody></table>{!filteredOffers.length && <Empty>No matching offer letters</Empty>}</div>
           </section>
         </>}
@@ -413,7 +426,7 @@ export default function HrWorkflowPage({ activePage, employees, branches: branch
             { label: 'Acknowledged', value: joiningLetters.filter(row => row.status === 'acknowledged').length, hint: 'Received by employee', icon: <Check size={17} /> },
             { label: 'Awaiting acknowledgement', value: joiningLetters.filter(row => row.status === 'issued').length, hint: 'Follow-up required', icon: <Clock3 size={17} /> },
           ]} />
-          <section className="hr-card hr-workflow-card"><header className="hr-workflow-card-header"><div><h2>Issue joining letter</h2><span>Select an employee with a stored profile</span></div></header>
+          {canCreateJoining && <section className="hr-card hr-workflow-card"><header className="hr-workflow-card-header"><div><h2>Issue joining letter</h2><span>Select an employee with a stored profile</span></div></header>
             <form className="hr-workflow-form hr-form-grid" onSubmit={submit(() => void perform(async () => {
               await hrWorkflowService.createJoiningLetter(joiningForm)
               await reloadList()
@@ -423,10 +436,10 @@ export default function HrWorkflowPage({ activePage, employees, branches: branch
               <label>Joining date<input type="date" required value={joiningForm.joining_date} onChange={e => setJoiningForm({ ...joiningForm, joining_date: e.target.value })} /></label>
               <button className="hr-primary-button" disabled={saving}>Issue letter</button>
             </form>
-          </section>
+          </section>}
           <section className="hr-card hr-workflow-card"><header className="hr-workflow-card-header"><div><h2>Joining letter register</h2><span>{filteredJoining.length} matching records</span></div>{searchTools}</header>
             <div className="hr-table-scroll"><table className="hr-employee-table hr-workflow-table"><thead><tr><th>Letter ID</th><th>Employee</th><th>Designation</th><th>Branch</th><th>Joining date</th><th>Status</th><th>Action</th></tr></thead><tbody>
-              {filteredJoining.map(row => <tr key={row.id}><td>{row.letter_number}</td><td><strong>{row.employee_name}</strong><small className="hr-table-subline">{row.employee_number}</small></td><td>{row.designation ?? '—'}</td><td>{row.branch_name ?? '—'}</td><td>{formatDate(row.joining_date)}</td><td><StatusBadge>{label(row.status)}</StatusBadge></td><td className="hr-workflow-actions"><button className="hr-row-action" type="button" onClick={() => previewJoining(row)}><FileText size={14} /> Preview</button>{row.status === 'issued' && <button className="hr-row-action hr-row-action--approve" type="button" disabled={saving} onClick={() => void perform(async () => { await hrWorkflowService.acknowledgeJoiningLetter(row.id); await reloadList() }, 'Joining letter acknowledged.')}><Check size={14} /> Acknowledge</button>}</td></tr>)}
+              {filteredJoining.map(row => <tr key={row.id}><td>{row.letter_number}</td><td><strong>{row.employee_name}</strong><small className="hr-table-subline">{row.employee_number}</small></td><td>{row.designation ?? '—'}</td><td>{row.branch_name ?? '—'}</td><td>{formatDate(row.joining_date)}</td><td><StatusBadge>{label(row.status)}</StatusBadge></td><td className="hr-workflow-actions"><button className="hr-row-action" type="button" onClick={() => previewJoining(row)}><FileText size={14} /> Preview</button>{canUpdateJoining && row.status === 'issued' && <button className="hr-row-action hr-row-action--approve" type="button" disabled={saving} onClick={() => void perform(async () => { await hrWorkflowService.acknowledgeJoiningLetter(row.id); await reloadList() }, 'Joining letter acknowledged.')}><Check size={14} /> Acknowledge</button>}</td></tr>)}
             </tbody></table>{!filteredJoining.length && <Empty>No matching joining letters</Empty>}</div>
           </section>
         </>}
@@ -438,7 +451,7 @@ export default function HrWorkflowPage({ activePage, employees, branches: branch
             { label: 'Absent', value: attendance.filter(row => row.status === 'absent').length, hint: month, icon: <CalendarDays size={17} /> },
             { label: 'Half days', value: attendance.filter(row => row.status === 'half_day').length, hint: month, icon: <Clock3 size={17} /> },
           ]} />
-          <section className="hr-card hr-workflow-card"><header className="hr-workflow-card-header"><div><h2>Mark attendance</h2><span>One attendance record per employee and date</span></div></header>
+          {canManageAttendance && <section className="hr-card hr-workflow-card"><header className="hr-workflow-card-header"><div><h2>Mark attendance</h2><span>One attendance record per employee and date</span></div></header>
             <form className="hr-workflow-form hr-form-grid" onSubmit={submit(() => void perform(async () => {
               await hrWorkflowService.saveAttendance({
                 ...attendanceForm,
@@ -456,7 +469,7 @@ export default function HrWorkflowPage({ activePage, employees, branches: branch
               <label>Notes<input value={attendanceForm.notes} onChange={e => setAttendanceForm({ ...attendanceForm, notes: e.target.value })} /></label>
               <button className="hr-primary-button" disabled={saving}>Save attendance</button>
             </form>
-          </section>
+          </section>}
           <section className="hr-card hr-workflow-card"><header className="hr-workflow-card-header"><div><h2>Monthly attendance register</h2><span>{attendance.length} attendance records</span></div><div className="hr-workflow-tools"><label>Month<input type="month" value={month} onChange={e => setMonth(e.target.value)} /></label>{searchTools}</div></header>
             <div className="hr-table-scroll"><table className="hr-employee-table hr-workflow-table"><thead><tr><th>Employee</th><th>Branch</th><th>Date</th><th>Status</th><th>Check in</th><th>Check out</th><th>Notes</th><th>Action</th></tr></thead><tbody>
               {filtered(attendance).map(row => <tr key={row.id}><td><strong>{row.employee_name}</strong><small className="hr-table-subline">{row.employee_number}</small></td><td>{row.branch_name ?? '—'}</td><td>{formatDate(row.attendance_date)}</td><td><StatusBadge>{label(row.status)}</StatusBadge></td><td>{row.check_in ?? '—'}</td><td>{row.check_out ?? '—'}</td><td>{row.notes ?? '—'}</td><td><button className="hr-row-action" type="button" onClick={() => { const employee = employees.find(item => item.id === row.employee_id); if (employee) onViewProfile(employee) }}><Users size={14} /> Profile</button></td></tr>)}
@@ -471,7 +484,7 @@ export default function HrWorkflowPage({ activePage, employees, branches: branch
             { label: 'Approved', value: leaveRequests.filter(row => row.status === 'approved').length, hint: 'Approved', icon: <Check size={17} /> },
             { label: 'Rejected', value: leaveRequests.filter(row => row.status === 'rejected').length, hint: 'Rejected', icon: <X size={17} /> },
           ]} />
-          <section className="hr-card hr-workflow-card"><header className="hr-workflow-card-header"><div><h2>Record leave request</h2><span>HR can record requests made by any employee</span></div></header>
+          {canCreateLeave && <section className="hr-card hr-workflow-card"><header className="hr-workflow-card-header"><div><h2>Record leave request</h2><span>HR can record requests made by any employee</span></div></header>
             <form className="hr-workflow-form hr-form-grid" onSubmit={submit(() => void perform(async () => {
               await hrWorkflowService.createLeaveRequest({ ...leaveForm, days: Number(leaveForm.days) })
               await reloadList()
@@ -485,10 +498,10 @@ export default function HrWorkflowPage({ activePage, employees, branches: branch
               <label>Reason<input required value={leaveForm.reason} onChange={e => setLeaveForm({ ...leaveForm, reason: e.target.value })} /></label>
               <button className="hr-primary-button" disabled={saving}>Record request</button>
             </form>
-          </section>
+          </section>}
           <section className="hr-card hr-workflow-card"><header className="hr-workflow-card-header"><div><h2>Leave register</h2><span>{filteredLeaves.length} matching requests</span></div>{searchTools}</header>
             <div className="hr-table-scroll"><table className="hr-employee-table hr-workflow-table"><thead><tr><th>Employee</th><th>Branch</th><th>Leave type</th><th>Period</th><th>Days</th><th>Status</th><th>Actions</th></tr></thead><tbody>
-              {filteredLeaves.map(row => <tr key={row.id}><td><strong>{row.employee_name}</strong><small className="hr-table-subline">{row.employee_number}</small></td><td>{row.branch_name ?? '—'}</td><td>{row.leave_type}</td><td>{formatDate(row.start_date)} – {formatDate(row.end_date)}</td><td>{row.days}</td><td><StatusBadge>{label(row.status)}</StatusBadge></td><td className="hr-workflow-actions">{row.status === 'pending' ? <><button className="hr-row-action hr-row-action--approve" disabled={saving} type="button" onClick={() => void perform(async () => { await hrWorkflowService.reviewLeaveRequest(row.id, 'approved'); await reloadList() }, 'Leave approved.')}><Check size={14} /> Approve</button><button className="hr-row-action hr-row-action--reject" disabled={saving} type="button" onClick={() => void perform(async () => { await hrWorkflowService.reviewLeaveRequest(row.id, 'rejected'); await reloadList() }, 'Leave rejected.')}><X size={14} /> Reject</button></> : <span>{row.review_note ?? 'Reviewed'}</span>}</td></tr>)}
+              {filteredLeaves.map(row => <tr key={row.id}><td><strong>{row.employee_name}</strong><small className="hr-table-subline">{row.employee_number}</small></td><td>{row.branch_name ?? '—'}</td><td>{row.leave_type}</td><td>{formatDate(row.start_date)} – {formatDate(row.end_date)}</td><td>{row.days}</td><td><StatusBadge>{label(row.status)}</StatusBadge></td><td className="hr-workflow-actions">{row.status === 'pending' && canReviewLeave ? <><button className="hr-row-action hr-row-action--approve" disabled={saving} type="button" onClick={() => void perform(async () => { await hrWorkflowService.reviewLeaveRequest(row.id, 'approved'); await reloadList() }, 'Leave approved.')}><Check size={14} /> Approve</button><button className="hr-row-action hr-row-action--reject" disabled={saving} type="button" onClick={() => void perform(async () => { await hrWorkflowService.reviewLeaveRequest(row.id, 'rejected'); await reloadList() }, 'Leave rejected.')}><X size={14} /> Reject</button></> : <span>{row.review_note ?? (row.status === 'pending' ? 'Pending review' : 'Reviewed')}</span>}</td></tr>)}
             </tbody></table>{!filteredLeaves.length && <Empty>No leave requests</Empty>}</div>
           </section>
         </>}
@@ -500,7 +513,7 @@ export default function HrWorkflowPage({ activePage, employees, branches: branch
               { label: 'Monthly gross', value: formatCurrency(salaryRecords.reduce((sum, row) => sum + row.basic_salary + sumComponents(row.allowances), 0)), hint: 'Current listed records', icon: <Wallet size={17} /> },
               { label: 'Monthly net', value: formatCurrency(salaryRecords.reduce((sum, row) => sum + row.basic_salary + sumComponents(row.allowances) - sumComponents(row.deductions), 0)), hint: 'After listed deductions', icon: <BadgeCheck size={17} /> },
             ]} />
-            <section className="hr-card hr-workflow-card"><header className="hr-workflow-card-header"><div><h2>{salaryEditId ? 'Edit salary record' : 'Add compensation record'}</h2><span>Generate a new effective-dated record when compensation changes</span></div></header>
+            {(canCreateSalary || (salaryEditId && canUpdateSalary)) && <section className="hr-card hr-workflow-card"><header className="hr-workflow-card-header"><div><h2>{salaryEditId ? 'Edit salary record' : 'Add compensation record'}</h2><span>Generate a new effective-dated record when compensation changes</span></div></header>
               <form className="hr-workflow-form hr-form-grid" onSubmit={submit(() => void perform(async () => {
                 const allowances = parseComponent(salaryForm.allowance_name, salaryForm.allowance_amount)
                 const deductions = parseComponent(salaryForm.deduction_name, salaryForm.deduction_amount)
@@ -533,25 +546,25 @@ export default function HrWorkflowPage({ activePage, employees, branches: branch
                 <button className="hr-primary-button" disabled={saving}>{salaryEditId ? 'Update salary' : 'Save salary'}</button>
                 {salaryEditId && <button className="hr-secondary-button" type="button" onClick={() => setSalaryEditId('')}>Cancel</button>}
               </form>
-            </section>
+            </section>}
             <section className="hr-card hr-workflow-card"><header className="hr-workflow-card-header"><div><h2>Compensation register</h2><span>{filteredSalary.length} matching records</span></div>{searchTools}</header>
               <div className="hr-table-scroll"><table className="hr-employee-table hr-workflow-table"><thead><tr><th>Employee</th><th>Branch</th><th>Method</th><th>Basic</th><th>Allowances</th><th>Deductions</th><th>Effective</th><th>Action</th></tr></thead><tbody>
-                {filteredSalary.map(row => <tr key={row.id}><td><strong>{row.employee_name}</strong><small className="hr-table-subline">{row.employee_number}</small></td><td>{row.branch_name ?? '—'}</td><td>{label(row.salary_method)}</td><td>{formatCurrency(row.basic_salary)}</td><td>{formatCurrency(sumComponents(row.allowances))}</td><td>{formatCurrency(sumComponents(row.deductions))}</td><td>{formatDate(row.effective_date)}</td><td><button className="hr-row-action" type="button" onClick={() => { setSalaryEditId(row.id); setSalaryForm({ employee_id: row.employee_id, salary_method: row.salary_method, basic_salary: String(row.basic_salary), allowance_name: row.allowances[0]?.name ?? '', allowance_amount: String(row.allowances[0]?.amount ?? ''), deduction_name: row.deductions[0]?.name ?? '', deduction_amount: String(row.deductions[0]?.amount ?? ''), effective_date: row.effective_date, notes: row.notes ?? '' }) }}>Edit</button></td></tr>)}
+                {filteredSalary.map(row => <tr key={row.id}><td><strong>{row.employee_name}</strong><small className="hr-table-subline">{row.employee_number}</small></td><td>{row.branch_name ?? '—'}</td><td>{label(row.salary_method)}</td><td>{formatCurrency(row.basic_salary)}</td><td>{formatCurrency(sumComponents(row.allowances))}</td><td>{formatCurrency(sumComponents(row.deductions))}</td><td>{formatDate(row.effective_date)}</td><td>{canUpdateSalary && <button className="hr-row-action" type="button" onClick={() => { setSalaryEditId(row.id); setSalaryForm({ employee_id: row.employee_id, salary_method: row.salary_method, basic_salary: String(row.basic_salary), allowance_name: row.allowances[0]?.name ?? '', allowance_amount: String(row.allowances[0]?.amount ?? ''), deduction_name: row.deductions[0]?.name ?? '', deduction_amount: String(row.deductions[0]?.amount ?? ''), effective_date: row.effective_date, notes: row.notes ?? '' }) }}>Edit</button>}</td></tr>)}
               </tbody></table>{!filteredSalary.length && <Empty>No compensation records</Empty>}</div>
             </section>
           </>}
         </>}
 
         {activePage === 'Salary Slips' && <>
-          {!canViewSalary ? <section className="hr-workflow-restricted" role="status"><LockKeyhole size={25} /><h2>Salary access restricted</h2><p>Your account needs the <code>{salaryViewPermission}</code> permission to view salary slips.</p></section> : <>
+          {!canViewSalarySlips ? <section className="hr-workflow-restricted" role="status"><LockKeyhole size={25} /><h2>Salary access restricted</h2><p>Your account needs the <code>hr.salary_slips.read</code> permission to view salary slips.</p></section> : <>
             <SummaryCards items={[
               { label: 'Salary statements', value: salarySlips.length, hint: month, icon: <FileText size={17} /> },
               { label: 'Paid', value: salarySlips.filter(row => row.payment_status === 'paid').length, hint: 'Payment complete', icon: <Check size={17} /> },
               { label: 'Net total', value: formatCurrency(salarySlips.reduce((sum, row) => sum + row.net_salary, 0)), hint: 'Across this payroll', icon: <Wallet size={17} /> },
             ]} />
-            <section className="hr-card hr-workflow-card"><header className="hr-workflow-card-header"><div><h2>Payroll register</h2><span>Generate is idempotent and uses the compensation records effective for the selected month.</span></div><div className="hr-workflow-tools"><label>Month<input type="month" value={month} onChange={e => setMonth(e.target.value)} /></label><button className="hr-primary-button" type="button" disabled={saving} onClick={() => void perform(async () => { setSalarySlips(await hrWorkflowService.generateSalarySlips(month)) }, 'Payroll generated.')}>Generate slips</button></div></header>
+            <section className="hr-card hr-workflow-card"><header className="hr-workflow-card-header"><div><h2>Payroll register</h2><span>Generate is idempotent and uses the compensation records effective for the selected month.</span></div><div className="hr-workflow-tools"><label>Month<input type="month" value={month} onChange={e => setMonth(e.target.value)} /></label>{canGenerateSalarySlips && <button className="hr-primary-button" type="button" disabled={saving} onClick={() => void perform(async () => { setSalarySlips(await hrWorkflowService.generateSalarySlips(month)) }, 'Payroll generated.')}>Generate slips</button>}</div></header>
               <div className="hr-table-scroll"><table className="hr-employee-table hr-workflow-table"><thead><tr><th>Employee</th><th>Branch</th><th>Gross</th><th>Net</th><th>Paid days</th><th>Status</th><th>Payment date</th><th>Actions</th></tr></thead><tbody>
-                {filteredSlips.map(row => <tr key={row.id}><td><strong>{row.employee_name}</strong><small className="hr-table-subline">{row.employee_number}</small></td><td>{row.branch_name ?? '—'}</td><td>{formatCurrency(row.gross_salary)}</td><td>{formatCurrency(row.net_salary)}</td><td>{row.paid_days}</td><td><StatusBadge>{label(row.payment_status)}</StatusBadge></td><td>{formatDate(row.payment_date)}</td><td className="hr-workflow-actions">{row.payment_status === 'draft' && <button className="hr-row-action hr-row-action--approve" disabled={saving} type="button" onClick={() => void perform(async () => { await hrWorkflowService.updateSalarySlip(row.id, { payment_status: 'approved' }); await reloadList() }, 'Salary slip approved.')}><Check size={14} /> Approve</button>}{row.payment_status === 'approved' && <button className="hr-row-action hr-row-action--approve" disabled={saving} type="button" onClick={() => void perform(async () => { await hrWorkflowService.updateSalarySlip(row.id, { payment_status: 'paid' }); await reloadList() }, 'Salary slip marked paid.')}><Check size={14} /> Mark paid</button>}<button className="hr-row-action" type="button" onClick={() => setPreviewSlip(row)}><FileText size={14} /> Preview</button></td></tr>)}
+                {filteredSlips.map(row => <tr key={row.id}><td><strong>{row.employee_name}</strong><small className="hr-table-subline">{row.employee_number}</small></td><td>{row.branch_name ?? '—'}</td><td>{formatCurrency(row.gross_salary)}</td><td>{formatCurrency(row.net_salary)}</td><td>{row.paid_days}</td><td><StatusBadge>{label(row.payment_status)}</StatusBadge></td><td>{formatDate(row.payment_date)}</td><td className="hr-workflow-actions">{canUpdateSalarySlips && row.payment_status === 'draft' && <button className="hr-row-action hr-row-action--approve" disabled={saving} type="button" onClick={() => void perform(async () => { await hrWorkflowService.updateSalarySlip(row.id, { payment_status: 'approved' }); await reloadList() }, 'Salary slip approved.')}><Check size={14} /> Approve</button>}{canUpdateSalarySlips && row.payment_status === 'approved' && <button className="hr-row-action hr-row-action--approve" disabled={saving} type="button" onClick={() => void perform(async () => { await hrWorkflowService.updateSalarySlip(row.id, { payment_status: 'paid' }); await reloadList() }, 'Salary slip marked paid.')}><Check size={14} /> Mark paid</button>}<button className="hr-row-action" type="button" onClick={() => setPreviewSlip(row)}><FileText size={14} /> Preview</button></td></tr>)}
               </tbody></table>{!filteredSlips.length && <Empty>No salary slips for this month</Empty>}</div>
             </section>
           </>}
