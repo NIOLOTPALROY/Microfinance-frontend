@@ -35,6 +35,7 @@ export type RDAccount = {
   status: RDStatus
   daysOverdue: number
   payoutAmount?: number
+  nextDueDate?: string | null
 }
 
 export type RDInstallment = {
@@ -42,6 +43,7 @@ export type RDInstallment = {
   dueDate: string
   amount: number
   status: 'Collected' | 'Today, collected' | 'Due' | 'Overdue'
+  collectedAt?: string | null
 }
 
 export type RDAccountPayment = {
@@ -50,4 +52,27 @@ export type RDAccountPayment = {
   amount: number
   paymentMethod: 'Cash' | 'Bank transfer' | 'UPI' | 'Cheque'
   reference?: string
+  receivedBy?: string
+}
+
+export type RDCollector = {
+  id: string
+  name: string
+}
+
+export type RDClosure = {
+  type: 'Maturity' | 'Early'
+  payoutAmount: number
+  reference: string
+  reason: string
+  closedBy: string
+  closedAt: string
+}
+
+export type RDAccountDetails = RDAccount & {
+  schedule: RDInstallment[]
+  payments: RDAccountPayment[]
+  nextDueDate: string | null
+  totalCollected: number
+  closure: RDClosure | null
 }

@@ -13,15 +13,37 @@ function formatLedgerDate(date: string) {
 
 export default function LoanLedger() {
   const [query, setQuery] = useState('')
+  const [debouncedQuery, setDebouncedQuery] = useState('')
   const [rows, setRows] = useState<LoanAccountSummary[]>([])
+  const [total, setTotal] = useState(0)
+  const [page, setPage] = useState(1)
+  const pageSize = 25
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
+    const timeout = window.setTimeout(() => setDebouncedQuery(query.trim()), 350)
+    return () => window.clearTimeout(timeout)
+  }, [query])
+
+  useEffect(() => {
+    setPage(1)
+  }, [debouncedQuery])
+
+  useEffect(() => {
     const controller = new AbortController()
-    personalLoanAccountService.list(controller.signal)
-      .then(accounts => setRows(accounts))
+    setLoading(true)
+    setError(null)
+    personalLoanAccountService.listPage({
+      search: debouncedQuery || undefined,
+      page,
+      limit: pageSize,
+    }, controller.signal)
+      .then(result => {
+        setRows(result.data)
+        setTotal(result.total)
+      })
       .catch((loadError: unknown) => {
         if (!controller.signal.aborted) {
           setError(loadError instanceof Error ? loadError.message : 'Could not load the loan ledger.')
@@ -31,15 +53,9 @@ export default function LoanLedger() {
         if (!controller.signal.aborted) setLoading(false)
       })
     return () => controller.abort()
-  }, [reloadKey])
+  }, [debouncedQuery, page, reloadKey])
 
-  const filteredRows = useMemo(() => {
-    const searchTerm = query.trim().toLowerCase()
-    if (!searchTerm) return rows
-    return rows.filter(row =>
-      `${row.accountNo} ${row.customerName} ${row.memberId}`.toLowerCase().includes(searchTerm),
-    )
-  }, [query, rows])
+  const filteredRows = rows
 
   const totals = useMemo(() => filteredRows.reduce((result, row) => ({
     amount: result.amount + row.amount,
@@ -83,23 +99,23 @@ export default function LoanLedger() {
       <section className="loan-ledger-summary" aria-label="Loan ledger totals">
         <article className="loan-ledger-summary__accounts">
           <span className="loan-ledger-summary__icon"><Users size={18} aria-hidden="true" /></span>
-          <div><span>Total accounts</span><strong>{loading ? '—' : numberFormat.format(filteredRows.length)}</strong><small>Matching the current search</small></div>
+          <div><span>Total accounts</span><strong>{loading ? '—' : numberFormat.format(total)}</strong><small>Matching the current search</small></div>
         </article>
         <article className="loan-ledger-summary__amount">
           <span className="loan-ledger-summary__icon"><HandCoins size={18} aria-hidden="true" /></span>
-          <div><span>Loan amount given</span><strong>{loading ? '—' : formatLoanCurrency(totals.amount)}</strong><small>Total loan amount</small></div>
+          <div><span>Loan amount given</span><strong>{loading ? '—' : formatLoanCurrency(totals.amount)}</strong><small>Current page</small></div>
         </article>
         <article className="loan-ledger-summary__profit">
           <span className="loan-ledger-summary__icon"><TrendingUp size={18} aria-hidden="true" /></span>
-          <div><span>Total profit (interest)</span><strong>{loading ? '—' : formatLoanCurrency(totals.interest)}</strong><small>Interest only; costs not deducted</small></div>
+          <div><span>Total profit (interest)</span><strong>{loading ? '—' : formatLoanCurrency(totals.interest)}</strong><small>Current page; costs not deducted</small></div>
         </article>
         <article className="loan-ledger-summary__paid">
           <span className="loan-ledger-summary__icon"><Banknote size={18} aria-hidden="true" /></span>
-          <div><span>Paid back</span><strong>{loading ? '—' : formatLoanCurrency(totals.payment)}</strong><small>Payments received</small></div>
+          <div><span>Paid back</span><strong>{loading ? '—' : formatLoanCurrency(totals.payment)}</strong><small>Current page</small></div>
         </article>
         <article className="loan-ledger-summary__due">
           <span className="loan-ledger-summary__icon"><Clock3 size={18} aria-hidden="true" /></span>
-          <div><span>Still to pay</span><strong>{loading ? '—' : formatLoanCurrency(totals.due)}</strong><small>Amount left to collect</small></div>
+          <div><span>Still to pay</span><strong>{loading ? '—' : formatLoanCurrency(totals.due)}</strong><small>Current page</small></div>
         </article>
       </section>
       <section className="loan-table-panel loan-ledger-panel" aria-label="Personal loan ledger">
@@ -114,7 +130,7 @@ export default function LoanLedger() {
               aria-label="Search account number or customer"
             />
           </label>
-          <span>{loading ? 'Loading accounts…' : `${filteredRows.length} of ${rows.length} accounts`}</span>
+          <span>{loading ? 'Loading accounts…' : `${filteredRows.length} of ${total} matching accounts`}</span>
         </div>
         <div className="loan-table-scroll loan-ledger-table-scroll">
           <table className="loan-table loan-ledger-table">
@@ -164,6 +180,13 @@ export default function LoanLedger() {
             )}
           </table>
         </div>
+        <nav className="loan-member-list-pagination" aria-label="Loan ledger pages">
+          <span>Page {page} of {Math.max(1, Math.ceil(total / pageSize))}</span>
+          <div>
+            <button type="button" disabled={loading || page <= 1} onClick={() => setPage(current => current - 1)}>Previous</button>
+            <button type="button" disabled={loading || page >= Math.ceil(total / pageSize)} onClick={() => setPage(current => current + 1)}>Next</button>
+          </div>
+        </nav>
       </section>
     </div>
   )

@@ -19,9 +19,9 @@ export type LoanAccountSummary = {
   payment: number
   due: number
   status: LoanAccountStatus
-  product: string
-  purpose: string
-  guarantor: {
+  product?: string
+  purpose?: string
+  guarantor?: {
     name: string
     relationship: string
     mobileNumber: string
@@ -48,8 +48,25 @@ export type LoanAccountTransaction = {
 }
 
 export type LoanAccount = LoanAccountSummary & {
+  product: string
+  purpose: string
+  guarantor: NonNullable<LoanAccountSummary['guarantor']>
   schedule: LoanInstallment[]
   transactions: LoanAccountTransaction[]
+}
+
+export type LoanAccountPage = {
+  data: LoanAccountSummary[]
+  total: number
+  page: number
+  limit: number
+}
+
+export type LoanAccountListQuery = {
+  search?: string
+  status?: LoanAccountStatus
+  page: number
+  limit: number
 }
 
 export type OverdueLoanAccount = LoanAccountSummary & {
@@ -164,13 +181,18 @@ function normalizeAccount(account: Omit<LoanAccount, 'accountNo'> & { accountNo?
   return { ...account, accountNo: account.accountNo ?? account.id }
 }
 
-async function list(signal?: AbortSignal): Promise<LoanAccountSummary[]> {
+async function listPage(query: LoanAccountListQuery, signal?: AbortSignal): Promise<LoanAccountPage> {
   try {
-    const response = await apiClient.get<{ data: Array<Omit<LoanAccountSummary, 'accountNo'> & { accountNo?: string }> }>(
+    const response = await apiClient.get<{
+      data: Array<Omit<LoanAccountSummary, 'accountNo'> & { accountNo?: string }>
+      total: number
+      page: number
+      limit: number
+    }>(
       '/personal-loan-accounts',
-      { signal },
+      { params: query, signal },
     )
-    return response.data.data.map(normalizeSummary)
+    return { ...response.data, data: response.data.data.map(normalizeSummary) }
   } catch (error) {
     throw new Error(getErrorMessage(error), { cause: error })
   }
@@ -293,7 +315,7 @@ async function rejectManualUpiClaim(claimId: string, reason: string): Promise<Ma
 }
 
 export default {
-  list,
+  listPage,
   listOverdue,
   get,
   recordRepayment,

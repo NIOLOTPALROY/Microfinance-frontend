@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, HandCoins, X } from 'lucide-react'
-import brandLogo from '../../../assets/Logo.png'
+import brandLogo from '../../../assets/Logo.webp'
 import { dashboardNavigation } from '../data/demoDashboardData'
 
 type SidebarProps = {

@@ -1,5 +1,5 @@
 
-import brandLogo from '../../../assets/Logo.png'
+import brandLogo from '../../../assets/Logo.webp'
 
 interface BrandLogoProps {
   className?: string

@@ -45,7 +45,7 @@ export const reportCategories: Array<{
     description: 'Compare branch outcomes and employee or collector performance.',
     icon: Building2,
     reports: [
-      { id: 'branch-performance', name: 'Branch-wise Performance', endpoint: '/reports/branches/performance', description: 'Branch disbursement, collection, and outstanding totals.', filters: { from: true, to: true, branchId: true } },
+      { id: 'branch-performance', name: 'Branch-wise Performance', endpoint: '/reports/branches/performance', description: 'Compare personal and group loan disbursements, collections, scheduled dues, current outstanding balances, and collection efficiency by branch.', filters: { from: true, to: true, branchId: true } },
       { id: 'employee-performance', name: 'Employee / Collector Performance', endpoint: '/reports/employees/performance', description: 'Employee targets compared with achieved results.', filters: { from: true, to: true, branchId: true, employeeId: true } },
     ],
   },

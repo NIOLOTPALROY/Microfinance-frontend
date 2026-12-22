@@ -46,8 +46,9 @@ export type CollectionEfficiencyRow = ReportRow & {
   periodDate: string; amountDue: number; amountCollected: number; efficiencyPercent: number
 }
 export type BranchPerformanceRow = ReportRow & {
-  id: string; branchId: string; branchName: string; periodDate: string; disbursedAmount: number; collectedAmount: number
-  outstandingAmount: number; collectionEfficiency: number
+  id: string; branchId: string; branchName: string; asOfDate: string; disbursedAmount: number
+  loansDisbursed: number; collectedAmount: number; amountDue: number; outstandingAmount: number
+  activeAccounts: number; closedAccounts: number; collectionEfficiency: number
 }
 export type EmployeePerformanceRow = ReportRow & {
   id: string; employeeId: string; employeeName: string; branchId: string; branchName: string

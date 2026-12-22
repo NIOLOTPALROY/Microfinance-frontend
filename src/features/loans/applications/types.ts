@@ -133,6 +133,7 @@ export type GroupLoanApplicationDraft = {
   group: {
     id: string
     name: string
+    leaderId?: string
     leaderName: string
     memberCount: number
     meetingDay: string
@@ -141,7 +142,7 @@ export type GroupLoanApplicationDraft = {
       id: string
       name: string
       memberSince: string
-      savingsBalance: number
+      savingsBalance: number | null
       kycStatus: string
     }>
   }
