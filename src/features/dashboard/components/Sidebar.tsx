@@ -24,9 +24,10 @@ function Sidebar({
   const activeSubitemRef = useRef<HTMLButtonElement | null>(null)
   const companyDashboardRef = useRef<HTMLButtonElement | null>(null)
   const [scrollToCompanyDashboard, setScrollToCompanyDashboard] = useState(false)
-  const [expandedItems, setExpandedItems] = useState<Set<string>>(() => {
+  const [hoveredItem, setHoveredItem] = useState<string | null>(null)
+  const [expandedItem, setExpandedItem] = useState<string | null>(() => {
     const activeGroup = dashboardNavigation.find(({ children }) => children?.includes(activeItem))
-    return new Set(activeGroup ? [activeGroup.label] : [])
+    return activeGroup?.label ?? null
   })
 
   useEffect(() => {
@@ -49,18 +50,13 @@ function Sidebar({
     } else if (targetBottom > visibleBottom) {
       nav.scrollTo({ top: targetBottom - nav.clientHeight + 8, behavior: 'smooth' })
     }
-  }, [activeItem, collapsed, expandedItems, scrollToCompanyDashboard])
+  }, [activeItem, collapsed, expandedItem, scrollToCompanyDashboard])
 
   function toggleExpanded(label: string) {
-    const currentlyExpanded = expandedItems.has(label)
+    const currentlyExpanded = expandedItem === label
     if (label === 'Company Management') setScrollToCompanyDashboard(!currentlyExpanded)
     else setScrollToCompanyDashboard(false)
-    setExpandedItems((current) => {
-      const next = new Set(current)
-      if (currentlyExpanded) next.delete(label)
-      else next.add(label)
-      return next
-    })
+    setExpandedItem(currentlyExpanded ? null : label)
   }
 
   function selectItem(label: string) {
@@ -110,13 +106,24 @@ function Sidebar({
 
         <nav ref={navRef} className="micro-nav" aria-label="Dashboard navigation">
           {dashboardNavigation.map(({ label, icon: Icon, badge, children }) => {
-            const expanded = expandedItems.has(label)
+            const expanded = (hoveredItem ?? expandedItem) === label
             const selected = activeItem === label || Boolean(children?.includes(activeItem))
             const iconClass = label.toLowerCase().replaceAll(' ', '-')
             const submenuId = `sidebar-submenu-${iconClass}`
 
             return (
-              <div className="micro-nav__group" key={label}>
+              <div
+                className="micro-nav__group"
+                key={label}
+                onPointerEnter={(event) => {
+                  if (event.pointerType === 'mouse' && !collapsed && children) {
+                    setHoveredItem(label)
+                  }
+                }}
+                onPointerLeave={() => {
+                  setHoveredItem((current) => current === label ? null : current)
+                }}
+              >
                 <div className={`micro-nav__item-wrap${selected ? ' micro-nav__item-wrap--active' : ''}`}>
                   <button
                     className={`micro-nav__item${selected ? ' micro-nav__item--active' : ''}`}
