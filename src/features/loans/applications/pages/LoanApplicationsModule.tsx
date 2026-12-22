@@ -40,7 +40,7 @@ const views: Array<{ key: ViewKey; label: string }> = [
   { key: "personal", label: "Personal Loan Applications" },
   { key: "group", label: "Group Loan Applications" },
   { key: "verification", label: "Pending Verification" },
-  { key: "approval", label: "Pending Approval" },
+  { key: "approval", label: "Loan Approval Queue" },
   { key: "disbursement", label: "Loan Disbursement" },
 ];
 

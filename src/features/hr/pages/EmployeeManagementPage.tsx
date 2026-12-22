@@ -5,6 +5,7 @@ import AddEmployeePage from './AddEmployeePage'
 import EmployeeProfilePage from './EmployeeProfilePage'
 import HrWorkflowPage from './HrWorkflowPage'
 import { hrWorkflowPageNames, type HrWorkflowPageName } from '../data/hrWorkflowPages'
+import { canAccessDashboardItem } from '../../auth/dashboardPermissions'
 import type { EmployeeDirectoryRecord, EmployeeRecord, EmployeeWriteInput } from '../types'
 import employeeService from '../services/employeeService'
 import memberService, { type MemberBranch } from '../../members/services/memberService'
@@ -13,22 +14,32 @@ import '../styles/hr-management.css'
 type Props = {
   activePage: string
   onNavigate: (label: string) => void
+  permissions: string[]
+  isAdmin: boolean
 }
 
 const employeeManagementNavigation = [
   'HR Dashboard',
   'All Employees',
   'Add Employee',
+  'Offer Letters',
+  'Joining Letters',
   'Attendance',
+  'Leave Management',
   'Salary Management',
   'Salary Slips',
+  'HR Reports',
 ] as const
 
-function EmployeeManagementLayout({ activePage, onNavigate, children }: Props & { children: ReactNode }) {
+function EmployeeManagementLayout({ activePage, onNavigate, permissions, isAdmin, children }: Props & { children: ReactNode }) {
+  const visibleNavigation = employeeManagementNavigation.filter(label =>
+    canAccessDashboardItem(label, permissions, isAdmin),
+  )
+
   return (
     <div className="employee-management-workspace">
       <nav className="employee-management-nav" aria-label="Employee Management">
-        {employeeManagementNavigation.map(label => (
+        {visibleNavigation.map(label => (
           <button
             type="button"
             className={activePage === label ? 'is-active' : ''}
@@ -49,11 +60,24 @@ function isHrWorkflowPage(page: string): page is HrWorkflowPageName {
   return hrWorkflowPageNames.some(pageName => pageName === page)
 }
 
-export default function EmployeeManagementPage({ activePage, onNavigate }: Props) {
+export default function EmployeeManagementPage({ activePage, onNavigate, permissions, isAdmin }: Props) {
   const renderPage = (content: ReactNode) => (
-    <EmployeeManagementLayout activePage={activePage} onNavigate={onNavigate}>
+    <EmployeeManagementLayout activePage={activePage} onNavigate={onNavigate} permissions={permissions} isAdmin={isAdmin}>
       {content}
     </EmployeeManagementLayout>
+  )
+  const canReadEmployees = isAdmin || permissions.includes('employees.read')
+  const canReadBranches = isAdmin || permissions.includes('branches.read')
+  const canCreateEmployee = canReadEmployees && canReadBranches && (
+    isAdmin || (permissions.includes('employees.create') && permissions.includes('employees.permissions.manage'))
+  )
+  const canEditEmployee = isAdmin || (
+    permissions.includes('employees.update')
+    && permissions.includes('employees.permissions.manage')
+    && permissions.includes('branches.read')
+  )
+  const canChangeStatus = isAdmin || (
+    permissions.includes('employees.update') && permissions.includes('employees.status.manage')
   )
   const [employees, setEmployees] = useState<EmployeeDirectoryRecord[]>([])
   const [branches, setBranches] = useState<MemberBranch[]>([])
@@ -72,6 +96,7 @@ export default function EmployeeManagementPage({ activePage, onNavigate }: Props
   const internalScreen = internalNavigation.page === activePage ? internalNavigation.screen : 'page'
 
   const loadEmployees = useCallback(async (signal?: AbortSignal) => {
+    if (!canReadEmployees) return
     setDirectoryLoading(true)
     setDirectoryError('')
     try {
@@ -84,9 +109,10 @@ export default function EmployeeManagementPage({ activePage, onNavigate }: Props
     } finally {
       if (!signal?.aborted) setDirectoryLoading(false)
     }
-  }, [])
+  }, [canReadEmployees])
 
   useEffect(() => {
+    if (!canReadEmployees) return
     const controller = new AbortController()
     employeeService.listEmployees(controller.signal)
       .then(result => {
@@ -101,9 +127,10 @@ export default function EmployeeManagementPage({ activePage, onNavigate }: Props
         if (!controller.signal.aborted) setDirectoryLoading(false)
       })
     return () => controller.abort()
-  }, [])
+  }, [canReadEmployees])
 
   useEffect(() => {
+    if (!canReadBranches) return
     const controller = new AbortController()
     void memberService.listBranches(controller.signal)
       .then(result => {
@@ -120,7 +147,7 @@ export default function EmployeeManagementPage({ activePage, onNavigate }: Props
         }
       })
     return () => controller.abort()
-  }, [])
+  }, [canReadBranches])
 
   function setInternalScreen(screen: 'page' | 'profile' | 'edit') {
     setInternalNavigation({ page: activePage, screen })
@@ -146,13 +173,13 @@ export default function EmployeeManagementPage({ activePage, onNavigate }: Props
       ? await employeeService.updateEmployee(editing.id, input)
       : await employeeService.createEmployee(input)
 
-    await loadEmployees()
+    if (canReadEmployees) await loadEmployees()
     if (editing) {
       setSelectedEmployee(employee)
       setInternalScreen('profile')
     } else {
       setSelectedEmployee(employee)
-      onNavigate('All Employees')
+      if (canReadEmployees) onNavigate('All Employees')
     }
     return employee
   }
@@ -186,6 +213,8 @@ export default function EmployeeManagementPage({ activePage, onNavigate }: Props
     }
     return renderPage(<EmployeeProfilePage
       employee={selectedEmployee}
+      canEdit={canEditEmployee}
+      canChangeStatus={canChangeStatus}
       onBack={() => setInternalScreen('page')}
       onEdit={() => setInternalScreen('edit')}
       onStatusChange={status => setEmployeeStatus(selectedEmployee.id, status)}
@@ -209,6 +238,10 @@ export default function EmployeeManagementPage({ activePage, onNavigate }: Props
       employees={employees}
       loading={directoryLoading}
       error={directoryError}
+      canAddEmployee={canCreateEmployee}
+      canChangeStatus={canChangeStatus}
+      canDownloadOfferLetters={isAdmin || permissions.includes('hr.offer_letters.read')}
+      canDownloadJoiningLetters={isAdmin || permissions.includes('hr.joining_letters.read')}
       onAddEmployee={() => onNavigate('Add Employee')}
       onViewProfile={employee => { void openProfile(employee) }}
       onSetStatus={(employee, status) => setEmployeeStatus(employee.id, status)}

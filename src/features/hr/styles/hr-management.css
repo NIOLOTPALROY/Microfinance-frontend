@@ -587,6 +587,40 @@
   box-shadow: 0 0 0 3px rgb(39 120 213 / 11%);
 }
 
+.hr-password-field {
+  position: relative;
+  display: block;
+}
+
+.hr-password-field > input {
+  padding-right: 40px;
+}
+
+.hr-password-visibility {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  transform: translateY(-50%);
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #657993;
+  cursor: pointer;
+}
+
+.hr-password-visibility:hover {
+  color: #1768ce;
+}
+
+.hr-password-visibility:focus-visible {
+  outline: 2px solid #5da1ec;
+  outline-offset: 2px;
+}
+
 .hr-table-scroll {
   overflow-x: auto;
   border-top: 1px solid #edf1f7;
@@ -846,38 +880,97 @@
   line-height: 1.5;
 }
 
-.hr-permission-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+.hr-permission-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border: 1px solid #dbe8f7;
+  border-radius: 8px;
+  background: #f6faff;
 }
 
-.hr-permission-grid > label {
-  display: grid;
+.hr-permission-select-all,
+.hr-permission-module__heading {
+  display: flex;
   min-width: 0;
-  grid-template-columns: 16px minmax(0, 1fr);
-  align-items: start;
-  gap: 3px 8px;
-  padding: 9px;
+  align-items: center;
+  gap: 9px;
+  color: #294363;
+  cursor: pointer;
+  font-size: 11px;
+}
+
+.hr-permission-select-all > span {
+  display: grid;
+  gap: 2px;
+}
+
+.hr-permission-select-all small,
+.hr-permission-count,
+.hr-permission-module__heading small {
+  color: #72839a;
+  font-size: 9px;
+  font-weight: 400;
+}
+
+.hr-permission-count {
+  flex: 0 0 auto;
+}
+
+.hr-permission-modules {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.hr-permission-module {
+  min-width: 0;
+  padding: 10px;
   border: 1px solid #e0e9f6;
   border-radius: 8px;
-  color: #3e5677;
-  font-size: 10px;
+  background: #fff;
 }
 
-.hr-permission-grid input {
-  grid-row: span 2;
+.hr-permission-module__heading {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #e7edf5;
+  color: #3e5677;
+  font-weight: 700;
+}
+
+.hr-permission-module__items {
+  display: grid;
+  gap: 7px;
+  padding-top: 8px;
+}
+
+.hr-permission-module__items > label {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  gap: 8px;
+  color: #536782;
+  cursor: pointer;
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.hr-permission-select-all input,
+.hr-permission-module input {
+  flex: 0 0 15px;
   width: 14px;
   height: 14px;
   margin: 0;
   accent-color: #176dd1;
 }
 
-.hr-permission-grid small {
-  overflow-wrap: anywhere;
-  color: #8190a4;
-  font-size: 8px;
-  font-weight: 400;
+.hr-permission-module__items input {
+  margin-top: 1px;
 }
 
 .hr-field-wide {
@@ -965,9 +1058,30 @@
   color: #e0ebf9;
 }
 
-.micro-dashboard[data-theme="dark"] .hr-permission-grid > label {
+.micro-dashboard[data-theme="dark"] .hr-password-visibility {
+  color: #a6bad4;
+}
+
+.micro-dashboard[data-theme="dark"] .hr-permission-toolbar,
+.micro-dashboard[data-theme="dark"] .hr-permission-module {
   border-color: #344967;
+  background: #0e1e35;
+}
+
+.micro-dashboard[data-theme="dark"] .hr-permission-select-all,
+.micro-dashboard[data-theme="dark"] .hr-permission-module__heading,
+.micro-dashboard[data-theme="dark"] .hr-permission-module__items > label {
   color: #d7e5f7;
+}
+
+.micro-dashboard[data-theme="dark"] .hr-permission-module__heading {
+  border-bottom-color: #344967;
+}
+
+.micro-dashboard[data-theme="dark"] .hr-permission-select-all small,
+.micro-dashboard[data-theme="dark"] .hr-permission-count,
+.micro-dashboard[data-theme="dark"] .hr-permission-module__heading small {
+  color: #9fb2ca;
 }
 
 @media (max-width: 1000px) {
@@ -999,10 +1113,6 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .hr-permission-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   .hr-attendance-summary {
     gap: 20px;
   }
@@ -1012,7 +1122,7 @@
   .hr-metrics,
   .hr-directory-summary,
   .hr-form-grid,
-  .hr-permission-grid {
+  .hr-permission-modules {
     grid-template-columns: minmax(0, 1fr);
   }
 
