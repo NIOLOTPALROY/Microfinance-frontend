@@ -1,9 +1,10 @@
-import { useState, type FormEvent } from 'react'
-import { ArrowLeft, ArrowRight, Eye, EyeOff, LoaderCircle, LockKeyhole, Mail } from 'lucide-react'
+import { useState, type FormEvent, type KeyboardEvent } from 'react'
+import { ArrowLeft, ArrowRight, LoaderCircle } from 'lucide-react'
 import useAuth from '../hooks/useAuth'
 
 function SignInForm() {
   const [showPassword, setShowPassword] = useState(false)
+  const [capsLockOn, setCapsLockOn] = useState(false)
   const [mode, setMode] = useState<'login' | 'forgot-password'>('login')
   const [feedback, setFeedback] = useState('')
   const [validationError, setValidationError] = useState('')
@@ -33,6 +34,10 @@ function SignInForm() {
     await login({ email, password })
   }
 
+  function updateCapsLock(event: KeyboardEvent<HTMLInputElement>) {
+    setCapsLockOn(event.getModifierState('CapsLock'))
+  }
+
   async function handleForgotPassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const formData = new FormData(event.currentTarget)
@@ -53,88 +58,85 @@ function SignInForm() {
   }
 
   return (
-    <div className="form-wrap">
-      <div className="form-heading">
-        <span className="form-heading__tag">{mode === 'login' ? 'YOUR WORKSPACE AWAITS' : 'ACCOUNT RECOVERY'}</span>
-        <h2>{mode === 'login' ? <>Welcome back<span>.</span></> : <>Reset access<span>.</span></>}</h2>
-        <p>{mode === 'login' ? 'Sign in to pick up right where you left off.' : 'Enter your work email to request recovery instructions.'}</p>
+    <div className="login-form-wrap">
+      <div className="login-form-heading">
+        <span className="login-form-heading__tag">{mode === 'login' ? 'YOUR WORKSPACE AWAITS' : 'ACCOUNT RECOVERY'}</span>
+        <h2>{mode === 'login' ? 'Welcome back.' : 'Reset access.'}</h2>
+        <p>{mode === 'login' ? 'Sign in to pick up where you left off.' : 'Enter your work email to request recovery instructions.'}</p>
       </div>
 
       {mode === 'login' ? (
-        <>
-          <form className="login-form" onSubmit={handleLogin} aria-busy={isAuthenticating}>
-            <label className="field-label" htmlFor="email">Work email</label>
-            <div className="input-wrap">
-              <Mail className="input-icon" size={18} aria-hidden="true" />
-              <input
-                id="email"
-                name="email"
-                type="email"
-                placeholder="you@company.com"
-                autoComplete="email"
-                required
-                disabled={isAuthenticating}
-              />
-            </div>
-
-            <div className="password-label">
-              <label className="field-label" htmlFor="password">Password</label>
-              <button
-                className="text-button"
-                type="button"
-                onClick={() => {
-                  clearError()
-                  setValidationError('')
-                  setFeedback('')
-                  setMode('forgot-password')
-                }}
-              >
-                Forgot password?
-              </button>
-            </div>
-            <div className="input-wrap">
-              <LockKeyhole className="input-icon" size={18} aria-hidden="true" />
-              <input
-                id="password"
-                name="password"
-                type={showPassword ? 'text' : 'password'}
-                placeholder="Enter your password"
-                autoComplete="current-password"
-                required
-                disabled={isAuthenticating}
-              />
-              <button
-                className="visibility-button"
-                type="button"
-                onClick={() => setShowPassword((visible) => !visible)}
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
-                disabled={isAuthenticating}
-              >
-                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-              </button>
-            </div>
-
-            <button className="submit-button" type="submit" disabled={isAuthenticating}>
-              <span>{isAuthenticating ? 'Signing in…' : 'Sign in to workspace'}</span>
-              {isAuthenticating ? <LoaderCircle className="auth-spinner" size={18} aria-hidden="true" /> : <ArrowRight size={18} aria-hidden="true" />}
-            </button>
-            {(validationError || error) && <p className="form-message form-message--error" role="alert">{validationError || error}</p>}
-            <div className="auth-note">
-              <strong>Secure sign-in</strong>
-              <span>Your password is sent only to the configured authentication service and is never stored by this app.</span>
-            </div>
-          </form>
-
-          <div className="signup-prompt">
-            <span>New to AM Door To Door?</span>
-            <a href="mailto:sales@doortodoor.com">Talk to our team <ArrowRight size={15} /></a>
+        <form className="login-form" onSubmit={handleLogin} aria-busy={isAuthenticating}>
+          <label className="login-field-label" htmlFor="email">Work email</label>
+          <div className="login-input-wrap">
+            <input
+              id="email"
+              name="email"
+              type="email"
+              placeholder="you@company.com"
+              autoComplete="email"
+              required
+              disabled={isAuthenticating}
+            />
           </div>
-        </>
+
+          <div className="login-password-label">
+            <label className="login-field-label" htmlFor="password">Password</label>
+            <button
+              className="login-text-button"
+              type="button"
+              onClick={() => {
+                clearError()
+                setValidationError('')
+                setFeedback('')
+                // TODO: Navigate to a password-recovery route when one is available.
+                setMode('forgot-password')
+              }}
+            >
+              Forgot password?
+            </button>
+          </div>
+          <div className="login-input-wrap">
+            <input
+              id="password"
+              name="password"
+              type={showPassword ? 'text' : 'password'}
+              placeholder="Enter your password"
+              autoComplete="current-password"
+              required
+              disabled={isAuthenticating}
+              onKeyDown={updateCapsLock}
+              onKeyUp={updateCapsLock}
+              onBlur={() => setCapsLockOn(false)}
+            />
+            <button
+              className="login-visibility-button"
+              type="button"
+              onClick={() => setShowPassword((visible) => !visible)}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              disabled={isAuthenticating}
+            >
+              {showPassword ? 'HIDE' : 'SHOW'}
+            </button>
+          </div>
+          {capsLockOn && <p className="login-caps-warning" role="status">Caps Lock is on</p>}
+
+          <button className="login-submit-button" type="submit" disabled={isAuthenticating}>
+            <span>{isAuthenticating ? 'Signing in…' : 'Sign in to workspace'}</span>
+            {isAuthenticating ? <LoaderCircle className="login-spinner" size={18} aria-hidden="true" /> : <ArrowRight size={18} aria-hidden="true" />}
+          </button>
+          {(validationError || error) && <p className="login-form-message login-form-message--error" role="alert">{validationError || error}</p>}
+          <div className="login-note">
+            <strong>Stay safe</strong>
+            <span>Never share your password or OTP with anyone, including colleagues or callers.</span>
+          </div>
+          {/* TODO: Replace the existing support email with the support route when one is available. */}
+          <p className="login-help">Trouble signing in? <a href="mailto:support@doortodoor.com">Contact support</a></p>
+        </form>
       ) : (
-        <form className="login-form auth-recovery-form" onSubmit={handleForgotPassword} aria-busy={isSendingPasswordReset}>
-          <label className="field-label" htmlFor="recovery-email">Work email</label>
-          <div className="input-wrap">
-            <Mail className="input-icon" size={18} aria-hidden="true" />
+        <form className="login-form login-recovery-form" onSubmit={handleForgotPassword} aria-busy={isSendingPasswordReset}>
+          <label className="login-field-label" htmlFor="recovery-email">Work email</label>
+          <div className="login-input-wrap">
             <input
               id="recovery-email"
               name="email"
@@ -145,14 +147,14 @@ function SignInForm() {
               disabled={isSendingPasswordReset}
             />
           </div>
-          <button className="submit-button" type="submit" disabled={isSendingPasswordReset}>
+          <button className="login-submit-button" type="submit" disabled={isSendingPasswordReset}>
             <span>{isSendingPasswordReset ? 'Sending request…' : 'Request recovery instructions'}</span>
-            {isSendingPasswordReset ? <LoaderCircle className="auth-spinner" size={18} aria-hidden="true" /> : <ArrowRight size={18} aria-hidden="true" />}
+            {isSendingPasswordReset ? <LoaderCircle className="login-spinner" size={18} aria-hidden="true" /> : <ArrowRight size={18} aria-hidden="true" />}
           </button>
-          {(validationError || error) && <p className="form-message form-message--error" role="alert">{validationError || error}</p>}
-          {feedback && <p className="form-message form-message--success" role="status">{feedback}</p>}
+          {(validationError || error) && <p className="login-form-message login-form-message--error" role="alert">{validationError || error}</p>}
+          {feedback && <p className="login-form-message login-form-message--success" role="status">{feedback}</p>}
           <button
-            className="recovery-back"
+            className="login-recovery-back"
             type="button"
             onClick={() => {
               clearError()
@@ -163,7 +165,7 @@ function SignInForm() {
           >
             <ArrowLeft size={14} /> Back to sign in
           </button>
-          <div className="auth-note">
+          <div className="login-note">
             <strong>Privacy protected</strong>
             <span>We show the same confirmation whether or not an account matches the details entered.</span>
           </div>
