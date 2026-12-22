@@ -177,7 +177,7 @@ export default function GroupLoanDocumentPreview({
             {Array.from({ length: 10 }, (_, index) => <span key={index}>AM DOOR TO DOOR MICRO FOUNDATION</span>)}
           </div>
           <div className="loan-account-document-letterhead">
-            <img className="loan-account-document-logo" src="/assets/AM_DOOR_TO_DOOR_MICRO_FOUNDATION.png" alt="AM Door To Door Micro Foundation logo" />
+            <img className="loan-account-document-logo" src="/assets/AM_DOOR_TO_DOOR_MICRO_FOUNDATION.webp" alt="AM Door To Door Micro Foundation logo" />
             <div className="loan-account-document-company">
               <strong>AM DOOR TO DOOR</strong>
               <span>MICRO FOUNDATION</span>

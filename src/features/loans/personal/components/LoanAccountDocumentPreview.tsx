@@ -308,7 +308,7 @@ export default function LoanAccountDocumentPreview({
           <div className="loan-account-document-letterhead">
             <img
               className="loan-account-document-logo"
-              src="/assets/AM_DOOR_TO_DOOR_MICRO_FOUNDATION.png"
+              src="/assets/AM_DOOR_TO_DOOR_MICRO_FOUNDATION.webp"
               alt="AM Door To Door Micro Foundation logo"
             />
             <div className="loan-account-document-company">

@@ -27,8 +27,12 @@ function getInitials(name: string) {
 
 export default function AllLoanAccounts() {
   const [query, setQuery] = useState('')
+  const [debouncedQuery, setDebouncedQuery] = useState('')
   const [status, setStatus] = useState<StatusFilter>('All accounts')
   const [accountRows, setAccountRows] = useState<LoanAccountSummary[]>([])
+  const [total, setTotal] = useState(0)
+  const [page, setPage] = useState(1)
+  const pageSize = 25
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [selectedAccountNo, setSelectedAccountNo] = useState<string | null>(null)
@@ -38,9 +42,28 @@ export default function AllLoanAccounts() {
   const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
+    const timeout = window.setTimeout(() => setDebouncedQuery(query.trim()), 350)
+    return () => window.clearTimeout(timeout)
+  }, [query])
+
+  useEffect(() => {
+    setPage(1)
+  }, [debouncedQuery, status])
+
+  useEffect(() => {
     const controller = new AbortController()
-    personalLoanAccountService.list(controller.signal)
-      .then(accounts => setAccountRows(accounts))
+    setLoading(true)
+    setError(null)
+    personalLoanAccountService.listPage({
+      search: debouncedQuery || undefined,
+      status: status === 'All accounts' ? undefined : status,
+      page,
+      limit: pageSize,
+    }, controller.signal)
+      .then(result => {
+        setAccountRows(result.data)
+        setTotal(result.total)
+      })
       .catch((loadError: unknown) => {
         if (!controller.signal.aborted) {
           setError(loadError instanceof Error ? loadError.message : 'Could not load loan accounts.')
@@ -50,7 +73,7 @@ export default function AllLoanAccounts() {
         if (!controller.signal.aborted) setLoading(false)
       })
     return () => controller.abort()
-  }, [reloadKey])
+  }, [debouncedQuery, page, reloadKey, status])
 
   useEffect(() => {
     if (!selectedAccountNo) return
@@ -69,11 +92,7 @@ export default function AllLoanAccounts() {
     return () => controller.abort()
   }, [selectedAccountNo, reloadKey])
 
-  const accounts = useMemo(() => accountRows.filter(account => {
-    const matchesSearch = `${account.accountNo} ${account.customerName} ${account.memberId}`.toLowerCase().includes(query.trim().toLowerCase())
-    const matchesStatus = status === 'All accounts' || account.status === status
-    return matchesSearch && matchesStatus
-  }), [accountRows, query, status])
+  const accounts = accountRows
 
   const totals = useMemo(() => accountRows.reduce((result, account) => ({
     principal: result.principal + account.amount,
@@ -168,19 +187,19 @@ export default function AllLoanAccounts() {
       <section className="loan-account-summary" aria-label="Loan account portfolio summary">
         <article>
           <span className="loan-account-summary__icon"><Users size={18} aria-hidden="true" /></span>
-          <div><span>Total accounts</span><strong>{loading ? '—' : accountRows.length}</strong><small>Across the portfolio</small></div>
+          <div><span>Total accounts</span><strong>{loading ? '—' : total}</strong><small>Matching search and status</small></div>
         </article>
         <article>
           <span className="loan-account-summary__icon loan-account-summary__icon--active"><BadgeCheck size={18} aria-hidden="true" /></span>
-          <div><span>Active accounts</span><strong>{loading ? '—' : totals.active}</strong><small>With balance outstanding</small></div>
+          <div><span>Active accounts</span><strong>{loading ? '—' : totals.active}</strong><small>On this page</small></div>
         </article>
         <article>
           <span className="loan-account-summary__icon loan-account-summary__icon--closed"><BadgeCheck size={18} aria-hidden="true" /></span>
-          <div><span>Closed accounts</span><strong>{loading ? '—' : totals.closed}</strong><small>Fully repaid</small></div>
+          <div><span>Closed accounts</span><strong>{loading ? '—' : totals.closed}</strong><small>On this page</small></div>
         </article>
         <article>
           <span className="loan-account-summary__icon loan-account-summary__icon--balance"><HandCoins size={18} aria-hidden="true" /></span>
-          <div><span>Outstanding balance</span><strong>{loading ? '—' : formatLoanCurrency(totals.outstanding)}</strong><small>Principal disbursed: {formatLoanCurrency(totals.principal)}</small></div>
+          <div><span>Outstanding balance</span><strong>{loading ? '—' : formatLoanCurrency(totals.outstanding)}</strong><small>Page principal: {formatLoanCurrency(totals.principal)}</small></div>
         </article>
       </section>
 
@@ -210,7 +229,7 @@ export default function AllLoanAccounts() {
               <option>Closed</option>
             </select>
           </label>
-          <span className="loan-account-result-count">{loading ? 'Loading accounts…' : `${accounts.length} of ${accountRows.length} accounts`}</span>
+          <span className="loan-account-result-count">{loading ? 'Loading accounts…' : `${accounts.length} of ${total} matching accounts`}</span>
         </div>
 
         <div className="loan-table-scroll loan-account-table-scroll">
@@ -264,6 +283,13 @@ export default function AllLoanAccounts() {
             </tbody>
           </table>
         </div>
+        <nav className="loan-member-list-pagination" aria-label="Loan account pages">
+          <span>Page {page} of {Math.max(1, Math.ceil(total / pageSize))}</span>
+          <div>
+            <button type="button" disabled={loading || page <= 1} onClick={() => setPage(current => current - 1)}>Previous</button>
+            <button type="button" disabled={loading || page >= Math.ceil(total / pageSize)} onClick={() => setPage(current => current + 1)}>Next</button>
+          </div>
+        </nav>
       </section>
     </div>
   )

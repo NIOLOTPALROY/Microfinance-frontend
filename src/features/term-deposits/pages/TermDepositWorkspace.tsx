@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import axios from 'axios'
 import {
   ArrowDownRight,
@@ -23,7 +23,7 @@ import {
 import { formatLoanCurrency, exportLoanCsv } from '../../loans/personal/utils/loanFormatting'
 import type { RDAccount, RDAccountDetails as RDAccountDetailsRecord, RDAccountPayment, RDCollector, RDFrequency, RDMember, RDStatus } from '../types'
 import RDAccountDetails from './RDAccountDetails'
-import { termDepositsApi } from '../services/termDepositsApi'
+import { termDepositsApi, type RDAccountPage } from '../services/termDepositsApi'
 import {
   addFrequencyPeriods,
   calculateRDMaturity,
@@ -101,16 +101,6 @@ function getPaidAmount(account: RDAccount) {
   return account.installmentAmount * account.paidInstallments
 }
 
-function getAnnualizedAmount(account: RDAccount) {
-  const periodsPerYear: Record<RDFrequency, number> = {
-    Daily: 365,
-    Weekly: 52,
-    Monthly: 12,
-    Yearly: 1,
-  }
-  return account.installmentAmount * periodsPerYear[account.frequency]
-}
-
 function getLockPeriodEndDate(account: RDAccount) {
   return addFrequencyPeriods(account.startDate, account.lockPeriod, account.lockPeriodFrequency)
 }
@@ -156,6 +146,18 @@ export default function TermDepositWorkspace({
   onViewChange: (view: string) => void
 }) {
   const [accounts, setAccounts] = useState<RDAccount[]>([])
+  const [accountTotal, setAccountTotal] = useState(0)
+  const [accountPage, setAccountPage] = useState(1)
+  const [accountSummary, setAccountSummary] = useState<RDAccountPage['summary']>({
+    totalAccounts: 0,
+    activeCount: 0,
+    overdueCount: 0,
+    maturedCount: 0,
+    maturingSoonCount: 0,
+    annualizedDeposits: 0,
+    portfolioValue: 0,
+    branches: [],
+  })
   const [members, setMembers] = useState<RDMember[]>([])
   const [collectors, setCollectors] = useState<RDCollector[]>([])
   const [selectedAccountId, setSelectedAccountId] = useState<string | null>(null)
@@ -183,23 +185,48 @@ export default function TermDepositWorkspace({
   const [nomineeProof, setNomineeProof] = useState('Aadhaar (on file)')
   const [formError, setFormError] = useState('')
   const [query, setQuery] = useState('')
+  const [debouncedAccountQuery, setDebouncedAccountQuery] = useState('')
   const [branchFilter, setBranchFilter] = useState('All branches')
   const [statusFilter, setStatusFilter] = useState('')
   const [closureAccountId, setClosureAccountId] = useState<string | null>(null)
   const [closureType, setClosureType] = useState<'Maturity' | 'Early'>('Early')
   const [closureReference, setClosureReference] = useState('')
   const [closureReason, setClosureReason] = useState('')
-  const refreshAccounts = useCallback(async (signal?: AbortSignal) => {
-    const items = await termDepositsApi.listAccounts(signal)
-    setAccounts(items)
-  }, [])
   const [calculatorAmount, setCalculatorAmount] = useState('')
   const [calculatorRate, setCalculatorRate] = useState('')
   const [calculatorFrequency, setCalculatorFrequency] = useState<RDFrequency | ''>('')
   const [calculatorTenure, setCalculatorTenure] = useState('')
   const [calculatorStartDate, setCalculatorStartDate] = useState('')
   const currentView = rdViews.includes(activeView) ? activeView : 'RD Dashboard'
+  useEffect(() => {
+    const timeout = window.setTimeout(() => setDebouncedAccountQuery(query.trim().toLowerCase()), 350)
+    return () => window.clearTimeout(timeout)
+  }, [query])
   const selectedMember = members.find(member => member.id === selectedMemberId) ?? selectedMemberCache
+  const accountQuery = {
+    search: currentView === 'RD Accounts' ? debouncedAccountQuery || undefined : undefined,
+    branch: currentView === 'RD Accounts' && branchFilter !== 'All branches' ? branchFilter : undefined,
+    status: currentView === 'RD Accounts' ? statusFilter || undefined
+      : currentView === 'RD Collection' ? 'Open'
+        : currentView === 'Overdue RD' ? 'Overdue'
+          : currentView === 'Maturity and Closure' ? 'Maturity' : undefined,
+    memberId: currentView === 'Open RD Account' ? selectedMember?.id : undefined,
+    page: currentView === 'RD Dashboard' ? 1 : accountPage,
+    limit: currentView === 'RD Dashboard' ? 5 : 25,
+  }
+  const refreshAccounts = useCallback(async (signal?: AbortSignal) => {
+    const result = await termDepositsApi.listAccounts(accountQuery, signal)
+    setAccounts(result.data)
+    setAccountTotal(result.total)
+    setAccountSummary(result.summary)
+  }, [
+    accountQuery.branch,
+    accountQuery.limit,
+    accountQuery.memberId,
+    accountQuery.page,
+    accountQuery.search,
+    accountQuery.status,
+  ])
   const annualRateValue = Number(annualRate)
   const gracePeriodDaysValue = Number(gracePeriodDays)
   const tenurePeriodCount = Number(tenurePeriods)
@@ -225,26 +252,22 @@ export default function TermDepositWorkspace({
     ? getMaxLockPeriods(startDate, previewMaturityDate, lockPeriodFrequency)
     : 1000
   const selectedMemberAccountCount = selectedMember
-    ? accounts.filter(account => account.member.id === selectedMember.id && account.status !== 'Closed' && account.status !== 'Draft').length
+    ? accountSummary.activeCount
     : 0
   const filteredMembers = members
-  const filteredAccounts = useMemo(() => accounts.filter(account => {
-    const matchesText = `${account.id} ${account.member.name} ${account.member.id} ${account.member.mobile}`
-      .toLowerCase()
-      .includes(query.trim().toLowerCase())
-    return matchesText
-      && (branchFilter === 'All branches' || account.member.branch === branchFilter)
-      && (!statusFilter || getAccountDisplayStatus(account) === statusFilter)
-  }), [accounts, branchFilter, query, statusFilter])
+  const filteredAccounts = accounts
   const activeAccounts = accounts.filter(account => account.status === 'Active' || account.status === 'Overdue')
   const overdueAccounts = accounts.filter(isAccountOverdue)
-  const maturedAccounts = accounts.filter(account => account.status === 'Matured')
+  const activeAccountCount = accountSummary.activeCount
+  const overdueAccountCount = accountSummary.overdueCount
+  const maturedAccountCount = accountSummary.maturedCount
+  useEffect(() => {
+    setAccountPage(1)
+  }, [currentView, debouncedAccountQuery, branchFilter, statusFilter])
   useEffect(() => {
     const controller = new AbortController()
-    void termDepositsApi.listAccounts(controller.signal)
-      .then(items => {
-        if (!controller.signal.aborted) setAccounts(items)
-      })
+    setIsLoading(true)
+    void refreshAccounts(controller.signal)
       .catch(error => {
         if (!controller.signal.aborted) {
           setDataError(getRequestErrorMessage(error, 'Could not load RD accounts.'))
@@ -279,8 +302,8 @@ export default function TermDepositWorkspace({
       })
     return () => controller.abort()
   }, [])
-  const totalAnnualizedDeposits = activeAccounts.reduce((total, account) => total + getAnnualizedAmount(account), 0)
-  const totalPortfolioValue = activeAccounts.reduce((total, account) => total + account.maturityAmount, 0)
+  const totalAnnualizedDeposits = accountSummary.annualizedDeposits
+  const totalPortfolioValue = accountSummary.portfolioValue
   const closureAccount = accounts.find(account => account.id === closureAccountId)
   const calculatorAmountValue = Number(calculatorAmount)
   const calculatorRateValue = Number(calculatorRate)
@@ -500,12 +523,25 @@ export default function TermDepositWorkspace({
     ))
   }
 
+  function renderAccountPagination(label: string) {
+    const pageCount = Math.max(1, Math.ceil(accountTotal / 25))
+    return (
+      <nav className="loan-member-list-pagination" aria-label={label}>
+        <span>Page {accountPage} of {pageCount}</span>
+        <div>
+          <button type="button" disabled={isLoading || accountPage <= 1} onClick={() => setAccountPage(page => page - 1)}>Previous</button>
+          <button type="button" disabled={isLoading || accountPage >= pageCount} onClick={() => setAccountPage(page => page + 1)}>Next</button>
+        </div>
+      </nav>
+    )
+  }
+
   function renderDashboard() {
     const metrics = [
-      { label: 'Active RD accounts', value: activeAccounts.length.toLocaleString('en-IN'), detail: 'Open recurring deposits', icon: PiggyBank, tone: 'blue' },
+      { label: 'Active RD accounts', value: activeAccountCount.toLocaleString('en-IN'), detail: 'Open recurring deposits', icon: PiggyBank, tone: 'blue' },
       { label: 'Annualized deposits', value: formatLoanCurrency(totalAnnualizedDeposits), detail: 'Based on each account frequency', icon: Coins, tone: 'teal' },
       { label: 'Portfolio at maturity', value: formatLoanCurrency(totalPortfolioValue), detail: 'Projected value of active RDs', icon: Wallet, tone: 'blue' },
-      { label: 'Overdue accounts', value: overdueAccounts.length.toLocaleString('en-IN'), detail: 'Require collection follow-up', icon: CircleAlert, tone: 'amber' },
+      { label: 'Overdue accounts', value: overdueAccountCount.toLocaleString('en-IN'), detail: 'Require collection follow-up', icon: CircleAlert, tone: 'amber' },
     ]
     return (
       <>
@@ -519,8 +555,8 @@ export default function TermDepositWorkspace({
         </section>
         <section className="rd-shortcuts" aria-label="Recurring deposit actions">
           <button type="button" onClick={() => changeView('Open RD Account')}><PiggyBank /><span><strong>Open RD account</strong><small>Start a recurring deposit for a member</small></span><ArrowRight /></button>
-          <button type="button" onClick={() => changeView('RD Collection')}><Banknote /><span><strong>Collect instalments</strong><small>{activeAccounts.length} accounts with scheduled deposits</small></span><ArrowRight /></button>
-          <button type="button" onClick={() => changeView('Maturity and Closure')}><CalendarDays /><span><strong>Maturity and closure</strong><small>{maturedAccounts.length} account{maturedAccounts.length === 1 ? '' : 's'} ready for review</small></span><ArrowRight /></button>
+          <button type="button" onClick={() => changeView('RD Collection')}><Banknote /><span><strong>Collect instalments</strong><small>{activeAccountCount} accounts with scheduled deposits</small></span><ArrowRight /></button>
+          <button type="button" onClick={() => changeView('Maturity and Closure')}><CalendarDays /><span><strong>Maturity and closure</strong><small>{maturedAccountCount} account{maturedAccountCount === 1 ? '' : 's'} ready for review</small></span><ArrowRight /></button>
         </section>
         <section className="rd-panel rd-dashboard-accounts">
           <header className="rd-panel__heading"><div><h2>Recent RD accounts</h2><p>Account balances and upcoming maturity dates</p></div><button type="button" onClick={() => changeView('RD Accounts')}>View all <ArrowRight size={16} /></button></header>
@@ -649,7 +685,7 @@ export default function TermDepositWorkspace({
   }
 
   function renderAccounts() {
-    const branches = ['All branches', ...new Set(accounts.map(account => account.member.branch))]
+    const branches = ['All branches', ...accountSummary.branches]
     if (selectedAccountId) {
       if (!selectedAccountDetails) {
         return <div className="rd-empty" role="status">Loading RD account details…</div>
@@ -671,8 +707,8 @@ export default function TermDepositWorkspace({
       <>
         <PageHeading view="RD Accounts" />
         <section className="rd-summary-strip">
-          <article><span>Total accounts</span><strong>{accounts.filter(account => account.status !== 'Draft').length}</strong></article>
-          <article><span>Active</span><strong>{activeAccounts.length - overdueAccounts.length}</strong></article>
+          <article><span>Total accounts</span><strong>{accountSummary.totalAccounts}</strong></article>
+          <article><span>Active</span><strong>{activeAccountCount - overdueAccountCount}</strong></article>
           <article><span>Annualized deposits</span><strong>{formatLoanCurrency(totalAnnualizedDeposits)}</strong></article>
         </section>
         <section className="rd-panel rd-list-panel">
@@ -683,7 +719,8 @@ export default function TermDepositWorkspace({
             <button type="button" className="rd-export-button" onClick={() => exportLoanCsv('rd-accounts.csv', filteredAccounts.map(account => ({ Account: account.id, Product: account.productName, Member: account.member.name, Branch: account.member.branch, Frequency: account.frequency, TenurePeriods: account.tenurePeriods, InstallmentAmount: account.installmentAmount, Rate: account.annualRate, LockPeriod: account.lockPeriod, LockPeriodFrequency: account.lockPeriodFrequency, LockPeriodEnd: getLockPeriodEndDate(account), GracePeriodDays: account.gracePeriodDays, MaturityValue: account.maturityAmount, MaturityDate: account.maturityDate, Status: getAccountDisplayStatus(account) })))}><Download size={16} />Export CSV</button>
           </div>
           <div className="rd-table-wrap"><table className="rd-table rd-account-table"><thead><tr><th>RD account</th><th>Member</th><th>Instalment amount</th><th>Rate / tenure</th><th>Lock period ends</th><th>Maturity value</th><th>Next due</th><th>Status</th></tr></thead><tbody>{filteredAccounts.map(account => <tr key={account.id}><td><button type="button" className="rd-account-link" onClick={() => void openAccountDetails(account.id)} aria-label={`View RD account ${account.id}`}>{account.id}</button><small>{account.productName}</small></td><td><strong>{account.member.name}</strong><small>{account.member.id} · {account.member.branch}</small></td><td>{formatLoanCurrency(account.installmentAmount)}<small>{account.frequency}</small></td><td>{account.annualRate}% p.a.<small>{account.tenurePeriods} {account.frequency.toLowerCase()} deposits · {account.lockPeriod === 0 ? 'No lock' : `${account.lockPeriod} ${account.lockPeriodFrequency.toLowerCase()} lock`} · {account.gracePeriodDays}-day grace</small></td><td>{formatRDDate(getLockPeriodEndDate(account))}<small>{isEarlyClosureAllowed(account) ? 'Early closure unlocked' : account.status === 'Active' || account.status === 'Overdue' ? `${Math.max(0, getDaysUntil(getLockPeriodEndDate(account)))} days remaining` : 'Not applicable'}</small></td><td>{formatLoanCurrency(account.payoutAmount ?? account.maturityAmount)}<small>{formatRDDate(account.maturityDate)}</small></td><td>{getAccountNextDue(account) === '—' ? '—' : formatRDDate(getAccountNextDue(account))}</td><td><RDStatusBadge status={getAccountDisplayStatus(account)} /></td></tr>)}</tbody></table>{filteredAccounts.length === 0 && <div className="rd-empty"><Search /><strong>No RD accounts found</strong><span>Try changing your search or filters.</span></div>}</div>
-          <footer className="rd-list-footer">{filteredAccounts.length} account{filteredAccounts.length === 1 ? '' : 's'} shown</footer>
+          <footer className="rd-list-footer">{filteredAccounts.length} of {accountTotal} account{accountTotal === 1 ? '' : 's'} shown</footer>
+          {renderAccountPagination('RD account pages')}
         </section>
       </>
     )
@@ -696,7 +733,7 @@ export default function TermDepositWorkspace({
         <PageHeading view={overdueOnly ? 'Overdue RD' : 'RD Collection'} />
         <section className={`rd-collection-banner${overdueOnly ? ' is-overdue' : ''}`}>
           <span>{overdueOnly ? <CircleAlert /> : <Banknote />}</span>
-          <div><strong>{overdueOnly ? `${overdueAccounts.length} overdue account${overdueAccounts.length === 1 ? '' : 's'}` : `${activeAccounts.length} accounts due for collection`}</strong><p>{overdueOnly ? 'Contact members and collect missed instalments before additional late fees apply.' : 'Record the next due instalment for each active recurring deposit.'}</p></div>
+          <div><strong>{overdueOnly ? `${overdueAccountCount} overdue account${overdueAccountCount === 1 ? '' : 's'}` : `${activeAccountCount} accounts due for collection`}</strong><p>{overdueOnly ? 'Contact members and collect missed instalments before additional late fees apply.' : 'Record the next due instalment for each active recurring deposit.'}</p></div>
           <b>{formatLoanCurrency(rows.reduce((sum, account) => sum + account.installmentAmount, 0))}</b>
         </section>
         <section className="rd-panel rd-list-panel">
@@ -714,6 +751,7 @@ export default function TermDepositWorkspace({
             </tr>
           })}</tbody></table>{rows.length === 0 && <div className="rd-empty"><BadgeCheck /><strong>{overdueOnly ? 'No overdue RD accounts' : 'No active RD accounts'}</strong><span>{overdueOnly ? 'All members are up to date.' : 'Open an account to see upcoming collections.'}</span></div>}</div>
           <footer className="rd-list-footer">Collections are recorded to the account ledger when submitted.</footer>
+          {renderAccountPagination(overdueOnly ? 'Overdue RD pages' : 'RD collection pages')}
         </section>
       </>
     )
@@ -729,8 +767,8 @@ export default function TermDepositWorkspace({
       <>
         <PageHeading view="Maturity and Closure" />
         <section className="rd-summary-strip">
-          <article><span>Matured accounts</span><strong>{maturedAccounts.length}</strong></article>
-          <article><span>Maturing within 45 days</span><strong>{maturityRows.filter(account => (account.status === 'Active' || account.status === 'Overdue') && getDaysUntil(account.maturityDate) <= 45).length}</strong></article>
+          <article><span>Matured accounts</span><strong>{maturedAccountCount}</strong></article>
+          <article><span>Maturing within 45 days</span><strong>{accountSummary.maturingSoonCount}</strong></article>
           <article><span>Maturity value to review</span><strong>{formatLoanCurrency(maturityRows.reduce((total, account) => total + account.maturityAmount, 0))}</strong></article>
         </section>
         <section className="rd-panel rd-list-panel">
@@ -761,6 +799,7 @@ export default function TermDepositWorkspace({
                 }}>{earlyClosureAllowed ? 'Early closure' : 'Locked'}</button>}</td>
             </tr>
           })}</tbody></table>{maturityRows.length === 0 && <div className="rd-empty"><CalendarDays /><strong>No accounts due for maturity</strong><span>Accounts approaching maturity will appear here.</span></div>}</div>
+          {renderAccountPagination('Maturity and closure pages')}
         </section>
       </>
     )

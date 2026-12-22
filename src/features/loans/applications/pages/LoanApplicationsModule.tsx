@@ -1,9 +1,10 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { ClipboardCheck, Eye, FileText, Search, ShieldCheck, X } from 'lucide-react'
 import { LoanPageHeader, LoanStatusBadge } from '../../personal/components/LoanPageHeader'
 import { formatLoanCurrency } from '../../personal/utils/loanFormatting'
-import personalLoanApplicationService from '../services/personalLoanApplicationService'
+import personalLoanApplicationService, { type ApplicationListFilters } from '../services/personalLoanApplicationService'
 import type {
   GroupLoanApplication,
   LoanApplication,
@@ -28,11 +29,6 @@ const views: Array<{ key: ViewKey; label: string }> = [
 
 type Props = {
   activeView: string
-  applications: LoanApplicationListItem[]
-  isLoading: boolean
-  loadError: string | null
-  onRetry: () => void
-  onUpdate: (application: LoanApplication) => void
   onEditApplication: (application: PersonalLoanApplication) => void
   onViewChange: (view: string) => void
 }
@@ -67,14 +63,10 @@ function getPenaltyPeriodLabel(frequency: PersonalLoanApplication['repayment']['
 
 export default function LoanApplicationsModule({
   activeView,
-  applications,
-  isLoading,
-  loadError,
-  onRetry,
-  onUpdate,
   onEditApplication,
   onViewChange,
 }: Props) {
+  const queryClient = useQueryClient()
   const selectedView = views.find(view => view.label === activeView)?.key ?? 'personal'
   const [query, setQuery] = useState('')
   const [branch, setBranch] = useState('')
@@ -92,23 +84,37 @@ export default function LoanApplicationsModule({
   const [detailLoadError, setDetailLoadError] = useState<string | null>(null)
   const proofRequestId = useRef(0)
   const pageSize = 8
+  const [debouncedQuery, setDebouncedQuery] = useState(query)
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedQuery(query.trim()), 350)
+    return () => window.clearTimeout(timer)
+  }, [query])
 
-  const filtered = useMemo(() => applications.filter(application => {
-    if (!matchesView(application, selectedView)) return false
-    const text = `${application.id} ${application.applicantName} ${application.memberId}`.toLowerCase()
-    if (query && !text.includes(query.toLowerCase())) return false
-    if (branch && application.branch !== branch) return false
-    if (status && application.status !== status) return false
-    if (employee && application.assignedEmployee !== employee) return false
-    if (dateFrom && application.applicationDate < dateFrom) return false
-    if (dateTo && application.applicationDate > dateTo) return false
-    return true
-  }), [applications, branch, dateFrom, dateTo, employee, query, selectedView, status])
-
-  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize))
-  const pageRows = filtered.slice((page - 1) * pageSize, page * pageSize)
-  const branchOptions = [...new Set(applications.map(application => application.branch))]
-  const employeeOptions = [...new Set(applications.map(application => application.assignedEmployee))]
+  const viewStatus = selectedView === 'verification' ? 'Pending Verification'
+    : selectedView === 'approval' ? 'Pending Approval'
+      : selectedView === 'disbursement' ? 'Pending Disbursement'
+        : ''
+  const filters: ApplicationListFilters = {
+    page,
+    limit: pageSize,
+    search: debouncedQuery || undefined,
+    branch: branch || undefined,
+    status: viewStatus || status || undefined,
+    employee: employee || undefined,
+    from: dateFrom || undefined,
+    to: dateTo || undefined,
+    loanType: selectedView === 'personal' || selectedView === 'disbursement'
+      ? 'Personal'
+      : selectedView === 'group' ? 'Group' : undefined,
+  }
+  const applicationsQuery = useQuery({
+    queryKey: ['loan-applications', filters],
+    queryFn: ({ signal }) => personalLoanApplicationService.list(filters, signal),
+  })
+  const applications = applicationsQuery.data?.data ?? []
+  const total = applicationsQuery.data?.total ?? 0
+  const totalPages = Math.max(1, Math.ceil(total / pageSize))
+  const pageRows = applications.filter(application => matchesView(application, selectedView))
 
   async function openApplicationDetails(listItem: LoanApplicationListItem) {
     const requestId = ++proofRequestId.current
@@ -181,8 +187,8 @@ export default function LoanApplicationsModule({
           activity: [...application.activity, { ...createActivity(`${action} (demo)`, note), date: now }],
         }
       }
-      onUpdate(updated)
       setSelected(updated)
+      void queryClient.invalidateQueries({ queryKey: ['loan-applications'] })
     } catch (error) {
       setWorkflowError(error instanceof Error ? error.message : 'Could not update this application.')
     } finally {
@@ -200,11 +206,9 @@ export default function LoanApplicationsModule({
         ? listItem
         : await personalLoanApplicationService.get(listItem.id)
       const accountNo = await personalLoanApplicationService.disburse(application.id)
-      const updated = { ...application, status: 'Disbursed' as const }
-      onUpdate(updated)
       setSelected(null)
       setDisbursedAccounts(current => ({ ...current, [application.id]: accountNo }))
-      onRetry()
+      await queryClient.invalidateQueries({ queryKey: ['loan-applications'] })
     } catch (error) {
       setWorkflowError(error instanceof Error ? error.message : 'Could not approve this loan for disbursement.')
     } finally {
@@ -217,9 +221,8 @@ export default function LoanApplicationsModule({
     setWorkflowPending(true)
     try {
       const updated = await personalLoanApplicationService.rejectDisbursement(application.id, note)
-      onUpdate(updated)
       setSelected(updated)
-      onRetry()
+      await queryClient.invalidateQueries({ queryKey: ['loan-applications'] })
     } catch (error) {
       setWorkflowError(error instanceof Error ? error.message : 'Could not reject this disbursement.')
     } finally {
@@ -238,22 +241,19 @@ export default function LoanApplicationsModule({
       />
       <div className="loan-applications-notice">
         <ShieldCheck size={16} />
-        <span>Application decisions and disbursement approvals are recorded with the acting user. Group loan applications remain session-only.</span>
+        <span>Application decisions and disbursement approvals are recorded with the acting user. Group loan submissions are saved on the server.</span>
       </div>
-      {loadError && <div className="loan-application-load-error" role="alert">
-        <span>Could not load personal loan applications: {loadError}</span>
-        <button type="button" onClick={onRetry}>Retry</button>
+      {applicationsQuery.error && <div className="loan-application-load-error" role="alert">
+        <span>{applicationsQuery.error instanceof Error ? applicationsQuery.error.message : 'Could not load loan applications.'}</span>
+        <button type="button" onClick={() => void applicationsQuery.refetch()}>Retry</button>
       </div>}
-      {isLoading && (selectedView === 'personal' || selectedView === 'disbursement') && <p className="loan-application-loading" role="status">Loading personal loan applications…</p>}
+      {applicationsQuery.isLoading && <p className="loan-application-loading" role="status">Loading loan applications…</p>}
       <nav className="loan-application-tabs" aria-label="Loan application sections">
-        {views.map(view => {
-          const count = applications.filter(application => matchesView(application, view.key)).length
-          return (
-            <button type="button" className={selectedView === view.key ? 'active' : ''} key={view.key} onClick={() => { proofRequestId.current += 1; setPage(1); setSelected(null); setProofState(null); setDetailLoadingId(null); setDetailLoadError(null); onViewChange(view.label) }}>
-              {view.label}<span>{count}</span>
-            </button>
-          )
-        })}
+        {views.map(view => (
+          <button type="button" className={selectedView === view.key ? 'active' : ''} key={view.key} onClick={() => { proofRequestId.current += 1; setPage(1); setStatus(''); setSelected(null); setProofState(null); setDetailLoadingId(null); setDetailLoadError(null); onViewChange(view.label) }}>
+            {view.label}
+          </button>
+        ))}
       </nav>
       {detailLoadError && <div className="loan-application-load-error" role="alert">
         <span>Could not load application details: {detailLoadError}</span>
@@ -270,9 +270,9 @@ export default function LoanApplicationsModule({
         </header>
         <div className="loan-application-filters">
           <label className="loan-application-search"><Search size={16} /><input value={query} onChange={event => { setQuery(event.target.value); setPage(1) }} placeholder="Search application ID, applicant, member or group" /></label>
-          <label><span>Branch</span><select value={branch} onChange={event => { setBranch(event.target.value); setPage(1) }}><option value="">All branches</option>{branchOptions.map(option => <option key={option}>{option}</option>)}</select></label>
-          <label><span>Status</span><select value={status} onChange={event => { setStatus(event.target.value); setPage(1) }}><option value="">All statuses</option>{['Draft', 'Pending Verification', 'Pending Approval', 'Approved', 'Pending Disbursement', 'Disbursed', 'Disbursement Rejected', 'Rejected', 'Returned for Correction'].map(option => <option key={option}>{option}</option>)}</select></label>
-          <label><span>Employee</span><select value={employee} onChange={event => { setEmployee(event.target.value); setPage(1) }}><option value="">All employees</option>{employeeOptions.map(option => <option key={option}>{option}</option>)}</select></label>
+          <label><span>Branch</span><input value={branch} onChange={event => { setBranch(event.target.value); setPage(1) }} placeholder="All branches" /></label>
+          <label><span>Status</span><select value={viewStatus || status} disabled={Boolean(viewStatus)} onChange={event => { setStatus(event.target.value); setPage(1) }}><option value="">All statuses</option>{['Draft', 'Pending Verification', 'Pending Approval', 'Approved', 'Pending Disbursement', 'Disbursed', 'Disbursement Rejected', 'Rejected', 'Returned for Correction'].map(option => <option key={option}>{option}</option>)}</select></label>
+          <label><span>Employee</span><input value={employee} onChange={event => { setEmployee(event.target.value); setPage(1) }} placeholder="All employees" /></label>
           <label><span>From</span><input type="date" value={dateFrom} onChange={event => { setDateFrom(event.target.value); setPage(1) }} /></label>
           <label><span>To</span><input type="date" value={dateTo} onChange={event => { setDateTo(event.target.value); setPage(1) }} /></label>
         </div>
@@ -293,16 +293,16 @@ export default function LoanApplicationsModule({
               ))}
             </tbody>
           </table>
-          {!pageRows.length && !isLoading && !loadError && (
+          {!pageRows.length && !applicationsQuery.isLoading && !applicationsQuery.error && (
             <div className="loan-application-empty">
               <ClipboardCheck size={28} />
-              <strong>{applications.length ? 'No matching applications' : 'No applications submitted yet'}</strong>
-              <span>{applications.length ? 'Try adjusting your search or filters.' : 'Submit a personal loan application from New Loan Application to see it here.'}</span>
+              <strong>{total ? 'No matching applications' : 'No applications submitted yet'}</strong>
+              <span>{total ? 'Try adjusting your search or filters.' : 'Submit a personal loan application from New Loan Application to see it here.'}</span>
             </div>
           )}
         </div>
         <footer className="loan-application-pagination">
-          <span>Showing {filtered.length ? (page - 1) * pageSize + 1 : 0}–{Math.min(page * pageSize, filtered.length)} of {filtered.length}</span>
+          <span>Showing {total ? (page - 1) * pageSize + 1 : 0}–{Math.min(page * pageSize, total)} of {total}</span>
           <div><button type="button" disabled={page <= 1} onClick={() => setPage(current => current - 1)}>Previous</button><b>{page} / {totalPages}</b><button type="button" disabled={page >= totalPages} onClick={() => setPage(current => current + 1)}>Next</button></div>
         </footer>
       </section>

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Check, ChevronDown, CircleAlert, Search, UsersRound } from 'lucide-react'
 import memberService, { type MemberRegistrationAgent } from '../../../members/services/memberService'
-import togetherImage from '../../../../assets/together.png'
+import togetherImage from '../../../../assets/together.webp'
 import type { LoanGroup } from '../data/groupLoanTypes'
 import branchService from '../../../branches/services/branchService'
 import groupLoanService from '../services/groupLoanService'

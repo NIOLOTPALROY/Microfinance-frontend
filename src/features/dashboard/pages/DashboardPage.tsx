@@ -1,33 +1,31 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { useLocation, useNavigate } from 'react-router-dom'
 import type { AuthUser } from '../../auth/types'
-import MemberDirectoryPage from '../../members/pages/MemberDirectoryPage'
-import MemberRegistrationPage from '../../members/pages/MemberRegistrationPage'
 import memberService, {
   type MemberBranch,
   type MemberRegistrationAgent,
   type MemberSearchResult,
 } from '../../members/services/memberService'
 import type { MemberRecord } from '../../members/types'
-import PersonalLoansPage from '../../loans/personal/pages/PersonalLoansPage'
-import GroupLoansPage from '../../loans/group/pages/GroupLoansPage'
-import TermDepositWorkspace from '../../term-deposits/pages/TermDepositWorkspace'
-import LoanApplicationsModule from '../../loans/applications/pages/LoanApplicationsModule'
-import EmployeeManagementPage from '../../hr/pages/EmployeeManagementPage'
 const TemplateEnginePage = lazy(() => import('../../hr/pages/TemplateEnginePage'))
-import BranchManagementPage from '../../branches/pages/BranchManagementPage'
+const MemberDirectoryPage = lazy(() => import('../../members/pages/MemberDirectoryPage'))
+const MemberRegistrationPage = lazy(() => import('../../members/pages/MemberRegistrationPage'))
+const PersonalLoansPage = lazy(() => import('../../loans/personal/pages/PersonalLoansPage'))
+const GroupLoansPage = lazy(() => import('../../loans/group/pages/GroupLoansPage'))
+const TermDepositWorkspace = lazy(() => import('../../term-deposits/pages/TermDepositWorkspace'))
+const LoanApplicationsModule = lazy(() => import('../../loans/applications/pages/LoanApplicationsModule'))
+const EmployeeManagementPage = lazy(() => import('../../hr/pages/EmployeeManagementPage'))
+const BranchManagementPage = lazy(() => import('../../branches/pages/BranchManagementPage'))
 import { allReports, reportCategories } from '../../reports/constants/reportList'
 import LoadingSkeleton from '../../reports/components/LoadingSkeleton'
 import { companyManagementNavigation } from '../../company-management/data/companyManagementNavigation'
 import { expenseNavigation } from '../../expenses/data/expenseNavigation'
 import type {
   GroupLoanApplicationDraft,
-  LoanApplication,
-  LoanApplicationListItem,
   LoanApplicationStatus,
   PersonalLoanApplication,
   PersonalLoanApplicationDraft,
-  PersonalLoanApplicationSummary,
 } from '../../loans/applications/types'
 import personalLoanApplicationService from '../../loans/applications/services/personalLoanApplicationService'
 import BranchPerformance from '../components/BranchPerformance'
@@ -65,33 +63,6 @@ function MemberModuleNav({ isRegistration, onNavigate }: { isRegistration: boole
       <button type="button" className={isRegistration ? 'active' : ''} aria-current={isRegistration ? 'page' : undefined} onClick={() => onNavigate('Register Member')}>Register Member</button>
     </nav>
   )
-}
-
-function toPersonalLoanApplicationSummary(
-  application: PersonalLoanApplication,
-): PersonalLoanApplicationSummary {
-  return {
-    id: application.id,
-    status: application.status,
-    submittedAt: application.submittedAt,
-    verificationStatus: application.verificationStatus,
-    verificationOfficer: application.verificationOfficer,
-    verificationResult: application.verificationResult,
-    currentApprovalLevel: application.currentApprovalLevel,
-    assignedApprover: application.assignedApprover,
-    applicationDecisionByName: application.applicationDecisionByName,
-    applicationDecisionAt: application.applicationDecisionAt,
-    disbursementProofStatus: application.disbursementProofStatus,
-    loanType: 'Personal',
-    applicantName: application.applicantName,
-    memberId: application.memberId,
-    mobileNumber: application.mobileNumber,
-    branch: application.branch,
-    requestedAmount: application.requestedAmount,
-    purpose: application.purpose,
-    applicationDate: application.applicationDate,
-    assignedEmployee: application.assignedEmployee,
-  }
 }
 
 const personalLoanItems = new Set([
@@ -163,6 +134,7 @@ function getInitialDashboardItem() {
 function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPageProps) {
   const location = useLocation()
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const [activeItem, setActiveItem] = useState(getInitialDashboardItem)
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -189,18 +161,12 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
   const [registrationAgentsError, setRegistrationAgentsError] = useState<string | null>(null)
   const [memberBeingEdited, setMemberBeingEdited] = useState<MemberRecord | null>(null)
   const [memberFeedback, setMemberFeedback] = useState<string | null>(null)
-  const [loanApplications, setLoanApplications] = useState<LoanApplicationListItem[]>([])
-  const [loanApplicationsLoaded, setLoanApplicationsLoaded] = useState(false)
-  const [loanApplicationsLoading, setLoanApplicationsLoading] = useState(false)
-  const [loanApplicationsError, setLoanApplicationsError] = useState<string | null>(null)
   const [applicationBeingCorrected, setApplicationBeingCorrected] = useState<PersonalLoanApplication | null>(null)
   const canListBranches = currentUser.roles.includes('admin')
   const isMemberModuleActive = activeItem === 'View Member'
     || activeItem === 'Register Member'
     || Boolean(memberBeingEdited)
   const isMembersLoading = membersLoading || (isMemberModuleActive && !membersLoaded)
-  const isLoanApplicationsLoading = loanApplicationsLoading
-    || (loanApplicationItems.has(activeItem) && !loanApplicationsLoaded)
   const loadMembers = useCallback(async (page: number, signal?: AbortSignal) => {
     setMembersLoading(true)
     setMembersError(null)
@@ -217,27 +183,6 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
       }
     } finally {
       if (!signal?.aborted) setMembersLoading(false)
-    }
-  }, [])
-  const loadPersonalLoanApplications = useCallback(async (signal?: AbortSignal) => {
-    setLoanApplicationsLoading(true)
-    setLoanApplicationsError(null)
-    try {
-      const personalApplications = await personalLoanApplicationService.list(signal)
-      if (!signal?.aborted) {
-        setLoanApplications(current => [
-          ...current.filter(application => application.loanType !== 'Personal'),
-          ...personalApplications,
-        ])
-        setLoanApplicationsLoaded(true)
-      }
-    } catch (error) {
-      if (!signal?.aborted) {
-        setLoanApplicationsError(error instanceof Error ? error.message : 'Could not load personal loan applications.')
-        setLoanApplicationsLoaded(true)
-      }
-    } finally {
-      if (!signal?.aborted) setLoanApplicationsLoading(false)
     }
   }, [])
   const selectDashboardItem = useCallback((item: string) => {
@@ -289,15 +234,6 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
       })
     return () => controller.abort()
   }, [isMemberModuleActive, memberPage])
-
-  useEffect(() => {
-    if (!loanApplicationItems.has(activeItem)) return
-    const controller = new AbortController()
-    queueMicrotask(() => {
-      if (!controller.signal.aborted) void loadPersonalLoanApplications(controller.signal)
-    })
-    return () => controller.abort()
-  }, [activeItem, loadPersonalLoanApplications])
 
   useEffect(() => {
     if (!canListBranches) return
@@ -520,12 +456,7 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
     existingId?: string,
   ): Promise<string> {
     const application = await personalLoanApplicationService.save(draft, status, existingId)
-    setLoanApplications(current => [
-      application.loanType === 'Personal'
-        ? toPersonalLoanApplicationSummary(application)
-        : application as unknown as LoanApplicationListItem,
-      ...current.filter(existing => existing.id !== application.id),
-    ])
+    await queryClient.invalidateQueries({ queryKey: ['loan-applications'] })
     return application.id
   }
 
@@ -535,20 +466,8 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
     existingId?: string,
   ): Promise<string> {
     const application = await personalLoanApplicationService.save(draft, status, existingId)
-    setLoanApplications(current => [
-      toPersonalLoanApplicationSummary(application),
-      ...current.filter(existing => existing.id !== application.id),
-    ])
+    await queryClient.invalidateQueries({ queryKey: ['loan-applications'] })
     return application.id
-  }
-
-  function updateLoanApplication(updatedApplication: LoanApplication) {
-    const listItem = updatedApplication.loanType === 'Personal'
-      ? toPersonalLoanApplicationSummary(updatedApplication)
-      : updatedApplication
-    setLoanApplications((current) => current.map((application) => (
-      application.id === updatedApplication.id ? listItem : application
-    )))
   }
 
   function editPersonalLoanApplication(application: PersonalLoanApplication) {
@@ -614,7 +533,7 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
         ) : employeeManagementItems.has(activeItem) ? (
           <div className="micro-content micro-content--hr micro-content--employee-management" id="employee-management">
             {currentUser.roles.includes('admin')
-              ? <EmployeeManagementPage activePage={activeItem} onNavigate={navigateTo} />
+              ? <Suspense fallback={<div role="status">Loading employee management…</div>}><EmployeeManagementPage activePage={activeItem} onNavigate={navigateTo} /></Suspense>
               : <main className="hr-page"><div className="hr-form-error" role="alert">Employee management is available to administrators only.</div></main>}
           </div>
         ) : templateEngineItems.has(activeItem) ? (
@@ -626,44 +545,47 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
         ) : branchManagementItems.has(activeItem) ? (
           <div className="micro-content micro-content--branches" id="branch-management">
             {currentUser.roles.includes('admin')
-              ? <BranchManagementPage activePage={activeItem} onNavigate={navigateTo} />
+              ? <Suspense fallback={<div role="status">Loading branch management…</div>}><BranchManagementPage activePage={activeItem} onNavigate={navigateTo} /></Suspense>
               : <section className="branch-page"><div className="branch-alert branch-alert--error" role="alert">Branch management is available to administrators only.</div></section>}
           </div>
         ) : loanApplicationItems.has(activeItem) ? (
           <div className="micro-content micro-content--loan-applications" id="loan-applications">
-            <LoanApplicationsModule
-              activeView={activeItem}
-              applications={loanApplications}
-              isLoading={isLoanApplicationsLoading}
-              loadError={loanApplicationsError}
-              onRetry={() => void loadPersonalLoanApplications()}
-              onUpdate={updateLoanApplication}
-              onEditApplication={editPersonalLoanApplication}
-              onViewChange={(view) => {
-                selectDashboardItem(view)
-              }}
-            />
+            <Suspense fallback={<div className="emi-loading" role="status">Loading loan applications…</div>}>
+              <LoanApplicationsModule
+                activeView={activeItem}
+                onEditApplication={editPersonalLoanApplication}
+                onViewChange={(view) => {
+                  selectDashboardItem(view)
+                }}
+              />
+            </Suspense>
           </div>
         ) : groupLoanItems.has(activeItem) ? (
           <div className="micro-content micro-content--group-loans" id="group-loans">
-            <GroupLoansPage
-              activePage={activeItem}
-              onNavigate={navigateTo}
-              onCreateApplication={(draft, status) => createLoanApplication(draft, status)}
-            />
+            <Suspense fallback={<div role="status">Loading group loans…</div>}>
+              <GroupLoansPage
+                activePage={activeItem}
+                onNavigate={navigateTo}
+                onCreateApplication={(draft, status) => createLoanApplication(draft, status)}
+              />
+            </Suspense>
           </div>
         ) : termDepositItems.has(activeItem) ? (
           <div className="micro-content micro-content--term-deposits" id="term-deposits">
-            <TermDepositWorkspace activeView={activeItem} onViewChange={selectDashboardItem} />
+            <Suspense fallback={<div role="status">Loading recurring deposits…</div>}>
+              <TermDepositWorkspace activeView={activeItem} onViewChange={selectDashboardItem} />
+            </Suspense>
           </div>
         ) : personalLoanItems.has(activeItem) ? (
           <div className="micro-content micro-content--loans" id="personal-loans">
-            <PersonalLoansPage
-              activePage={activeItem}
-              onNavigate={navigateTo}
-              correctionApplication={applicationBeingCorrected ?? undefined}
-              onCreateApplication={(draft, status, existingId) => savePersonalLoanApplication(draft, status, existingId)}
-            />
+            <Suspense fallback={<div role="status">Loading personal loans…</div>}>
+              <PersonalLoansPage
+                activePage={activeItem}
+                onNavigate={navigateTo}
+                correctionApplication={applicationBeingCorrected ?? undefined}
+                onCreateApplication={(draft, status, existingId) => savePersonalLoanApplication(draft, status, existingId)}
+              />
+            </Suspense>
           </div>
         ) : activeItem === 'Register Member' || activeItem === 'View Member' ? (
           <div
@@ -671,40 +593,42 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
             id={isMemberRegistration ? 'member-registration' : 'member-directory'}
           >
             <MemberModuleNav isRegistration={isMemberRegistration} onNavigate={navigateTo} />
-            {activeItem === 'View Member' && !memberBeingEdited ? (
-              <MemberDirectoryPage
-                members={members}
-                totalMembers={memberTotal}
-                currentPage={memberPage}
-                totalPages={memberTotalPages}
-                feedback={memberFeedback}
-                error={membersError}
-                isLoading={isMembersLoading}
-                canDelete={currentUser.roles.includes('admin')}
-                onClearFeedback={() => setMemberFeedback(null)}
-                onEdit={editMember}
-                onDelete={deleteMember}
-                onPageChange={(nextPage) => {
-                  setMembersLoading(true)
-                  setMemberPage(nextPage)
-                }}
-                onRegister={() => navigateTo('Register Member')}
-              />
-            ) : (
-              <MemberRegistrationPage
-                key={memberBeingEdited?.id ?? 'new-member'}
-                initialMember={memberBeingEdited}
-                branches={memberBranches}
-                branchError={memberBranchError}
-                registrationAgents={registrationAgents}
-                registrationAgentsLoading={registrationAgentsLoading}
-                registrationAgentsError={registrationAgentsError}
-                currentUserId={currentUser.id}
-                currentUserIsEmployee={currentUser.roles.includes('employee')}
-                onBack={() => navigateTo('View Member')}
-                onSave={saveMember}
-              />
-            )}
+            <Suspense fallback={<div role="status">Loading member management…</div>}>
+              {activeItem === 'View Member' && !memberBeingEdited ? (
+                <MemberDirectoryPage
+                  members={members}
+                  totalMembers={memberTotal}
+                  currentPage={memberPage}
+                  totalPages={memberTotalPages}
+                  feedback={memberFeedback}
+                  error={membersError}
+                  isLoading={isMembersLoading}
+                  canDelete={currentUser.roles.includes('admin')}
+                  onClearFeedback={() => setMemberFeedback(null)}
+                  onEdit={editMember}
+                  onDelete={deleteMember}
+                  onPageChange={(nextPage) => {
+                    setMembersLoading(true)
+                    setMemberPage(nextPage)
+                  }}
+                  onRegister={() => navigateTo('Register Member')}
+                />
+              ) : (
+                <MemberRegistrationPage
+                  key={memberBeingEdited?.id ?? 'new-member'}
+                  initialMember={memberBeingEdited}
+                  branches={memberBranches}
+                  branchError={memberBranchError}
+                  registrationAgents={registrationAgents}
+                  registrationAgentsLoading={registrationAgentsLoading}
+                  registrationAgentsError={registrationAgentsError}
+                  currentUserId={currentUser.id}
+                  currentUserIsEmployee={currentUser.roles.includes('employee')}
+                  onBack={() => navigateTo('View Member')}
+                  onSave={saveMember}
+                />
+              )}
+            </Suspense>
           </div>
         ) : (
           <div className="micro-content" id="dashboard">

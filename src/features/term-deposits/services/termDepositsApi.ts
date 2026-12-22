@@ -27,6 +27,23 @@ export type RDAccountInput = {
   status: 'Active' | 'Draft'
 }
 
+export type RDAccountPage = {
+  data: RDAccount[]
+  total: number
+  page: number
+  limit: number
+  summary: {
+    totalAccounts: number
+    activeCount: number
+    overdueCount: number
+    maturedCount: number
+    maturingSoonCount: number
+    annualizedDeposits: number
+    portfolioValue: number
+    branches: string[]
+  }
+}
+
 export const termDepositsApi = {
   listMembers(search = '', signal?: AbortSignal) {
     return apiClient.get<{ data: RDMember[] }>('/term-deposits/members', {
@@ -38,9 +55,16 @@ export const termDepositsApi = {
     return apiClient.get<{ data: RDCollector[] }>('/term-deposits/collectors', { signal })
       .then(response => response.data.data)
   },
-  listAccounts(signal?: AbortSignal) {
-    return apiClient.get<{ data: RDAccount[] }>('/term-deposit-accounts', { signal })
-      .then(response => response.data.data)
+  listAccounts(query: {
+    search?: string
+    branch?: string
+    status?: string
+    memberId?: string
+    page: number
+    limit: number
+  }, signal?: AbortSignal): Promise<RDAccountPage> {
+    return apiClient.get<RDAccountPage>('/term-deposit-accounts', { params: query, signal })
+      .then(response => response.data)
   },
   createAccount(input: RDAccountInput) {
     return apiClient.post<{ account: RDAccount }>('/term-deposit-accounts', input)
