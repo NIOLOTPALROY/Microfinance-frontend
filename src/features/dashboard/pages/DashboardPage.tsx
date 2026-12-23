@@ -25,7 +25,6 @@ import type {
   GroupLoanApplicationDraft,
   LoanApplicationStatus,
   PersonalLoanApplication,
-  PersonalLoanApplicationDraft,
 } from '../../loans/applications/types'
 import personalLoanApplicationService from '../../loans/applications/services/personalLoanApplicationService'
 import BranchPerformance from '../components/BranchPerformance'
@@ -460,16 +459,6 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
     return application.id
   }
 
-  async function savePersonalLoanApplication(
-    draft: PersonalLoanApplicationDraft,
-    status: Extract<LoanApplicationStatus, 'Draft' | 'Pending Verification'>,
-    existingId?: string,
-  ): Promise<string> {
-    const application = await personalLoanApplicationService.save(draft, status, existingId)
-    await queryClient.invalidateQueries({ queryKey: ['loan-applications'] })
-    return application.id
-  }
-
   function editPersonalLoanApplication(application: PersonalLoanApplication) {
     setApplicationBeingCorrected(application)
     selectDashboardItem('New Loan Application')
@@ -583,7 +572,6 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
                 activePage={activeItem}
                 onNavigate={navigateTo}
                 correctionApplication={applicationBeingCorrected ?? undefined}
-                onCreateApplication={(draft, status, existingId) => savePersonalLoanApplication(draft, status, existingId)}
               />
             </Suspense>
           </div>
