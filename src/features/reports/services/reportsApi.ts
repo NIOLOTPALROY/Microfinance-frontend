@@ -1,6 +1,11 @@
 import apiClient from '../../../services/apiClient'
 import { getReportById } from '../constants/reportList'
-import type { ReportFilterOptions, ReportFilters, ReportResponse, ReportRow } from '../types'
+import type {
+  ReportFilterOptions,
+  ReportFilters,
+  ReportResponse,
+  ReportRow,
+} from '../types'
 
 function toApiParams(filters: ReportFilters) {
   return Object.fromEntries(

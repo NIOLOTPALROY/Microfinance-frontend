@@ -529,6 +529,8 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
           selectedBranch={selectedBranch}
           theme={theme}
           activities={dashboardSummary?.recentActivities}
+          activitiesLoading={dashboardLoading}
+          onViewAllNotifications={showActivities}
         />
         {!canAccessCurrentView ? (
           <div className="micro-content" role="alert">

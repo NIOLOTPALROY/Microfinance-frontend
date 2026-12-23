@@ -312,6 +312,8 @@ function MemberRegistrationPage({
   const [formResetVersion, setFormResetVersion] = useState(0)
   const [hasSavedNewMember, setHasSavedNewMember] = useState(false)
   const [selectedRegistrationAgentId, setSelectedRegistrationAgentId] = useState(initialRegistrationAgentId)
+  const [showMemberPassword, setShowMemberPassword] = useState(false)
+  const [showPasswordConfirmation, setShowPasswordConfirmation] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -437,9 +439,20 @@ function MemberRegistrationPage({
     event.preventDefault()
     setSubmitError(null)
     setSubmitSuccess(null)
+    const formData = new FormData(event.currentTarget)
+    const memberPassword = String(formData.get('memberPassword') ?? '')
+    const passwordConfirmation = String(formData.get('confirmMemberPassword') ?? '')
+    if ((!initialMember || memberPassword) && (memberPassword.length < 4 || memberPassword.length > 8)) {
+      setSubmitError('The member password must contain between 4 and 8 characters.')
+      return
+    }
+    if (memberPassword && memberPassword !== passwordConfirmation) {
+      setSubmitError('The member passwords do not match.')
+      return
+    }
     setIsSubmitting(true)
     try {
-      await onSave(new FormData(event.currentTarget))
+      await onSave(formData)
       setSubmitSuccess(initialMember
         ? 'Member profile updated.'
         : 'Member registered successfully. The form is now clear for the next registration.')
@@ -575,7 +588,10 @@ function MemberRegistrationPage({
         {sections.map((section) => (
           <FormSection
             key={section.number}
-            {...section}
+              {...section}
+              fields={section.fields.map((field) => (
+                field.name === 'email' ? { ...field, required: !initialMember } : field
+              ))}
             initialValues={initialValues}
             addressFields={addressFields}
             onAddressFieldChange={handleAddressFieldChange}
@@ -587,22 +603,62 @@ function MemberRegistrationPage({
           <div className="member-form-section__heading">
             <span>06</span>
             <div>
-              <h2>WhatsApp communication consent</h2>
-              <p>Only enable this after the member has explicitly agreed to receive loan-related WhatsApp updates.</p>
+              <h2>{initialMember ? 'Set member password' : 'Member account access'}</h2>
+              <p>
+                {initialMember
+                  ? 'Optional: set a new password for the member and hand it over securely.'
+                  : 'Set the initial password and hand it to the member securely. Do not send the password by email.'}
+              </p>
             </div>
           </div>
-          <label className="member-consent-option">
-            <input type="hidden" name="communicationWhatsappConsent" value="false" />
-            <input
-              type="checkbox"
-              name="communicationWhatsappConsent"
-              value="true"
-              defaultChecked={initialMember?.communicationWhatsappConsent ?? false}
-            />
-            <span>
-              The member agrees to receive WhatsApp messages about loan application updates, disbursement, and repayment reminders at their registered mobile number.
-            </span>
-          </label>
+          <div className="member-form-grid">
+            <div className="member-form-field">
+              <label htmlFor="member-password">{initialMember ? 'New password' : 'Initial password'}{!initialMember && <b aria-label="required"> *</b>}</label>
+              <div className="member-password-input">
+                <input
+                  id="member-password"
+                  name="memberPassword"
+                  type={showMemberPassword ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  minLength={4}
+                  maxLength={8}
+                  required={!initialMember}
+                />
+                <button
+                  className="member-password-input__toggle"
+                  type="button"
+                  aria-label={showMemberPassword ? 'Hide member password' : 'Show member password'}
+                  aria-pressed={showMemberPassword}
+                  onClick={() => setShowMemberPassword(visible => !visible)}
+                >
+                  {showMemberPassword ? 'Hide' : 'Show'}
+                </button>
+              </div>
+            </div>
+            <div className="member-form-field">
+              <label htmlFor="confirm-member-password">Confirm password{!initialMember && <b aria-label="required"> *</b>}</label>
+              <div className="member-password-input">
+                <input
+                  id="confirm-member-password"
+                  name="confirmMemberPassword"
+                  type={showPasswordConfirmation ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  minLength={initialMember ? undefined : 4}
+                  maxLength={8}
+                  required={!initialMember}
+                />
+                <button
+                  className="member-password-input__toggle"
+                  type="button"
+                  aria-label={showPasswordConfirmation ? 'Hide password confirmation' : 'Show password confirmation'}
+                  aria-pressed={showPasswordConfirmation}
+                  onClick={() => setShowPasswordConfirmation(visible => !visible)}
+                >
+                  {showPasswordConfirmation ? 'Hide' : 'Show'}
+                </button>
+              </div>
+            </div>
+          </div>
         </section>
 
         {initialMember && (
