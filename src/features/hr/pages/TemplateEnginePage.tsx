@@ -1,5 +1,6 @@
 import { useEffect, useState, type ChangeEvent } from 'react'
 import { FileText, Info, LoaderCircle, Upload } from 'lucide-react'
+import useAuth from '../../auth/hooks/useAuth'
 import hrTemplateService, {
   type HrTemplatePlacement,
   type HrTemplateRecord,
@@ -26,6 +27,8 @@ function formatUpdatedAt(value: string | null) {
 }
 
 export default function TemplateEnginePage() {
+  const { hasPermission, hasRole } = useAuth()
+  const canManageTemplates = hasRole('admin') || hasPermission('hr.templates.manage')
   const [templates, setTemplates] = useState<HrTemplateRecord[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -157,10 +160,10 @@ export default function TemplateEnginePage() {
                     : <span className="hr-template-card__status hr-template-card__status--missing">No template uploaded</span>}
                 {template?.updated_at && <small>Updated {formatUpdatedAt(template.updated_at)}</small>}
               </div>
-              <label className="hr-primary-button hr-template-upload">
+              {canManageTemplates && <label className="hr-primary-button hr-template-upload">
                 <Upload size={15} /> {uploading ? 'Uploading…' : template?.configured ? 'Replace PDF' : 'Upload PDF'}
                 <input type="file" accept="application/pdf,.pdf" disabled={loading || uploadingType !== null} onChange={event => void handleUpload(type, event)} />
-              </label>
+              </label>}
             </article>
           )
         })}

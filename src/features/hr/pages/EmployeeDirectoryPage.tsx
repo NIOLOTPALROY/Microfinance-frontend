@@ -6,6 +6,10 @@ type Props = {
   employees: EmployeeDirectoryRecord[]
   loading: boolean
   error: string
+  canAddEmployee: boolean
+  canChangeStatus: boolean
+  canDownloadOfferLetters: boolean
+  canDownloadJoiningLetters: boolean
   onAddEmployee: () => void
   onViewProfile: (employee: EmployeeDirectoryRecord) => void
   onSetStatus: (employee: EmployeeDirectoryRecord, status: 'active' | 'inactive') => Promise<void>
@@ -26,6 +30,10 @@ export default function EmployeeDirectoryPage({
   employees,
   loading,
   error,
+  canAddEmployee,
+  canChangeStatus,
+  canDownloadOfferLetters,
+  canDownloadJoiningLetters,
   onAddEmployee,
   onViewProfile,
   onSetStatus,
@@ -120,7 +128,7 @@ export default function EmployeeDirectoryPage({
           <h1>All Employees</h1>
           <span>Search, view, edit, and manage employee accounts.</span>
         </div>
-        <div className="hr-directory-header-actions"><button className="hr-primary-button" type="button" onClick={onAddEmployee}><Plus size={16} /> Add Employee</button></div>
+        {canAddEmployee && <div className="hr-directory-header-actions"><button className="hr-primary-button" type="button" onClick={onAddEmployee}><Plus size={16} /> Add Employee</button></div>}
       </header>
 
       <div className="hr-data-notice" role="status">
@@ -158,17 +166,21 @@ export default function EmployeeDirectoryPage({
                 <td><button className="hr-employee-identity hr-employee-identity--button" type="button" onClick={() => onViewProfile(employee)} aria-label={`Open ${employee.firstName} ${employee.lastName} profile`}><i>{employee.firstName.slice(0, 1)}{employee.lastName.slice(0, 1)}</i><span><strong>{employee.firstName} {employee.lastName}</strong><small>{employee.employeeId}</small></span></button></td>
                 <td>{employee.designation || '—'}</td><td>{employee.department || '—'}</td><td>{employee.branchName || 'Unassigned'}</td><td>{employee.mobileNumber || '—'}</td><td>{formatDate(employee.joiningDate)}</td>
                 <td>{employee.offerLetterAvailable
-                  ? <button className="hr-row-action" type="button" disabled={downloadingDocument === `${employee.id}:offer`} onClick={() => void downloadDocument(employee, 'offer')}><Download size={13} /> {downloadingDocument === `${employee.id}:offer` ? 'Opening…' : 'Download PDF'}</button>
+                  ? canDownloadOfferLetters
+                    ? <button className="hr-row-action" type="button" disabled={downloadingDocument === `${employee.id}:offer`} onClick={() => void downloadDocument(employee, 'offer')}><Download size={13} /> {downloadingDocument === `${employee.id}:offer` ? 'Opening…' : 'Download PDF'}</button>
+                    : <span>Available</span>
                   : <span className="hr-status hr-status--inactive">Not generated</span>}</td>
                 <td>{employee.joiningLetterAvailable
-                  ? <button className="hr-row-action" type="button" disabled={downloadingDocument === `${employee.id}:joining`} onClick={() => void downloadDocument(employee, 'joining')}><Download size={13} /> {downloadingDocument === `${employee.id}:joining` ? 'Opening…' : 'Download PDF'}</button>
+                  ? canDownloadJoiningLetters
+                    ? <button className="hr-row-action" type="button" disabled={downloadingDocument === `${employee.id}:joining`} onClick={() => void downloadDocument(employee, 'joining')}><Download size={13} /> {downloadingDocument === `${employee.id}:joining` ? 'Opening…' : 'Download PDF'}</button>
+                    : <span>Available</span>
                   : <span className="hr-status hr-status--inactive">Not generated</span>}</td>
                 <td><span className={`hr-status hr-status--${employee.status}`}>{employee.status === 'active' ? 'Active' : 'Inactive'}</span></td>
                 <td className="hr-employee-actions">
                   <button className="hr-row-action" type="button" onClick={() => onViewProfile(employee)}><Eye size={14} /> View</button>
-                  <button className="hr-row-action" type="button" disabled={savingEmployeeId === employee.id} onClick={() => void toggleStatus(employee)}>
+                  {canChangeStatus && <button className="hr-row-action" type="button" disabled={savingEmployeeId === employee.id} onClick={() => void toggleStatus(employee)}>
                     {savingEmployeeId === employee.id ? 'Saving…' : employee.status === 'active' ? 'Deactivate' : 'Reactivate'}
-                  </button>
+                  </button>}
                 </td>
               </tr>
             ))}</tbody>
@@ -178,7 +190,7 @@ export default function EmployeeDirectoryPage({
               <Users size={27} />
               <strong>{loading ? 'Loading employees…' : error ? 'Employee list is unavailable' : employees.length ? 'No matching employees' : 'No employee records available'}</strong>
               <span>{error || (employees.length ? 'Change or clear your filters to see matching employees.' : 'Create the first employee account to populate this directory.')}</span>
-              {!loading && !error && !employees.length && <button className="hr-primary-button" type="button" onClick={onAddEmployee}><Plus size={15} /> Add Employee</button>}
+              {!loading && !error && !employees.length && canAddEmployee && <button className="hr-primary-button" type="button" onClick={onAddEmployee}><Plus size={15} /> Add Employee</button>}
             </div>
           )}
         </div>
