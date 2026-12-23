@@ -148,6 +148,7 @@ export type ManualUpiPaymentClaim = {
   memberName: string
   memberNumber: string
   amount: number
+  selectedInstallmentNumber: number | null
   utr: string
   status: 'Pending' | 'Verified' | 'Rejected'
   payerUpiId: string | null

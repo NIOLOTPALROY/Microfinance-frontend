@@ -302,6 +302,7 @@ export default function EmiPaymentEntry() {
           <div className="emi-payment-entry__result-primary" key={claim.id} style={{ display: 'grid', gap: 6, padding: '12px 0', borderTop: '1px solid #e5e7eb' }}>
             <strong>{claim.memberName || claim.memberNumber} · {formatLoanCurrency(claim.amount)}</strong>
             <small>{claim.accountNumber} · UTR: {claim.utr}</small>
+            {claim.selectedInstallmentNumber !== null && <small>Selected installment: #{claim.selectedInstallmentNumber}</small>}
             {claim.payerUpiId && <small>Payer UPI: {claim.payerUpiId}</small>}
             {claim.memberNote && <small>Member note: {claim.memberNote}</small>}
             <div style={{ display: 'flex', gap: 8 }}>

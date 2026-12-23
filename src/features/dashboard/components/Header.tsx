@@ -1,15 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
+  Activity,
+  BadgeCheck,
   Bell,
   Building2,
   Check,
+  CircleDollarSign,
   ChevronDown,
+  Inbox,
   LogOut,
   Menu,
   Moon,
   Search,
   Sun,
   UserRound,
+  Users,
 } from 'lucide-react'
 import type { AuthUser } from '../../auth/types'
 import type { DashboardAction, DashboardTheme } from '../types'
@@ -26,9 +31,34 @@ type HeaderProps = {
   selectedBranch: string
   theme: DashboardTheme
   activities?: DashboardActivity[]
+  activitiesLoading?: boolean
+  onViewAllNotifications: () => void
 }
 
 type OpenMenu = 'branch' | 'notifications' | 'profile' | null
+
+function formatNotificationTime(value: string): string {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return 'Time unavailable'
+
+  const elapsedSeconds = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000))
+  if (elapsedSeconds < 60) return 'Just now'
+  if (elapsedSeconds < 3600) return `${Math.floor(elapsedSeconds / 60)}m ago`
+  if (elapsedSeconds < 86400) return `${Math.floor(elapsedSeconds / 3600)}h ago`
+  if (elapsedSeconds < 604800) return `${Math.floor(elapsedSeconds / 86400)}d ago`
+
+  return new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium' }).format(date)
+}
+
+function getNotificationIcon(tag: string, title: string) {
+  const label = `${tag} ${title}`.toLowerCase()
+  if (label.includes('member')) return Users
+  if (label.includes('collect') || label.includes('payment') || label.includes('emi')) {
+    return CircleDollarSign
+  }
+  if (label.includes('approv') || label.includes('disburs')) return BadgeCheck
+  return Activity
+}
 
 function Header({
   user,
@@ -41,17 +71,22 @@ function Header({
   selectedBranch,
   theme,
   activities = [],
+  activitiesLoading = false,
+  onViewAllNotifications,
 }: HeaderProps) {
   const initials = user.displayName.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || 'U'
   const profileSubtitle = user.roles.length ? user.roles.join(' · ') : 'Authenticated user'
   const [openMenu, setOpenMenu] = useState<OpenMenu>(null)
   const [searchTerm, setSearchTerm] = useState('')
-  const notifications = activities.map((activity, index) => ({
-    id: index + 1,
-    title: activity.title,
-    detail: activity.detail,
-  }))
-  const [unreadIds, setUnreadIds] = useState(() => new Set(notifications.map(({ id }) => id)))
+  const notifications = useMemo(
+    () => activities.slice(0, 8).map((activity) => ({
+      ...activity,
+      id: `${activity.date}|${activity.title}|${activity.detail}`,
+    })),
+    [activities],
+  )
+  const [readNotificationIds, setReadNotificationIds] = useState<Set<string>>(() => new Set())
+  const unreadCount = notifications.filter(({ id }) => !readNotificationIds.has(id)).length
   const headerRef = useRef<HTMLElement>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
 
@@ -114,17 +149,13 @@ function Header({
   }
 
   function openNotification(notification: typeof notifications[number]) {
-    setUnreadIds((current) => {
-      const next = new Set(current)
-      next.delete(notification.id)
-      return next
-    })
+    setReadNotificationIds((current) => new Set(current).add(notification.id))
     onAction({ title: notification.title, description: notification.detail })
     setOpenMenu(null)
   }
 
   function markAllRead() {
-    setUnreadIds(new Set())
+    setReadNotificationIds(new Set(notifications.map(({ id }) => id)))
   }
 
   return (
@@ -212,30 +243,103 @@ function Header({
             className="topbar-icon topbar-notifications"
             type="button"
             onClick={() => toggleMenu('notifications')}
-            aria-label="Notifications"
+            aria-label={unreadCount ? `Notifications, ${unreadCount} unread` : 'Notifications'}
             aria-expanded={openMenu === 'notifications'}
             aria-haspopup="menu"
+            aria-controls="notifications-menu"
           >
             <Bell size={19} />
+            {unreadCount > 0 && (
+              <span className="topbar-notifications__badge" aria-hidden="true">
+                {unreadCount > 9 ? '9+' : unreadCount}
+              </span>
+            )}
           </button>
           {openMenu === 'notifications' && (
-            <div className="topbar-dropdown notifications-dropdown" role="menu" aria-label="Notifications">
+            <div
+              className="topbar-dropdown notifications-dropdown"
+              id="notifications-menu"
+              role="menu"
+              aria-label="Notifications"
+              aria-busy={activitiesLoading}
+            >
               <div className="notifications-heading">
-                <strong>Notifications</strong>
-                <button type="button" onClick={markAllRead}>Mark all read</button>
+                <div className="notifications-heading__copy">
+                  <span className="notifications-heading__eyebrow">ACTIVITY CENTER</span>
+                  <strong>Notifications</strong>
+                  <small>Your latest workspace updates</small>
+                </div>
+                <div className="notifications-heading__actions">
+                  <span className="notifications-unread-count">
+                    {unreadCount} unread
+                  </span>
+                  <button
+                    type="button"
+                    onClick={markAllRead}
+                    disabled={unreadCount === 0}
+                  >
+                    <Check size={13} /> Mark all read
+                  </button>
+                </div>
               </div>
-              {notifications.map((notification) => (
-                <button
-                  className={`notification-item${unreadIds.has(notification.id) ? ' notification-item--unread' : ''}`}
-                  type="button"
-                  role="menuitem"
-                  key={notification.id}
-                  onClick={() => openNotification(notification)}
-                >
-                  <span className="notification-item__dot" />
-                  <span><strong>{notification.title}</strong><small>{notification.detail}</small></span>
-                </button>
-              ))}
+              <div className="notifications-list">
+                {activitiesLoading ? (
+                  <div className="notifications-empty" role="status">
+                    <span className="notifications-empty__icon"><Activity size={19} /></span>
+                    <strong>Loading updates</strong>
+                    <small>Your latest activity will appear here.</small>
+                  </div>
+                ) : notifications.length === 0 ? (
+                  <div className="notifications-empty">
+                    <span className="notifications-empty__icon"><Inbox size={19} /></span>
+                    <strong>No notifications yet</strong>
+                    <small>New workspace activity will show up here.</small>
+                  </div>
+                ) : notifications.map((notification) => {
+                  const isUnread = !readNotificationIds.has(notification.id)
+                  const NotificationIcon = getNotificationIcon(notification.tag, notification.title)
+                  return (
+                    <button
+                      className={`notification-item${isUnread ? ' notification-item--unread' : ''}`}
+                      type="button"
+                      role="menuitem"
+                      key={notification.id}
+                      onClick={() => openNotification(notification)}
+                    >
+                      <span className={`notification-item__icon notification-item__icon--${notification.tone}`}>
+                        <NotificationIcon size={17} aria-hidden="true" />
+                      </span>
+                      <span className="notification-item__copy">
+                        <span className="notification-item__title">
+                          <strong>{notification.title}</strong>
+                          {isUnread && <span className="notification-item__new">New</span>}
+                        </span>
+                        <small>{notification.detail}</small>
+                        <span className="notification-item__meta">
+                          <span className={`notification-item__tag notification-item__tag--${notification.tone}`}>
+                            {notification.tag}
+                          </span>
+                          <time dateTime={notification.date}>
+                            {formatNotificationTime(notification.date)}
+                          </time>
+                        </span>
+                      </span>
+                      {isUnread && <span className="notification-item__dot" aria-label="Unread" />}
+                    </button>
+                  )
+                })}
+              </div>
+              <button
+                className="notifications-footer"
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  onViewAllNotifications()
+                  setOpenMenu(null)
+                }}
+              >
+                View all activity <span aria-hidden="true">→</span>
+              </button>
             </div>
           )}
         </div>

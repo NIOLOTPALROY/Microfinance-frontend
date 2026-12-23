@@ -87,7 +87,6 @@ type MemberApiRecord = {
   bank_account_type?: string | null
   bank_document_reference?: string | null
   bank_verification_status?: string | null
-  communication_whatsapp_consent?: boolean | null
   internal_remarks?: string | null
 }
 
@@ -138,7 +137,8 @@ type MemberPayload = {
   bank_account_type?: string | null
   bank_document_reference?: string | null
   bank_verification_status?: string
-  communication_whatsapp_consent?: boolean
+  initial_password?: string
+  new_password?: string
   internal_remarks?: string | null
 }
 
@@ -237,7 +237,6 @@ function mapMember(member: MemberApiRecord): MemberRecord {
     accountType: member.bank_account_type ?? '',
     bankDocumentReference: member.bank_document_reference ?? '',
     bankVerification: member.bank_verification_status ?? '',
-    communicationWhatsappConsent: member.communication_whatsapp_consent ?? false,
     internalRemarks: member.internal_remarks ?? '',
   }
 }
@@ -306,8 +305,12 @@ async function buildPayload(
     bank_name: optionalValue(formData, 'bankName'),
     ifsc_code: optionalValue(formData, 'ifscCode'),
     bank_account_type: optionalValue(formData, 'accountType'),
-    communication_whatsapp_consent: formData.getAll('communicationWhatsappConsent').includes('true'),
     internal_remarks: optionalValue(formData, 'internalRemarks'),
+  }
+  const memberPassword = getValue(formData, 'memberPassword')
+  if (memberPassword) {
+    if (existingMember) payload.new_password = memberPassword
+    else payload.initial_password = memberPassword
   }
   const registrationDate = getValue(formData, 'registrationDate')
   if (registrationDate) payload.registration_date = registrationDate
