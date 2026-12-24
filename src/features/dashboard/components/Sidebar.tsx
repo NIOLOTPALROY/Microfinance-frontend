@@ -38,7 +38,6 @@ function Sidebar({
     .filter(item => item.children
       ? item.children.length > 0
       : canAccessDashboardItem(item.label, permissions, isAdmin))
-  const [hoveredItem, setHoveredItem] = useState<string | null>(null)
   const [expandedItem, setExpandedItem] = useState<string | null>(() => {
     const activeGroup = visibleNavigation.find(({ children }) => children?.includes(activeItem))
     return activeGroup?.label ?? null
@@ -66,7 +65,7 @@ function Sidebar({
     } else if (targetBottom > visibleBottom) {
       nav.scrollTo({ top: targetBottom - nav.clientHeight + 8, behavior: 'smooth' })
     }
-  }, [activeItem, collapsed, expandedItem, hoveredItem, scrollToCompanyDashboard])
+  }, [activeItem, collapsed, expandedItem, scrollToCompanyDashboard])
 
   function toggleExpanded(label: string) {
     const currentlyExpanded = expandedItem === label
@@ -122,7 +121,7 @@ function Sidebar({
 
         <nav ref={navRef} className="micro-nav" aria-label="Dashboard navigation">
           {visibleNavigation.map(({ label, icon: Icon, badge, children }) => {
-            const expanded = (hoveredItem ?? expandedItem) === label
+            const expanded = expandedItem === label
             const selected = activeItem === label || Boolean(children?.includes(activeItem))
             const iconClass = label.toLowerCase().replaceAll(' ', '-')
             const submenuId = `sidebar-submenu-${iconClass}`
@@ -132,14 +131,6 @@ function Sidebar({
                 className="micro-nav__group"
                 key={label}
                 ref={expanded ? expandedGroupRef : null}
-                onPointerEnter={(event) => {
-                  if (event.pointerType === 'mouse' && !collapsed && children) {
-                    setHoveredItem(label)
-                  }
-                }}
-                onPointerLeave={() => {
-                  setHoveredItem((current) => current === label ? null : current)
-                }}
               >
                 <div className={`micro-nav__item-wrap${selected ? ' micro-nav__item-wrap--active' : ''}`}>
                   <button

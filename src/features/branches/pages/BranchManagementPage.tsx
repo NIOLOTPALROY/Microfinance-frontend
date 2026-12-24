@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Building2, Check, CircleAlert, LoaderCircle, Plus, RotateCcw, Search } from 'lucide-react'
+import { Building2, CircleAlert, LoaderCircle, Plus, RotateCcw, Search } from 'lucide-react'
 import branchService, { type BranchRecord } from '../services/branchService'
+import { notifyError, notifySuccess } from '../../../services/notifications'
 import BranchPerformancePage from './BranchPerformancePage'
 import '../styles/branch-management.css'
 
@@ -12,13 +13,11 @@ function BranchDirectoryPage() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
   const [query, setQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all')
   const [editingId, setEditingId] = useState<string | null>(null)
   const [form, setForm] = useState<FormState>(emptyForm)
   const [deleteTarget, setDeleteTarget] = useState<BranchRecord | null>(null)
-  const [deleteError, setDeleteError] = useState('')
 
   const loadBranches = useCallback(async (signal?: AbortSignal) => {
     setLoading(true)
@@ -77,7 +76,6 @@ function BranchDirectoryPage() {
     setEditingId(branch.id)
     setForm({ code: branch.code, name: branch.name })
     setError('')
-    setNotice('')
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
@@ -85,19 +83,18 @@ function BranchDirectoryPage() {
     event.preventDefault()
     setSaving(true)
     setError('')
-    setNotice('')
     try {
       if (editingId) {
         await branchService.update(editingId, form)
-        setNotice('Branch details updated.')
+        notifySuccess('Branch details updated.')
       } else {
         await branchService.create(form)
-        setNotice('Branch created.')
+        notifySuccess('Branch created.')
       }
       resetForm()
       await loadBranches()
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : 'Could not save this branch.')
+      notifyError(requestError instanceof Error ? requestError.message : 'Could not save this branch.')
     } finally {
       setSaving(false)
     }
@@ -106,19 +103,17 @@ function BranchDirectoryPage() {
   async function setActive(branch: BranchRecord, isActive: boolean) {
     if (!isActive) {
       setDeleteTarget(branch)
-      setDeleteError('')
       return
     }
     setSaving(true)
     setError('')
-    setNotice('')
     try {
       if (isActive) await branchService.update(branch.id, { is_active: true })
       else await branchService.delete(branch.id)
-      setNotice(isActive ? `${branch.name} reactivated.` : `${branch.name} deleted (deactivated).`)
+      notifySuccess(isActive ? `${branch.name} reactivated.` : `${branch.name} deleted (deactivated).`)
       await loadBranches()
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : 'Could not update this branch.')
+      notifyError(requestError instanceof Error ? requestError.message : 'Could not update this branch.')
     } finally {
       setSaving(false)
     }
@@ -127,14 +122,13 @@ function BranchDirectoryPage() {
   async function confirmDelete() {
     if (!deleteTarget) return
     setSaving(true)
-    setDeleteError('')
     try {
       await branchService.delete(deleteTarget.id)
-      setNotice(`${deleteTarget.name} deleted (deactivated).`)
+      notifySuccess(`${deleteTarget.name} deleted (deactivated).`)
       setDeleteTarget(null)
       await loadBranches()
     } catch (requestError) {
-      setDeleteError(requestError instanceof Error ? requestError.message : 'Could not delete this branch.')
+      notifyError(requestError instanceof Error ? requestError.message : 'Could not delete this branch.')
     } finally {
       setSaving(false)
     }
@@ -160,7 +154,6 @@ function BranchDirectoryPage() {
       </header>
 
       {error && <div className="branch-alert branch-alert--error" role="alert"><CircleAlert size={16} /><span>{error}</span><button type="button" onClick={() => void loadBranches()}>Retry</button></div>}
-      {notice && <div className="branch-alert branch-alert--success" role="status"><Check size={16} /><span>{notice}</span></div>}
 
       <section className="branch-summary" aria-label="Branch summary">
         <article><span>Total branches</span><strong>{operationalBranches.length}</strong></article>
@@ -224,7 +217,6 @@ function BranchDirectoryPage() {
           onMouseDown={event => {
             if (event.target === event.currentTarget && !saving) {
               setDeleteTarget(null)
-              setDeleteError('')
             }
           }}
         >
@@ -242,7 +234,6 @@ function BranchDirectoryPage() {
                 <p id="branch-confirm-description">This branch will no longer be available for new assignments. Existing records will be kept.</p>
               </div>
             </div>
-            {deleteError && <p className="branch-confirm-dialog__error" role="alert">{deleteError}</p>}
             <footer>
               <button
                 className="branch-confirm-dialog__cancel"
@@ -251,7 +242,6 @@ function BranchDirectoryPage() {
                 autoFocus
                 onClick={() => {
                   setDeleteTarget(null)
-                  setDeleteError('')
                 }}
               >
                 Cancel

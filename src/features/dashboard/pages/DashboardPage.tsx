@@ -18,19 +18,24 @@ const TermDepositWorkspace = lazy(() => import('../../term-deposits/pages/TermDe
 const LoanApplicationsModule = lazy(() => import('../../loans/applications/pages/LoanApplicationsModule'))
 const EmployeeManagementPage = lazy(() => import('../../hr/pages/EmployeeManagementPage'))
 const BranchManagementPage = lazy(() => import('../../branches/pages/BranchManagementPage'))
+const LoanDisbursementWorkspace = lazy(() => import('../../loans/applications/pages/LoanDisbursementWorkspace'))
 import { allReports, reportCategories } from '../../reports/constants/reportList'
 import LoadingSkeleton from '../../reports/components/LoadingSkeleton'
 import { companyManagementNavigation } from '../../company-management/data/companyManagementNavigation'
 import { expenseNavigation } from '../../expenses/data/expenseNavigation'
 import type {
   GroupLoanApplicationDraft,
+  GroupLoanApplication,
+  LoanApplication,
   LoanApplicationStatus,
+  PersonalLoanApplicationDraft,
   PersonalLoanApplication,
 } from '../../loans/applications/types'
 import personalLoanApplicationService from '../../loans/applications/services/personalLoanApplicationService'
 import BranchPerformance from '../components/BranchPerformance'
 import DashboardDialog from '../components/DashboardDialog'
 import DashboardFooter from '../components/DashboardFooter'
+import DashboardUtilityPage from '../components/DashboardUtilityPage'
 import FinancialOverview from '../components/FinancialOverview'
 import Header from '../components/Header'
 import LoanDistribution from '../components/LoanDistribution'
@@ -127,10 +132,15 @@ const persistedDashboardItems = new Set([
   ...reportCategories.map(({ title }) => title),
 ])
 const activeDashboardItemStorageKey = 'doortodoor.active-dashboard-item'
+const dashboardThemeStorageKey = 'doortodoor.dashboard-theme'
 
 function getInitialDashboardItem() {
   const savedItem = window.sessionStorage.getItem(activeDashboardItemStorageKey)
   return savedItem && persistedDashboardItems.has(savedItem) ? savedItem : 'Dashboard'
+}
+
+function getInitialDashboardTheme(): DashboardTheme {
+  return window.localStorage.getItem(dashboardThemeStorageKey) === 'dark' ? 'dark' : 'light'
 }
 
 function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPageProps) {
@@ -145,7 +155,7 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
   const [dashboardLoading, setDashboardLoading] = useState(true)
   const [dashboardError, setDashboardError] = useState<string | null>(null)
   const [dashboardReloadKey, setDashboardReloadKey] = useState(0)
-  const [theme, setTheme] = useState<DashboardTheme>('light')
+  const [theme, setTheme] = useState<DashboardTheme>(getInitialDashboardTheme)
   const [notice, setNotice] = useState<DashboardNotice | null>(null)
   const [members, setMembers] = useState<MemberSearchResult[]>([])
   const [membersLoaded, setMembersLoaded] = useState(false)
@@ -162,8 +172,8 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
   )
   const [registrationAgentsError, setRegistrationAgentsError] = useState<string | null>(null)
   const [memberBeingEdited, setMemberBeingEdited] = useState<MemberRecord | null>(null)
-  const [memberFeedback, setMemberFeedback] = useState<string | null>(null)
   const [applicationBeingCorrected, setApplicationBeingCorrected] = useState<PersonalLoanApplication | null>(null)
+  const [groupApplicationBeingEdited, setGroupApplicationBeingEdited] = useState<GroupLoanApplication | null>(null)
   const canListBranches = currentUser.roles.includes('admin')
     || currentUser.permissions.includes('branches.read')
   const isMemberModuleActive = activeItem === 'View Member'
@@ -190,6 +200,7 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
   }, [])
   const selectDashboardItem = useCallback((item: string) => {
     setActiveItem(item)
+    if (item !== 'Group Loan Application') setGroupApplicationBeingEdited(null)
     window.sessionStorage.setItem(activeDashboardItemStorageKey, item)
   }, [])
   const activeReport = allReports.find(report => report.path === location.pathname)
@@ -229,6 +240,10 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
     currentUser.permissions,
     isAdmin,
   )
+
+  useEffect(() => {
+    window.localStorage.setItem(dashboardThemeStorageKey, theme)
+  }, [theme])
 
   useEffect(() => {
     if (!isMemberModuleActive) return
@@ -367,7 +382,6 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
 
     if (label === 'Register Member' || label === 'View Member') {
       setMemberBeingEdited(null)
-      setMemberFeedback(null)
       setNotice(null)
       return
     }
@@ -434,7 +448,6 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
     const isEditing = Boolean(existingMember)
     setMemberBeingEdited(isEditing ? savedMember : null)
     selectDashboardItem(isEditing ? 'View Member' : 'Register Member')
-    setMemberFeedback(isEditing ? 'Member profile updated.' : 'Member registered successfully.')
     setMembersError(null)
     setNotice(null)
     const pageToRefresh = isEditing ? memberPage : 1
@@ -449,7 +462,6 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
     try {
       const fullMember = await memberService.getMember(memberId)
       setMemberBeingEdited(fullMember)
-      setMemberFeedback(null)
       selectDashboardItem('View Member')
       setNotice(null)
     } catch (error) {
@@ -464,12 +476,11 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
       : memberPage
     if (pageToRefresh !== memberPage) setMemberPage(pageToRefresh)
     await loadMembers(pageToRefresh)
-    setMemberFeedback('Member and unshared uploaded files permanently deleted.')
     setMembersError(null)
   }
 
   async function createLoanApplication(
-    draft: GroupLoanApplicationDraft,
+    draft: GroupLoanApplicationDraft | PersonalLoanApplicationDraft,
     status: Extract<LoanApplicationStatus, 'Draft' | 'Pending Verification'>,
     existingId?: string,
   ): Promise<string> {
@@ -481,6 +492,15 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
   function editPersonalLoanApplication(application: PersonalLoanApplication) {
     setApplicationBeingCorrected(application)
     selectDashboardItem('New Loan Application')
+  }
+
+  function editLoanApplication(application: LoanApplication) {
+    if (application.loanType === 'Personal') {
+      editPersonalLoanApplication(application)
+      return
+    }
+    setGroupApplicationBeingEdited(application)
+    selectDashboardItem('Group Loan Application')
   }
 
   function handleSelectBranch(branch: string) {
@@ -568,20 +588,42 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
             <Suspense fallback={<div className="emi-loading" role="status">Loading loan applications…</div>}>
               <LoanApplicationsModule
                 activeView={activeItem}
-                onEditApplication={editPersonalLoanApplication}
+                onEditApplication={editLoanApplication}
                 onViewChange={(view) => {
                   selectDashboardItem(view)
                 }}
               />
             </Suspense>
           </div>
+        ) : activeItem === 'Loan Disbursement' ? (
+          <div className="micro-content micro-content--loan-applications" id="loan-disbursement">
+            <Suspense fallback={<div className="emi-loading" role="status">Loading disbursements…</div>}>
+              <LoanDisbursementWorkspace
+                isAdmin={isAdmin}
+                permissions={currentUser.permissions}
+              />
+            </Suspense>
+          </div>
+        ) : activeItem === 'Preferences' || activeItem === 'Account settings' || activeItem === 'Help & Support' ? (
+          <div className="micro-content" id="dashboard-utility">
+            <DashboardUtilityPage
+              view={activeItem}
+              user={currentUser}
+              theme={theme}
+              onThemeChange={setTheme}
+            />
+          </div>
         ) : groupLoanItems.has(activeItem) ? (
           <div className="micro-content micro-content--group-loans" id="group-loans">
             <Suspense fallback={<div role="status">Loading group loans…</div>}>
               <GroupLoansPage
                 activePage={activeItem}
-                onNavigate={navigateTo}
-                onCreateApplication={(draft, status) => createLoanApplication(draft, status)}
+                onNavigate={(label) => {
+                  if (label !== 'Group Loan Application') setGroupApplicationBeingEdited(null)
+                  navigateTo(label)
+                }}
+                applicationBeingEdited={groupApplicationBeingEdited ?? undefined}
+                onCreateApplication={(draft, status, existingId) => createLoanApplication(draft, status, existingId)}
               />
             </Suspense>
           </div>
@@ -598,6 +640,7 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
                 activePage={activeItem}
                 onNavigate={navigateTo}
                 correctionApplication={applicationBeingCorrected ?? undefined}
+                onCreateApplication={createLoanApplication}
               />
             </Suspense>
           </div>
@@ -618,13 +661,11 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
                   totalMembers={memberTotal}
                   currentPage={memberPage}
                   totalPages={memberTotalPages}
-                  feedback={memberFeedback}
                   error={membersError}
                   isLoading={isMembersLoading}
                   canEdit={isAdmin || currentUser.permissions.includes('members.update')}
                   canRegister={canAccessDashboardItem('Register Member', currentUser.permissions, isAdmin)}
                   canDelete={isAdmin || currentUser.permissions.includes('members.deactivate')}
-                  onClearFeedback={() => setMemberFeedback(null)}
                   onEdit={editMember}
                   onDelete={deleteMember}
                   onPageChange={(nextPage) => {

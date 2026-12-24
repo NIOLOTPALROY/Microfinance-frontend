@@ -3,6 +3,7 @@ import { ArrowLeft, BadgeCheck, Banknote, CalendarDays, ChevronDown, Download, F
 import { exportLoanCsv, formatLoanCurrency } from '../../personal/utils/loanFormatting'
 import type { LoanGroup, GroupLoanRecord } from '../data/groupLoanTypes'
 import GroupLoanDocumentPreview, { type GroupLoanDocumentType } from './GroupLoanDocumentPreview'
+import { notifyError, notifySuccess } from '../../../../services/notifications'
 
 export type GroupLoanPayment = {
   id: string
@@ -111,10 +112,13 @@ export default function GroupLoanAccountDetails({
       await onRecordRepayment(submission)
     } catch (error) {
       setPendingRepayment(submission)
-      setRepaymentError(error instanceof Error ? error.message : 'The repayment could not be recorded.')
+      const message = error instanceof Error ? error.message : 'The repayment could not be recorded.'
+      setRepaymentError(message)
+      notifyError(message)
       setSavingRepayment(false)
       return
     }
+    notifySuccess('Group loan repayment recorded successfully.')
     setSavingRepayment(false)
     setPendingRepayment(null)
     setRepaymentOpen(false)

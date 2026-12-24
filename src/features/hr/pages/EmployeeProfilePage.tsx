@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import type { EmployeeRecord } from '../types'
 import '../styles/employee-profile.css'
+import { notifyError, notifySuccess } from '../../../services/notifications'
 
 const tabs = ['Overview', 'Personal Details', 'Employment Details', 'Bank Details', 'Access & Permissions'] as const
 
@@ -22,7 +23,6 @@ type Props = {
   onEdit: () => void
   onStatusChange: (status: 'active' | 'inactive') => Promise<void>
   statusSaving: boolean
-  notice?: string
 }
 
 function initials(employee: EmployeeRecord) {
@@ -86,7 +86,6 @@ export default function EmployeeProfilePage({
   onEdit,
   onStatusChange,
   statusSaving,
-  notice,
 }: Props) {
   const [activeTab, setActiveTab] = useState<(typeof tabs)[number]>('Overview')
   const [statusError, setStatusError] = useState('')
@@ -96,9 +95,13 @@ export default function EmployeeProfilePage({
   async function toggleStatus() {
     setStatusError('')
     try {
-      await onStatusChange(status === 'active' ? 'inactive' : 'active')
+      const nextStatus = status === 'active' ? 'inactive' : 'active'
+      await onStatusChange(nextStatus)
+      notifySuccess(`Employee ${nextStatus === 'active' ? 'reactivated' : 'deactivated'}.`)
     } catch (error) {
-      setStatusError(error instanceof Error ? error.message : 'Could not update employee status.')
+      const message = error instanceof Error ? error.message : 'Could not update employee status.'
+      setStatusError(message)
+      notifyError(message)
     }
   }
 
@@ -165,7 +168,6 @@ export default function EmployeeProfilePage({
         </div>
       </header>
       <div className="hr-data-notice" role="note">This employee profile is loaded from the employee service.</div>
-      {notice && <div className="hr-data-notice" role="status">{notice}</div>}
       {statusError && <div className="hr-form-error" role="alert">{statusError}</div>}
 
       <nav className="employee-profile-tabs" role="tablist" aria-label="Employee profile sections">

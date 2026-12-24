@@ -18,7 +18,8 @@ function LoanDistribution({ data }: { data?: DashboardSummary['loanDistribution'
     { label: 'Group Loan', value: total ? Math.round((counts.group / total) * 100) : 0, tone: 'blue' },
     { label: 'Business Loan', value: total ? Math.round((counts.business / total) * 100) : 0, tone: 'orange' },
   ]
-  const [selectedLoan, setSelectedLoan] = useState<LoanType>(loanDistribution[0])
+  const [selectedLabel, setSelectedLabel] = useState(loanDistribution[0].label)
+  const selectedLoan = loanDistribution.find(loan => loan.label === selectedLabel) ?? loanDistribution[0]
   const chartBackground = loanDistribution.reduce<{ stops: string[]; total: number }>(
     (result, loan) => ({
       stops: [...result.stops, `${loanColors[loan.tone]} ${result.total}% ${result.total + loan.value}%`],
@@ -46,7 +47,7 @@ function LoanDistribution({ data }: { data?: DashboardSummary['loanDistribution'
               className={`loan-legend__item${selectedLoan.label === loan.label ? ' loan-legend__item--selected' : ''}`}
               type="button"
               key={loan.label}
-              onClick={() => setSelectedLoan(loan)}
+              onClick={() => setSelectedLabel(loan.label)}
               aria-pressed={selectedLoan.label === loan.label}
             >
               <i className={`legend-dot legend-dot--${loan.tone}`} />

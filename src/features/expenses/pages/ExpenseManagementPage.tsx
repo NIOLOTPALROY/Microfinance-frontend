@@ -23,6 +23,7 @@ import type {
   ExpenseRecord,
 } from '../types'
 import { formatExpenseMoney } from '../utils/formatExpenseMoney'
+import { notifyError, notifySuccess } from '../../../services/notifications'
 
 const pageSize = 10
 const paymentMethods: ExpensePaymentMethod[] = ['Bank transfer', 'Cheque', 'Cash', 'UPI', 'Card']
@@ -108,7 +109,6 @@ export default function ExpenseManagementPage({ view }: { view: ExpenseManagemen
   const [isSaving, setIsSaving] = useState(false)
   const [error, setError] = useState('')
   const [actionError, setActionError] = useState('')
-  const [toastMessage, setToastMessage] = useState('')
 
   const activeRange = rangeFor(dashboardRange, customFrom, customTo)
   const dateFilters = view === 'dashboard'
@@ -191,12 +191,6 @@ export default function ExpenseManagementPage({ view }: { view: ExpenseManagemen
     return () => controller.abort()
   }, [paymentTarget])
 
-  useEffect(() => {
-    if (!toastMessage) return
-    const timeout = window.setTimeout(() => setToastMessage(''), 4000)
-    return () => window.clearTimeout(timeout)
-  }, [toastMessage])
-
   function resetPage() {
     setPage(1)
   }
@@ -231,10 +225,12 @@ export default function ExpenseManagementPage({ view }: { view: ExpenseManagemen
         await expensesApi.createExpense(input)
         if (view === 'add') navigate('/finance/expenses')
       }
-      setToastMessage(`Expense ${editingExpense ? 'updated' : 'submitted'} for approval.`)
+      notifySuccess(`Expense ${editingExpense ? 'updated' : 'submitted'} for approval.`)
       await loadExpenses()
     } catch (saveError) {
-      setActionError(saveError instanceof Error ? saveError.message : 'Unable to save the expense.')
+      const message = saveError instanceof Error ? saveError.message : 'Unable to save the expense.'
+      setActionError(message)
+      notifyError(message)
     } finally {
       setIsSaving(false)
     }
@@ -248,10 +244,12 @@ export default function ExpenseManagementPage({ view }: { view: ExpenseManagemen
     try {
       await expensesApi.recordExpensePayment(paymentTarget.id, paymentDraft)
       setPaymentTarget(null)
-      setToastMessage('Payment recorded.')
+      notifySuccess('Payment recorded.')
       await loadExpenses()
     } catch (paymentError) {
-      setActionError(paymentError instanceof Error ? paymentError.message : 'Unable to record the payment.')
+      const message = paymentError instanceof Error ? paymentError.message : 'Unable to record the payment.'
+      setActionError(message)
+      notifyError(message)
     } finally {
       setIsSaving(false)
     }
@@ -262,8 +260,11 @@ export default function ExpenseManagementPage({ view }: { view: ExpenseManagemen
     try {
       const { url } = await expensesApi.getReceipt(expense.id)
       setReceiptLink({ expenseId: expense.id, url })
+      notifySuccess('Receipt is ready to open.')
     } catch (receiptError) {
-      setActionError(receiptError instanceof Error ? receiptError.message : 'Unable to open the receipt.')
+      const message = receiptError instanceof Error ? receiptError.message : 'Unable to open the receipt.'
+      setActionError(message)
+      notifyError(message)
     }
   }
 
@@ -445,7 +446,6 @@ export default function ExpenseManagementPage({ view }: { view: ExpenseManagemen
         <ExpenseField label="Payment date" type="date" value={paymentDraft.paymentDate} onChange={value => setPaymentDraft(current => ({ ...current, paymentDate: value }))} required />
         {paymentRecords.length > 0 && <div><strong>Previous payments</strong>{paymentRecords.map(record => <p key={record.id}>{displayDate(record.paymentDate)} · {formatExpenseMoney(record.amount)} · {record.paymentReference}</p>)}</div>}
       </ExpenseDialog>
-      {toastMessage && <div className="expense-toast" role="status"><span>{toastMessage}</span><button type="button" onClick={() => setToastMessage('')} aria-label="Dismiss notification">×</button></div>}
     </ExpensePage>
   )
 }

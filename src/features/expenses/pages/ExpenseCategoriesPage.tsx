@@ -13,6 +13,7 @@ import {
 import { expensesApi, type ExpenseCategoryInput } from '../services/expensesApi'
 import type { ExpenseCategory, ExpenseReportRow } from '../types'
 import { formatExpenseMoney } from '../utils/formatExpenseMoney'
+import { notifyError, notifySuccess } from '../../../services/notifications'
 
 const emptyDraft: ExpenseCategoryInput = {
   name: '',
@@ -37,7 +38,6 @@ export default function ExpenseCategoriesPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
   const [error, setError] = useState('')
-  const [success, setSuccess] = useState('')
 
   const loadData = useCallback(async (signal?: AbortSignal) => {
     setError('')
@@ -127,15 +127,15 @@ export default function ExpenseCategoriesPage() {
       }
       if (editingCategory) {
         await expensesApi.updateCategory(editingCategory.id, input)
-        setSuccess('Category updated.')
+        notifySuccess('Category updated.')
       } else {
         await expensesApi.createCategory(input)
-        setSuccess('Category created.')
+        notifySuccess('Category created.')
       }
       closeDialog()
       await loadData()
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : 'Unable to save the category.')
+      notifyError(saveError instanceof Error ? saveError.message : 'Unable to save the category.')
     } finally {
       setIsSaving(false)
     }
@@ -145,10 +145,10 @@ export default function ExpenseCategoriesPage() {
     setError('')
     try {
       await expensesApi.updateCategory(category.id, { isActive: category.status !== 'Active' })
-      setSuccess(`Category ${category.status === 'Active' ? 'deactivated' : 'activated'}.`)
+      notifySuccess(`Category ${category.status === 'Active' ? 'deactivated' : 'activated'}.`)
       await loadData()
     } catch (toggleError) {
-      setError(toggleError instanceof Error ? toggleError.message : 'Unable to update category status.')
+      notifyError(toggleError instanceof Error ? toggleError.message : 'Unable to update category status.')
     }
   }
 
@@ -164,7 +164,6 @@ export default function ExpenseCategoriesPage() {
       }}><Plus size={16} /> Add category</button>}
     >
       {error && <ExpenseNotice tone="warning">{error} <button type="button" onClick={() => void loadData()}>Retry</button></ExpenseNotice>}
-      {success && <ExpenseNotice>{success}</ExpenseNotice>}
       <ExpenseMetricCards metrics={[
         { label: 'Categories', value: String(categories.length), detail: 'Persisted expense categories', icon: FolderTree },
         { label: 'Active categories', value: String(activeCount), detail: 'Available for expense submission', icon: FolderTree, tone: 'green' },

@@ -47,8 +47,8 @@ const dashboardItemPermissions: Record<string, PermissionRequirement> = {
   },
   'EMI Collection': ['collections.read', 'collections.record'],
   'Collection Dashboard': ['collections.read'],
-  'EMI Payment Entry': ['collections.record'],
-  'Collect / Demand': ['collections.read', 'collections.record'],
+  'EMI Payment Entry': { all: ['collections.record', 'personal_loans.read'] },
+  'Collect / Demand': { all: ['collections.read', 'collections.record', 'personal_loans.read'] },
   'Member Collection History': { all: ['collections.read', 'personal_loans.read'] },
   'Expenses Management': [
     'expenses.read',

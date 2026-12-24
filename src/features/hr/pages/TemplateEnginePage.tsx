@@ -8,6 +8,7 @@ import hrTemplateService, {
 } from '../services/hrTemplateService'
 import HrTemplateEditor from './HrTemplateEditor'
 import '../styles/hr-template-engine.css'
+import { notifyError, notifySuccess } from '../../../services/notifications'
 
 const templateTypes: Array<{ type: HrTemplateType; title: string; description: string }> = [
   { type: 'offer', title: 'Offer letter template', description: 'Used to generate an offer letter for each employee.' },
@@ -32,7 +33,6 @@ export default function TemplateEnginePage() {
   const [templates, setTemplates] = useState<HrTemplateRecord[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
   const [uploadingType, setUploadingType] = useState<HrTemplateType | null>(null)
   const [draft, setDraft] = useState<TemplateDraft | null>(null)
   const [saving, setSaving] = useState(false)
@@ -68,13 +68,14 @@ export default function TemplateEnginePage() {
 
     setUploadingType(type)
     setError('')
-    setNotice('')
     try {
       const key = await hrTemplateService.uploadTemplate(type, file)
       setDraft({ type, key, file })
-      setNotice('PDF uploaded. Place employee fields or add fixed text on the pages, then save.')
+      notifySuccess('PDF uploaded. Place employee fields or add fixed text on the pages, then save.')
     } catch (uploadError) {
-      setError(uploadError instanceof Error ? uploadError.message : 'Could not upload this template.')
+      const message = uploadError instanceof Error ? uploadError.message : 'Could not upload this template.'
+      setError(message)
+      notifyError(message)
     } finally {
       setUploadingType(null)
     }
@@ -84,7 +85,6 @@ export default function TemplateEnginePage() {
     if (!draft) return
     setSaving(true)
     setError('')
-    setNotice('')
     try {
       await hrTemplateService.configureTemplate(
         draft.type,
@@ -98,11 +98,13 @@ export default function TemplateEnginePage() {
       const allConfigured = (['offer', 'joining'] as const).every(templateType =>
         updatedTemplates.some(template => template.type === templateType && template.configured),
       )
-      setNotice(allConfigured
+      notifySuccess(allConfigured
         ? 'Both templates are configured. Employee letters have been generated or refreshed.'
         : 'Template saved. Upload the other template to generate employee letters.')
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : 'Could not save this template.')
+      const message = saveError instanceof Error ? saveError.message : 'Could not save this template.'
+      setError(message)
+      notifyError(message)
     } finally {
       setSaving(false)
     }
@@ -128,7 +130,6 @@ export default function TemplateEnginePage() {
         <span>Uploaded PDFs do not need pre-made form fields. Add employee data fields, fixed text, or blank boxes directly on the PDF. Letters generate after both templates are configured; replacing either template refreshes existing employee letters.</span>
       </div>
       {error && <div className="hr-form-error" role="alert">{error}</div>}
-      {notice && <div className="hr-data-notice" role="status">{notice}</div>}
 
       {draft ? (
         <HrTemplateEditor
@@ -139,7 +140,6 @@ export default function TemplateEnginePage() {
           onCancel={() => {
             if (!saving) {
               setDraft(null)
-              setNotice('')
             }
           }}
         />

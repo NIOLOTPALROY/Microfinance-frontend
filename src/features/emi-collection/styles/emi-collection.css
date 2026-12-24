@@ -356,6 +356,22 @@
 .emi-workspace__table-scroll td.is-paid { color: #277548; font-weight: 750; }
 .emi-workspace__table-scroll td .emi-workspace__late { color: #b4232f; }
 .emi-workspace__transaction { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+.emi-workspace__print {
+  display: inline-flex;
+  min-height: 30px;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 0 9px;
+  border: 1px solid var(--emi-border);
+  border-radius: 7px;
+  background: #fff;
+  color: var(--emi-blue);
+  font: inherit;
+  font-weight: 750;
+  cursor: pointer;
+}
+.emi-workspace__print:hover { background: #e9f3ff; }
 
 .emi-workspace__status { display: inline-flex; min-height: 22px; align-items: center; padding: 0 8px; border-radius: 99px; background: #fff5df; color: #95650d; font-size: 10px; font-weight: 800; }
 .emi-workspace__status.is-overdue { background: #fff0f0; color: #b4232f; }
@@ -497,6 +513,12 @@
 
 .micro-dashboard[data-theme="dark"] .emi-workspace__table-scroll tbody tr:hover td {
   background: #223b55;
+}
+
+.micro-dashboard[data-theme="dark"] .emi-workspace__print {
+  border-color: #3a526f;
+  background: #22364e;
+  color: #8dbbff;
 }
 
 .micro-dashboard[data-theme="dark"] .emi-workspace__pagination,
@@ -1218,6 +1240,43 @@
   opacity: .55;
 }
 
+.emi-payment-entry__receipt-print {
+  padding: 16px;
+  border: 1px solid #dce7f3;
+  border-radius: 10px;
+  background: #fff;
+  color: #274c75;
+}
+
+.emi-payment-entry__receipt-print > header {
+  margin: 0 0 16px;
+  padding: 0 0 12px;
+  border-bottom: 1px solid #dce7f3;
+  background: transparent;
+  color: #274c75;
+}
+
+.emi-payment-entry__receipt-print > header span {
+  color: #118f84;
+}
+
+.emi-payment-entry__receipt-print > header h3 {
+  color: #17385f;
+  font-size: 20px;
+}
+
+.emi-payment-entry__receipt-print > header p {
+  margin: 5px 0 0;
+  color: #647d98;
+  font-size: 12px;
+}
+
+.emi-payment-entry__receipt-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 @media (max-width: 900px) {
   .emi-payment-entry__summary-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1373,6 +1432,26 @@
   background: linear-gradient(112deg, #102d58, #164b78 58%, #12645c);
 }
 
+.micro-dashboard[data-theme="dark"] .emi-payment-entry__receipt-print {
+  border-color: #3a526f;
+  background: #1b2b40;
+  color: #dce8f8;
+}
+
+.micro-dashboard[data-theme="dark"] .emi-payment-entry__receipt-print > header {
+  border-color: #3a526f;
+  background: transparent;
+  color: #dce8f8;
+}
+
+.micro-dashboard[data-theme="dark"] .emi-payment-entry__receipt-print > header h3 {
+  color: #e0eafa;
+}
+
+.micro-dashboard[data-theme="dark"] .emi-payment-entry__receipt-print > header p {
+  color: #a4b7ce;
+}
+
 .micro-dashboard[data-theme="dark"] .emi-payment-entry__dialog footer button:last-child {
   background: linear-gradient(110deg, #246aa9, #147e73);
 }
@@ -1420,7 +1499,8 @@
 }
 
 .emi-workspace__secondary,
-.emi-workspace__collect {
+.emi-workspace__collect,
+.emi-workspace__print {
   font-size: 12px;
 }
 
@@ -1555,5 +1635,48 @@
   body.emi-payment-printing .emi-payment-entry__table-scroll th,
   body.emi-payment-printing .emi-payment-entry__table-scroll td {
     border: 1px solid #aab6c4;
+  }
+
+  body.emi-payment-receipt-printing * {
+    visibility: hidden !important;
+  }
+
+  body.emi-payment-receipt-printing .emi-payment-entry__receipt-print,
+  body.emi-payment-receipt-printing .emi-payment-entry__receipt-print * {
+    visibility: visible !important;
+  }
+
+  body.emi-payment-receipt-printing .emi-payment-entry__receipt-print {
+    position: fixed !important;
+    inset: 0 auto auto 0;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: #fff !important;
+    color: #111 !important;
+    box-shadow: none;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  body.emi-payment-receipt-printing .emi-payment-entry__receipt-print > header {
+    margin: 0 0 14px;
+    padding: 0 0 10px;
+    border-color: #aaa;
+    background: #fff !important;
+    color: #111 !important;
+  }
+
+  body.emi-payment-receipt-printing .emi-payment-entry__receipt-print > header span,
+  body.emi-payment-receipt-printing .emi-payment-entry__receipt-print > header h3,
+  body.emi-payment-receipt-printing .emi-payment-entry__receipt-print > header p,
+  body.emi-payment-receipt-printing .emi-payment-entry__receipt-print dt,
+  body.emi-payment-receipt-printing .emi-payment-entry__receipt-print dd {
+    color: #111 !important;
+  }
+
+  body.emi-payment-receipt-printing .emi-payment-entry__receipt-print dl > div {
+    border-color: #aaa;
   }
 }

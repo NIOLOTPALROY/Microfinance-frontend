@@ -29,6 +29,7 @@ import hrWorkflowService, {
 } from '../services/hrWorkflowService'
 import type { HrWorkflowPageName } from '../data/hrWorkflowPages'
 import '../styles/hr-workflows.css'
+import { notifyError, notifySuccess } from '../../../services/notifications'
 
 const salaryViewPermission = 'hr.salary_records.read'
 type Props = {
@@ -199,7 +200,6 @@ export default function HrWorkflowPage({ activePage, employees, branches: branch
   const [reloadToken, setReloadToken] = useState(0)
   const [saving, setSaving] = useState(false)
   const [loadError, setLoadError] = useState<{ key: string; message: string } | null>(null)
-  const [notice, setNotice] = useState('')
   const [previewLetter, setPreviewLetter] = useState<LetterPreview | null>(null)
   const [previewSlip, setPreviewSlip] = useState<SalarySlip | null>(null)
   const [offers, setOffers] = useState<OfferLetterRecord[]>([])
@@ -298,16 +298,14 @@ export default function HrWorkflowPage({ activePage, employees, branches: branch
 
   async function perform(action: () => Promise<void>, successMessage: string) {
     setSaving(true)
-    setNotice('')
     try {
       await action()
       setLoadError(null)
-      setNotice(successMessage)
+      notifySuccess(successMessage)
     } catch (requestError) {
-      setLoadError({
-        key: loadKey,
-        message: requestError instanceof Error ? requestError.message : 'The HR request could not be completed.',
-      })
+      const message = requestError instanceof Error ? requestError.message : 'The HR request could not be completed.'
+      setLoadError({ key: loadKey, message })
+      notifyError(message)
     } finally {
       setSaving(false)
     }
@@ -379,7 +377,6 @@ export default function HrWorkflowPage({ activePage, employees, branches: branch
       <header className="hr-page-header"><div><p>PEOPLE OPERATIONS</p><h1>{activePage}</h1><span>{descriptions[activePage]}</span></div><span className="hr-page-header__tag"><span className="hr-demo-dot" /> LIVE HR DATA</span></header>
       {error && <div className="hr-form-error" role="alert">{error} <button type="button" className="hr-secondary-button" onClick={() => setReloadToken(token => token + 1)}>Retry</button></div>}
       {branchError && activePage === 'Offer Letters' && <div className="hr-form-error" role="alert">{branchError}</div>}
-      {notice && <div className="hr-data-notice hr-workflow-feedback" role="status">{notice}</div>}
       {loading && <div className="hr-data-notice" role="status">Loading {activePage.toLowerCase()}…</div>}
       {!loading && !error && <>
         {activePage === 'Offer Letters' && <>

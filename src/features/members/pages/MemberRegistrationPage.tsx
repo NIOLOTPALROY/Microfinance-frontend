@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent, type HTMLInputTypeAttribute, type 
 import { ArrowLeft, FileText, Users } from 'lucide-react'
 import memberService, { type MemberBranch, type MemberRegistrationAgent } from '../services/memberService'
 import type { MemberRecord } from '../types'
+import { notifyError, notifySuccess } from '../../../services/notifications'
 import '../styles/member-registration.css'
 
 type ExistingMemberFile = {
@@ -51,6 +52,19 @@ type DocumentUploadConfig = {
   label: string
   name: string
   accept?: string
+}
+
+function isValidDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const [year, month, day] = value.split('-').map(Number)
+  const date = new Date(Date.UTC(year, month - 1, day))
+  return date.getUTCFullYear() === year
+    && date.getUTCMonth() === month - 1
+    && date.getUTCDate() === day
+}
+
+function isFutureDate(value: string): boolean {
+  return value > new Date().toISOString().slice(0, 10)
 }
 
 function DocumentUpload({
@@ -268,7 +282,6 @@ function MemberRegistrationPage({
     ?? (!initialMember && currentUserIsEmployee ? currentUserId : '')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
-  const [submitSuccess, setSubmitSuccess] = useState<string | null>(null)
   const [existingFiles, setExistingFiles] = useState<ExistingMemberFile[]>([])
   const [existingFilesLoading, setExistingFilesLoading] = useState(Boolean(initialMember))
   const [selectedBranchId, setSelectedBranchId] = useState(initialMember?.branchId ?? '')
@@ -349,8 +362,16 @@ function MemberRegistrationPage({
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setSubmitError(null)
-    setSubmitSuccess(null)
     const formData = new FormData(event.currentTarget)
+    const dateOfBirth = String(formData.get('dateOfBirth') ?? '')
+    if (!isValidDate(dateOfBirth)) {
+      setSubmitError('Enter a valid date of birth.')
+      return
+    }
+    if (isFutureDate(dateOfBirth)) {
+      setSubmitError('Birth dates cannot be in the future.')
+      return
+    }
     const memberPassword = String(formData.get('memberPassword') ?? '')
     const passwordConfirmation = String(formData.get('confirmMemberPassword') ?? '')
     if ((!initialMember || memberPassword) && (memberPassword.length < 4 || memberPassword.length > 8)) {
@@ -364,9 +385,9 @@ function MemberRegistrationPage({
     setIsSubmitting(true)
     try {
       await onSave(formData)
-      setSubmitSuccess(initialMember
+      notifySuccess(initialMember
         ? 'Member profile updated.'
-        : 'Member registered successfully. The form is now clear for the next registration.')
+        : 'Member registration completed successfully.')
       if (!initialMember) {
         setSelectedBranchId('')
         setSelectedRegistrationAgentId(initialRegistrationAgentId)
@@ -374,7 +395,7 @@ function MemberRegistrationPage({
         setFormResetVersion((version) => version + 1)
       }
     } catch (error) {
-      setSubmitError(error instanceof Error ? error.message : 'Could not save this member.')
+      notifyError(error instanceof Error ? error.message : 'Could not save this member.')
     } finally {
       setIsSubmitting(false)
     }
@@ -563,7 +584,6 @@ function MemberRegistrationPage({
           </div>
         </section>
 
-        {submitSuccess && <p className="member-registration__success" role="status">{submitSuccess}</p>}
         {submitError && <p className="member-registration__error" role="alert">{submitError}</p>}
 
         <div className="member-registration__actions">

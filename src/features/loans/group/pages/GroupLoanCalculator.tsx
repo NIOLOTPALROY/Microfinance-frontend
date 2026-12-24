@@ -21,8 +21,6 @@ export default function GroupLoanCalculator() {
 
   useEffect(() => {
     const controller = new AbortController()
-    setLoading(true)
-    setLoadError(null)
     groupLoanService.listGroups(controller.signal)
       .then(loaded => {
         if (controller.signal.aborted) return

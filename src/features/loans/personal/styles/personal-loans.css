@@ -951,18 +951,6 @@
   min-width: 0;
 }
 
-.loan-ledger-demo-notice {
-  margin: 0 0 16px;
-  padding: 11px 14px;
-  border: 1px solid #f1d8a8;
-  border-left: 4px solid #e6a23c;
-  border-radius: 10px;
-  background: linear-gradient(110deg, #fff8e9, #fffdf7);
-  color: #765b2b;
-  font-size: 12px;
-  line-height: 1.55;
-}
-
 .loan-ledger-summary {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -1283,12 +1271,6 @@
   .loan-ledger-summary {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-}
-
-.micro-dashboard[data-theme="dark"] .loan-ledger-demo-notice {
-  border-color: #70562c;
-  background: linear-gradient(110deg, #332b20, #28271f);
-  color: #e8c77d;
 }
 
 .micro-dashboard[data-theme="dark"] .loan-ledger-summary article {
@@ -5703,14 +5685,6 @@
 .loan-quick-apply {
   grid-column: 1 / -1;
   min-height: 42px;
-}
-
-.loan-quick-demo-note {
-  grid-column: 1 / -1;
-  margin: -6px 0 0;
-  color: #69778a;
-  font-size: 11px;
-  text-align: center;
 }
 
 .loan-quick-calculation {

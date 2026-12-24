@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Banknote, Clock3, Download, HandCoins, Search, TrendingUp, Users } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { LoanPageHeader } from '../components/LoanPageHeader'
@@ -23,20 +23,23 @@ export default function LoanLedger() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
+  const latestDebouncedQuery = useRef(debouncedQuery)
 
   useEffect(() => {
-    const timeout = window.setTimeout(() => setDebouncedQuery(query.trim()), 350)
+    const timeout = window.setTimeout(() => {
+      const nextQuery = query.trim()
+      if (nextQuery === latestDebouncedQuery.current) return
+      latestDebouncedQuery.current = nextQuery
+      setPage(1)
+      setLoading(true)
+      setError(null)
+      setDebouncedQuery(nextQuery)
+    }, 350)
     return () => window.clearTimeout(timeout)
   }, [query])
 
   useEffect(() => {
-    setPage(1)
-  }, [debouncedQuery])
-
-  useEffect(() => {
     const controller = new AbortController()
-    setLoading(true)
-    setError(null)
     personalLoanAccountService.listPage({
       search: debouncedQuery || undefined,
       page,
@@ -194,8 +197,8 @@ export default function LoanLedger() {
         <nav className="loan-member-list-pagination" aria-label="Loan ledger pages">
           <span>Page {page} of {Math.max(1, Math.ceil(total / pageSize))}</span>
           <div>
-            <button type="button" disabled={loading || page <= 1} onClick={() => setPage(current => current - 1)}>Previous</button>
-            <button type="button" disabled={loading || page >= Math.ceil(total / pageSize)} onClick={() => setPage(current => current + 1)}>Next</button>
+            <button type="button" disabled={loading || page <= 1} onClick={() => { setLoading(true); setError(null); setPage(current => current - 1) }}>Previous</button>
+            <button type="button" disabled={loading || page >= Math.ceil(total / pageSize)} onClick={() => { setLoading(true); setError(null); setPage(current => current + 1) }}>Next</button>
           </div>
         </nav>
       </section>

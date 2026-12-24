@@ -13,6 +13,7 @@ import { formatLoanCurrency } from "../../personal/utils/loanFormatting";
 import personalLoanApplicationService, {
   type ApplicationListFilters,
 } from "../services/personalLoanApplicationService";
+import { notifyError, notifySuccess } from "../../../../services/notifications";
 import type {
   GroupLoanApplication,
   LoanApplication,
@@ -34,7 +35,7 @@ const views: Array<{ key: ViewKey; label: string }> = [
 
 type Props = {
   activeView: string;
-  onEditApplication: (application: PersonalLoanApplication) => void;
+  onEditApplication: (application: LoanApplication) => void;
   onViewChange: (view: string) => void;
 };
 
@@ -131,9 +132,6 @@ export default function LoanApplicationsModule({
   const [selected, setSelected] = useState<LoanApplication | null>(null);
   const [workflowError, setWorkflowError] = useState<string | null>(null);
   const [workflowPending, setWorkflowPending] = useState(false);
-  const [disbursedAccounts, setDisbursedAccounts] = useState<
-    Record<string, string>
-  >({});
   const [proofState, setProofState] = useState<ProofLoadState | null>(null);
   const [detailLoadingId, setDetailLoadingId] = useState<string | null>(null);
   const [detailLoadError, setDetailLoadError] = useState<string | null>(null);
@@ -277,13 +275,12 @@ export default function LoanApplicationsModule({
           setProofState,
         );
       }
+      notifySuccess(action);
       void queryClient.invalidateQueries({ queryKey: ["loan-applications"] });
     } catch (error) {
-      setWorkflowError(
-        error instanceof Error
-          ? error.message
-          : "Could not update this application.",
-      );
+      const message = error instanceof Error ? error.message : "Could not update this application.";
+      setWorkflowError(message);
+      notifyError(message);
     } finally {
       setWorkflowPending(false);
     }
@@ -303,17 +300,14 @@ export default function LoanApplicationsModule({
         application.id,
       );
       setSelected(null);
-      setDisbursedAccounts((current) => ({
-        ...current,
-        [application.id]: accountNo,
-      }));
+      notifySuccess(`Loan disbursed and account ${accountNo} created successfully.`);
       await queryClient.invalidateQueries({ queryKey: ["loan-applications"] });
     } catch (error) {
-      setWorkflowError(
-        error instanceof Error
-          ? error.message
-          : "Could not approve this loan for disbursement.",
-      );
+      const message = error instanceof Error
+        ? error.message
+        : "Could not approve this loan for disbursement.";
+      setWorkflowError(message);
+      notifyError(message);
     } finally {
       setWorkflowPending(false);
     }
@@ -331,13 +325,14 @@ export default function LoanApplicationsModule({
         note,
       );
       setSelected(updated);
+      notifySuccess("Disbursement rejected.");
       await queryClient.invalidateQueries({ queryKey: ["loan-applications"] });
     } catch (error) {
-      setWorkflowError(
-        error instanceof Error
-          ? error.message
-          : "Could not reject this disbursement.",
-      );
+      const message = error instanceof Error
+        ? error.message
+        : "Could not reject this disbursement.";
+      setWorkflowError(message);
+      notifyError(message);
     } finally {
       setWorkflowPending(false);
     }
@@ -506,9 +501,6 @@ export default function LoanApplicationsModule({
           onEditApplication={onEditApplication}
           workflowError={workflowError}
           workflowPending={workflowPending}
-          disbursedAccountNo={
-            selected ? (disbursedAccounts[selected.id] ?? null) : null
-          }
         />
       )}
     </div>
@@ -650,7 +642,6 @@ function ApplicationDetails({
   onEditApplication,
   workflowError,
   workflowPending,
-  disbursedAccountNo,
 }: {
   application: LoanApplication;
   showDisbursementProof: boolean;
@@ -667,10 +658,9 @@ function ApplicationDetails({
     application: PersonalLoanApplication,
     note: string,
   ) => Promise<void>;
-  onEditApplication: (application: PersonalLoanApplication) => void;
+  onEditApplication: (application: LoanApplication) => void;
   workflowError: string | null;
   workflowPending: boolean;
-  disbursedAccountNo: string | null;
 }) {
   const isPersonal = application.loanType === "Personal";
   const canDecidePersonalApplication =
@@ -964,11 +954,16 @@ function ApplicationDetails({
                 </button>
               </div>
             )}
-            {isPersonal && application.status === "Disbursed" && (
-              <p className="loan-detail-success" role="status">
-                Loan disbursed and account created successfully
-                {disbursedAccountNo ? ` (${disbursedAccountNo})` : ""}.
-              </p>
+            {!isPersonal && application.status === "Draft" && (
+              <div className="loan-workflow-actions">
+                <button
+                  type="button"
+                  className="loan-primary"
+                  onClick={() => onEditApplication(application)}
+                >
+                  Edit draft
+                </button>
+              </div>
             )}
             {isPersonal &&
               (application.status === "Disbursed" ||

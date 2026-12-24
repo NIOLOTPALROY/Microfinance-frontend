@@ -13,6 +13,7 @@ import {
 import { expensesApi, type RecurringExpenseInput } from '../services/expensesApi'
 import type { ExpenseOptions, ExpensePaymentMethod, RecurringExpense } from '../types'
 import { formatExpenseMoney } from '../utils/formatExpenseMoney'
+import { notifyError, notifySuccess } from '../../../services/notifications'
 
 const emptyDraft: RecurringExpenseInput = {
   title: '',
@@ -46,7 +47,6 @@ export default function RecurringExpensesPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
   const [error, setError] = useState('')
-  const [success, setSuccess] = useState('')
 
   const loadData = useCallback(async (signal?: AbortSignal) => {
     setError('')
@@ -124,10 +124,10 @@ export default function RecurringExpensesPage() {
       await expensesApi.createRecurringExpense(payload)
       setIsAdding(false)
       setDraft(emptyDraft)
-      setSuccess('Recurring schedule saved.')
+      notifySuccess('Recurring schedule saved.')
       await loadData()
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : 'Unable to save the recurring schedule.')
+      notifyError(saveError instanceof Error ? saveError.message : 'Unable to save the recurring schedule.')
     } finally {
       setIsSaving(false)
     }
@@ -137,10 +137,10 @@ export default function RecurringExpensesPage() {
     setError('')
     try {
       const created = await expensesApi.generateRecurringDraft(expense.id)
-      setSuccess(`${created.id} created as a Pending draft for review.`)
+      notifySuccess(`${created.id} created as a Pending draft for review.`)
       await loadData()
     } catch (generateError) {
-      setError(generateError instanceof Error ? generateError.message : 'Unable to generate a draft.')
+      notifyError(generateError instanceof Error ? generateError.message : 'Unable to generate a draft.')
     }
   }
 
@@ -148,10 +148,10 @@ export default function RecurringExpensesPage() {
     setError('')
     try {
       await expensesApi.updateRecurringExpense(expense.id, expense.status === 'Active' ? 'Paused' : 'Active')
-      setSuccess(`Schedule ${expense.status === 'Active' ? 'paused' : 'resumed'}.`)
+      notifySuccess(`Schedule ${expense.status === 'Active' ? 'paused' : 'resumed'}.`)
       await loadData()
     } catch (updateError) {
-      setError(updateError instanceof Error ? updateError.message : 'Unable to update the schedule.')
+      notifyError(updateError instanceof Error ? updateError.message : 'Unable to update the schedule.')
     }
   }
 
@@ -169,7 +169,6 @@ export default function RecurringExpensesPage() {
       }}><Plus size={16} /> Add recurring expense</button>}
     >
       {error && <ExpenseNotice tone="warning">{error} <button type="button" onClick={() => void loadData()}>Retry</button></ExpenseNotice>}
-      {success && <ExpenseNotice>{success}</ExpenseNotice>}
       <ExpenseMetricCards metrics={[
         { label: 'Recurring templates', value: String(recurringExpenses.length), detail: 'Persisted schedules', icon: CalendarClock },
         { label: 'Active templates', value: String(activeRecurring.length), detail: 'Schedules enabled', icon: CalendarClock, tone: 'green' },

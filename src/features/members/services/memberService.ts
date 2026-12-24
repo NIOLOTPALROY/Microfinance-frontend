@@ -58,36 +58,12 @@ type MemberApiRecord = {
   registered_by_employee_number?: string | null
   branch_id?: string
   branch_name?: string
-  village_town?: string | null
-  post_office?: string | null
-  police_station?: string | null
-  gram_panchayat_municipality?: string | null
-  district?: string | null
-  state?: string | null
-  pin_code?: string | null
-  residence_type?: string | null
-  years_at_current_address?: number | string | null
   present_address?: string | null
   identity_proof_type?: string | null
   identity_proof_number_masked?: string | null
-  nrlm_id_masked?: string | null
   pan_masked?: string | null
-  voter_id_masked?: string | null
   kyc_document_references?: string[]
-  signature_reference?: string | null
-  address_proof_file_reference?: string | null
   id_proof_reference?: string | null
-  nominee_full_name?: string | null
-  nominee_mobile_number?: string | null
-  nominee_address?: string | null
-  account_holder_name?: string | null
-  bank_name?: string | null
-  bank_account_number_masked?: string | null
-  ifsc_code?: string | null
-  bank_account_type?: string | null
-  bank_document_reference?: string | null
-  bank_verification_status?: string | null
-  internal_remarks?: string | null
 }
 
 type MemberPayload = {
@@ -106,40 +82,15 @@ type MemberPayload = {
   member_status?: string
   registered_by_employee_id?: string | null
   branch_id?: string
-  village_town?: string | null
-  post_office?: string | null
-  police_station?: string | null
-  gram_panchayat_municipality?: string | null
-  district?: string | null
-  state?: string | null
-  pin_code?: string | null
-  residence_type?: string | null
-  years_at_current_address?: number | null
   present_address?: string | null
   identity_proof_type?: string | null
-  identity_proof_number?: string
-  nrlm_id?: string
+  identity_proof_number?: string | null
   pan?: string
-  voter_id?: string
-  address_proof_type?: string | null
-  address_proof_reference?: string | null
-  signature_reference?: string | null
-  address_proof_file_reference?: string | null
   id_proof_reference?: string | null
   kyc_document_references?: string[]
-  nominee_full_name?: string | null
-  nominee_mobile_number?: string | null
-  nominee_address?: string | null
-  account_holder_name?: string | null
-  bank_name?: string | null
-  bank_account_number?: string
-  ifsc_code?: string | null
-  bank_account_type?: string | null
-  bank_document_reference?: string | null
-  bank_verification_status?: string
+  kyc_status?: string
   initial_password?: string
   new_password?: string
-  internal_remarks?: string | null
 }
 
 type MemberFileUploadResponse = {
@@ -208,36 +159,12 @@ function mapMember(member: MemberApiRecord): MemberRecord {
     registeredByEmployeeName: member.registered_by_employee_name ?? '',
     registeredByEmployeeNumber: member.registered_by_employee_number ?? '',
     status: status.replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase()),
-    villageTown: member.village_town ?? '',
-    postOffice: member.post_office ?? '',
-    policeStation: member.police_station ?? '',
-    localBody: member.gram_panchayat_municipality ?? '',
-    district: member.district ?? '',
-    state: member.state ?? '',
-    pinCode: member.pin_code ?? '',
-    residenceType: member.residence_type ?? '',
-    yearsAtAddress: member.years_at_current_address?.toString() ?? '',
     presentAddress: member.present_address ?? '',
     identityProofType: member.identity_proof_type ?? '',
     identityProofNumberMasked: member.identity_proof_number_masked ?? '',
-    nrlmIdMasked: member.nrlm_id_masked ?? '',
     panMasked: member.pan_masked ?? '',
-    voterIdMasked: member.voter_id_masked ?? '',
     kycDocumentReferences: [...new Set(member.kyc_document_references ?? [])],
-    signatureReference: member.signature_reference ?? null,
-    addressProofFileReference: member.address_proof_file_reference ?? null,
     idProofReference: member.id_proof_reference ?? null,
-    nomineeName: member.nominee_full_name ?? '',
-    nomineeMobile: member.nominee_mobile_number ?? '',
-    nomineeAddress: member.nominee_address ?? '',
-    accountHolder: member.account_holder_name ?? '',
-    bankName: member.bank_name ?? '',
-    bankAccountNumberMasked: member.bank_account_number_masked ?? '',
-    ifscCode: member.ifsc_code ?? '',
-    accountType: member.bank_account_type ?? '',
-    bankDocumentReference: member.bank_document_reference ?? '',
-    bankVerification: member.bank_verification_status ?? '',
-    internalRemarks: member.internal_remarks ?? '',
   }
 }
 
@@ -289,45 +216,9 @@ async function buildPayload(
     marital_status: optionalValue(formData, 'maritalStatus'),
     alternate_mobile_number: optionalValue(formData, 'alternateMobile'),
     email: optionalValue(formData, 'email'),
-    village_town: optionalValue(formData, 'villageTown'),
-    post_office: optionalValue(formData, 'postOffice'),
-    police_station: optionalValue(formData, 'policeStation'),
-    gram_panchayat_municipality: optionalValue(formData, 'localBody'),
-    district: optionalValue(formData, 'district'),
-    state: optionalValue(formData, 'state'),
-    pin_code: optionalValue(formData, 'pinCode'),
-    residence_type: optionalValue(formData, 'residenceType'),
     present_address: optionalValue(formData, 'presentAddress'),
-    nominee_full_name: optionalValue(formData, 'nomineeName'),
-    nominee_mobile_number: optionalValue(formData, 'nomineeMobile'),
-    nominee_address: optionalValue(formData, 'nomineeAddress'),
-    account_holder_name: optionalValue(formData, 'accountHolder'),
-    bank_name: optionalValue(formData, 'bankName'),
-    ifsc_code: optionalValue(formData, 'ifscCode'),
-    bank_account_type: optionalValue(formData, 'accountType'),
-    internal_remarks: optionalValue(formData, 'internalRemarks'),
   }
-  const fieldsNotShownInRegistrationForm = [
-    ['villageTown', 'village_town'],
-    ['postOffice', 'post_office'],
-    ['policeStation', 'police_station'],
-    ['localBody', 'gram_panchayat_municipality'],
-    ['district', 'district'],
-    ['state', 'state'],
-    ['pinCode', 'pin_code'],
-    ['residenceType', 'residence_type'],
-    ['nomineeName', 'nominee_full_name'],
-    ['nomineeMobile', 'nominee_mobile_number'],
-    ['nomineeAddress', 'nominee_address'],
-    ['accountHolder', 'account_holder_name'],
-    ['bankName', 'bank_name'],
-    ['ifscCode', 'ifsc_code'],
-    ['accountType', 'bank_account_type'],
-    ['internalRemarks', 'internal_remarks'],
-  ] as const
-  for (const [formField, payloadField] of fieldsNotShownInRegistrationForm) {
-    if (existingMember && !formData.has(formField)) delete payload[payloadField]
-  }
+
   const memberPassword = getValue(formData, 'memberPassword')
   if (memberPassword) {
     if (existingMember) payload.new_password = memberPassword
@@ -341,11 +232,6 @@ async function buildPayload(
     payload.registered_by_employee_id = registeredByEmployeeId || null
   }
 
-  if (formData.has('yearsAtAddress') || !existingMember) {
-    const yearsAtAddress = getValue(formData, 'yearsAtAddress')
-    payload.years_at_current_address = yearsAtAddress ? Number(yearsAtAddress) : null
-  }
-
   const branchId = getValue(formData, 'registrationBranch')
   if (branchId && branchId !== existingMember?.branchId) {
     payload.branch_id = branchId
@@ -354,58 +240,32 @@ async function buildPayload(
   if (!existingMember) {
     payload.registration_status = 'draft'
     payload.member_status = 'draft'
-    payload.bank_verification_status = getValue(formData, 'bankVerification') || 'pending'
-  } else {
-    const bankVerification = getValue(formData, 'bankVerification')
-    if (bankVerification) payload.bank_verification_status = bankVerification
   }
 
   const aadhaarNumber = getValue(formData, 'aadhaarNumber')
-  const nrlmId = getValue(formData, 'nrlmId')
   const pan = getValue(formData, 'panNumber')
-  const voterId = getValue(formData, 'voterId')
   if (aadhaarNumber) {
     payload.identity_proof_type = 'aadhaar'
     payload.identity_proof_number = aadhaarNumber
-  } else if (pan || voterId) {
-    payload.identity_proof_type = pan ? 'pan' : 'voter_id'
+  } else if (pan) {
+    payload.identity_proof_type = 'pan'
   } else if (!existingMember) {
     payload.identity_proof_type = null
   }
-  if (nrlmId) payload.nrlm_id = nrlmId
   if (pan) payload.pan = pan
-  if (voterId) payload.voter_id = voterId
-  if (!existingMember) {
-    if (!nrlmId) payload.nrlm_id = ''
-    if (!pan) payload.pan = ''
-    if (!voterId) payload.voter_id = ''
-    if (!aadhaarNumber) payload.identity_proof_number = ''
-  }
 
   const files = [
     { field: 'photograph', category: 'image' as const, target: 'photograph_reference' as const },
-    { field: 'signature', category: 'document' as const, target: 'signature_reference' as const },
-    { field: 'addressProof', category: 'document' as const, target: 'address_proof_file_reference' as const },
     { field: 'idProof', category: 'document' as const, target: 'id_proof_reference' as const },
-    { field: 'bankDocument', category: 'document' as const, target: 'bank_document_reference' as const },
   ]
   type FileTarget = typeof files[number]['target']
   const previousReference = (target: FileTarget): string | undefined => {
     if (!existingMember) return undefined
-    switch (target) {
-      case 'photograph_reference':
-        return existingMember.photographReference ?? undefined
-      case 'signature_reference':
-        return existingMember.signatureReference ?? undefined
-      case 'address_proof_file_reference':
-        return existingMember.addressProofFileReference ?? undefined
-      case 'id_proof_reference':
-        return existingMember.idProofReference ?? undefined
-      case 'bank_document_reference':
-        return existingMember.bankDocumentReference || undefined
-    }
+    return target === 'photograph_reference'
+      ? existingMember.photographReference ?? undefined
+      : existingMember.idProofReference ?? undefined
   }
-  const replacedLegacyReferences = new Set<string>()
+  const replacedKycReferences = new Set<string>()
   const uploadedKycDocumentReferences: string[] = []
   for (const fileConfig of files) {
     const file = getFile(formData, fileConfig.field)
@@ -413,19 +273,11 @@ async function buildPayload(
 
     const previousKey = previousReference(fileConfig.target)
     if (previousKey && existingMember?.kycDocumentReferences?.includes(previousKey)) {
-      replacedLegacyReferences.add(previousKey)
+      replacedKycReferences.add(previousKey)
     }
 
     const key = await uploadMemberFile(file, fileConfig.category)
-    if (fileConfig.target === 'photograph_reference') {
-      payload.photograph_reference = key
-    } else if (fileConfig.target === 'address_proof_file_reference') {
-      payload.address_proof_type = 'supporting_document'
-      payload.address_proof_file_reference = key
-      payload.address_proof_reference = key
-    } else {
-      payload[fileConfig.target] = key
-    }
+    payload[fileConfig.target] = key
   }
   for (const field of ['panCard', 'aadhaarCard']) {
     const file = getFile(formData, field)
@@ -447,34 +299,15 @@ async function buildPayload(
       const previousKey = previousReference(target)
       if (!previousKey) continue
       if (existingMember.kycDocumentReferences?.includes(previousKey)) {
-        replacedLegacyReferences.add(previousKey)
+        replacedKycReferences.add(previousKey)
       }
-
-      switch (target) {
-        case 'photograph_reference':
-          payload.photograph_reference = null
-          break
-        case 'signature_reference':
-          payload.signature_reference = null
-          break
-        case 'address_proof_file_reference':
-          payload.address_proof_file_reference = null
-          payload.address_proof_reference = null
-          payload.address_proof_type = null
-          break
-        case 'id_proof_reference':
-          payload.id_proof_reference = null
-          break
-        case 'bank_document_reference':
-          payload.bank_document_reference = null
-          break
-      }
+      payload[target] = null
     }
   }
 
   if (existingMember) {
     const removedLegacyFiles = new Set([
-      ...replacedLegacyReferences,
+      ...replacedKycReferences,
       ...formData
         .getAll('removeKycDocument')
         .filter((value): value is string => typeof value === 'string'),
@@ -487,10 +320,6 @@ async function buildPayload(
   } else if (uploadedKycDocumentReferences.length) {
     payload.kyc_document_references = uploadedKycDocumentReferences
   }
-
-  const bankAccountNumber = getValue(formData, 'accountNumber')
-  if (bankAccountNumber) payload.bank_account_number = bankAccountNumber
-  else if (!existingMember) payload.bank_account_number = ''
 
   return payload
 }
