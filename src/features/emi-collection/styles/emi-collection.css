@@ -630,6 +630,12 @@
   text-align: left;
 }
 
+.emi-payment-entry__selected-member {
+  margin: 5px 0 0;
+  color: #748aa3;
+  font-size: 11px;
+}
+
 .emi-payment-entry__section-heading > small {
   color: #748aa3;
   font-size: 11px;
@@ -685,6 +691,10 @@
   border-radius: 10px;
 }
 
+.emi-payment-entry__results[aria-label="Active loan accounts"] {
+  max-height: 600px;
+}
+
 .emi-payment-entry__results > button {
   display: grid;
   width: 100%;
@@ -731,8 +741,33 @@
   white-space: nowrap;
 }
 
-.emi-payment-entry__account-status,
-.emi-payment-entry__installment-status {
+.emi-payment-entry__pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  color: #748aa3;
+  font-size: 11px;
+}
+
+.emi-payment-entry__pagination button {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid #d7e3f1;
+  border-radius: 7px;
+  background: #fff;
+  color: #344f6d;
+  font: inherit;
+  cursor: pointer;
+}
+
+.emi-payment-entry__pagination button:disabled {
+  cursor: not-allowed;
+  opacity: .5;
+}
+
+.emi-payment-entry__account-status {
   display: inline-flex;
   width: max-content;
   min-height: 23px;
@@ -746,15 +781,27 @@
   white-space: nowrap;
 }
 
-.emi-payment-entry__account-status.is-active,
-.emi-payment-entry__installment-status.is-paid {
+.emi-payment-entry__account-status.is-active {
   background: #e8f6ee;
   color: #287849;
 }
 
-.emi-payment-entry__installment-status.is-overdue {
-  background: #fff0f0;
-  color: #b4232f;
+.emi-payment-entry__account-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.emi-payment-entry__back-button {
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid #d7e3f1;
+  border-radius: 7px;
+  background: #fff;
+  color: #344f6d;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
 }
 
 .emi-payment-entry__hint,
@@ -809,6 +856,94 @@
 
 .emi-payment-entry__payment-card {
   border-top: 3px solid #118f84;
+}
+
+.emi-payment-entry__payment-form-section,
+.emi-payment-entry__payment-history {
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid #e2eaf3;
+}
+
+.emi-payment-entry__ledger-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.emi-payment-entry__ledger-heading > div > span {
+  color: #118f84;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .12em;
+}
+
+.emi-payment-entry__ledger-heading h4 {
+  margin: 4px 0 0;
+  color: #1d3d69;
+  font-size: 15px;
+}
+
+.emi-payment-entry__print-button {
+  display: inline-flex;
+  min-height: 35px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 12px;
+  border: 1px solid #d7e3f1;
+  border-radius: 8px;
+  background: #fff;
+  color: #216bc0;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.emi-payment-entry__print-button:hover {
+  border-color: #9cc9d7;
+  background: #f2f8ff;
+}
+
+.emi-payment-entry__print-member {
+  margin-bottom: 14px;
+  color: #1d3d69;
+}
+
+.emi-payment-entry__print-member h3 {
+  margin: 0 0 8px;
+  font-size: 18px;
+}
+
+.emi-payment-entry__print-member p {
+  margin: 3px 0;
+  font-size: 12px;
+}
+
+.emi-payment-entry__history-table-block + .emi-payment-entry__history-table-block {
+  margin-top: 18px;
+}
+
+.emi-payment-entry__history-table-block h5 {
+  margin: 0 0 8px;
+  color: #1d3d69;
+  font-size: 13px;
+}
+
+.emi-payment-entry__table-scroll .emi-payment-entry__ledger-table th {
+  background: #126df2;
+  text-align: center;
+  text-transform: none;
+}
+
+.emi-payment-entry__table-scroll .emi-payment-entry__ledger-table td {
+  background: #fffec5;
+  color: #155bea;
+  font-weight: 700;
+  text-align: center;
 }
 
 .emi-payment-entry__quick-amounts {
@@ -1106,6 +1241,11 @@
     text-align: left;
   }
 
+  .emi-payment-entry__ledger-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
   .emi-payment-entry__results > button {
     grid-template-columns: minmax(0, 1fr) auto;
   }
@@ -1140,6 +1280,8 @@
 }
 
 .micro-dashboard[data-theme="dark"] .emi-payment-entry__section-heading h3,
+.micro-dashboard[data-theme="dark"] .emi-payment-entry__ledger-heading h4,
+.micro-dashboard[data-theme="dark"] .emi-payment-entry__history-table-block h5,
 .micro-dashboard[data-theme="dark"] .emi-payment-entry__summary-grid article > strong,
 .micro-dashboard[data-theme="dark"] .emi-payment-entry__result-primary strong,
 .micro-dashboard[data-theme="dark"] .emi-payment-entry__dialog dd {
@@ -1147,6 +1289,7 @@
 }
 
 .micro-dashboard[data-theme="dark"] .emi-payment-entry__section-heading > small,
+.micro-dashboard[data-theme="dark"] .emi-payment-entry__selected-member,
 .micro-dashboard[data-theme="dark"] .emi-payment-entry__hint,
 .micro-dashboard[data-theme="dark"] .emi-payment-entry__summary-grid article > span,
 .micro-dashboard[data-theme="dark"] .emi-payment-entry__results small,
@@ -1157,6 +1300,9 @@
 .micro-dashboard[data-theme="dark"] .emi-payment-entry__search,
 .micro-dashboard[data-theme="dark"] .emi-payment-entry__results,
 .micro-dashboard[data-theme="dark"] .emi-payment-entry__results > button,
+.micro-dashboard[data-theme="dark"] .emi-payment-entry__pagination button,
+.micro-dashboard[data-theme="dark"] .emi-payment-entry__back-button,
+.micro-dashboard[data-theme="dark"] .emi-payment-entry__print-button,
 .micro-dashboard[data-theme="dark"] .emi-payment-entry__form-grid input,
 .micro-dashboard[data-theme="dark"] .emi-payment-entry__form-grid select,
 .micro-dashboard[data-theme="dark"] .emi-payment-entry__dialog dl > div,
@@ -1176,6 +1322,11 @@
   border-color: #344b67;
   background: linear-gradient(130deg, #1d3048, #1b373b);
   color: #c4d3e4;
+}
+
+.micro-dashboard[data-theme="dark"] .emi-payment-entry__payment-form-section,
+.micro-dashboard[data-theme="dark"] .emi-payment-entry__payment-history {
+  border-top-color: #344b67;
 }
 
 .micro-dashboard[data-theme="dark"] .emi-payment-entry__quick-amounts button strong {
@@ -1198,6 +1349,15 @@
 
 .micro-dashboard[data-theme="dark"] .emi-payment-entry__table-scroll th {
   background: linear-gradient(100deg, #17477d, #205d91 68%, #12665f);
+}
+
+.micro-dashboard[data-theme="dark"] .emi-payment-entry__table-scroll .emi-payment-entry__ledger-table th {
+  background: #17477d;
+}
+
+.micro-dashboard[data-theme="dark"] .emi-payment-entry__table-scroll .emi-payment-entry__ledger-table td {
+  background: #253a54;
+  color: #b8d0ff;
 }
 
 .micro-dashboard[data-theme="dark"] .emi-payment-entry__table-scroll td {
@@ -1327,8 +1487,7 @@
   font-size: 13px;
 }
 
-.emi-payment-entry__account-status,
-.emi-payment-entry__installment-status {
+.emi-payment-entry__account-status {
   font-size: 11px;
 }
 
@@ -1357,4 +1516,44 @@
 
 .emi-payment-entry__dialog dd {
   font-size: 12px;
+}
+
+@media print {
+  @page {
+    margin: 12mm;
+  }
+
+  body.emi-payment-printing * {
+    visibility: hidden !important;
+  }
+
+  body.emi-payment-printing .emi-payment-entry__print-area,
+  body.emi-payment-printing .emi-payment-entry__print-area * {
+    visibility: visible !important;
+  }
+
+  body.emi-payment-printing .emi-payment-entry__print-area {
+    position: fixed !important;
+    inset: 0 auto auto 0;
+    width: 100%;
+    padding: 0;
+    background: #fff;
+    color: #111;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  body.emi-payment-printing .emi-payment-entry__table-scroll {
+    overflow: visible;
+    border-color: #aab6c4;
+  }
+
+  body.emi-payment-printing .emi-payment-entry__table-scroll table {
+    white-space: normal;
+  }
+
+  body.emi-payment-printing .emi-payment-entry__table-scroll th,
+  body.emi-payment-printing .emi-payment-entry__table-scroll td {
+    border: 1px solid #aab6c4;
+  }
 }

@@ -1,6 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { ArrowLeft, Info, LockKeyhole, Save, UserPlus } from 'lucide-react'
+import { ArrowLeft, Eye, EyeOff, Info, LockKeyhole, Save, UserPlus } from 'lucide-react'
 import type { MemberBranch } from '../../members/services/memberService'
+import { allEmployeePermissions, employeePermissionGroups } from '../data/employeePermissionGroups'
 import type { EmployeeRecord, EmployeeWriteInput } from '../types'
 
 type Props = {
@@ -12,19 +13,10 @@ type Props = {
   onSave: (input: EmployeeWriteInput) => Promise<EmployeeRecord>
 }
 
-const permissionChoices = [
-  { value: 'members.read', label: 'View members' },
-  { value: 'members.create', label: 'Create members' },
-  { value: 'members.update', label: 'Update member profiles' },
-  { value: 'members.deactivate', label: 'Deactivate members' },
-  { value: 'member_files.upload', label: 'Upload member files' },
-  { value: 'member_files.download', label: 'Download member files' },
-  { value: 'member_assessment.credit_check', label: 'Run credit checks' },
-  { value: 'personal_loans.read', label: 'View personal loans' },
-  { value: 'personal_loans.create', label: 'Create personal loans' },
-  { value: 'personal_loans.update', label: 'Update personal loans' },
-  { value: 'personal_loans.verify', label: 'Verify personal loans' },
-  { value: 'personal_loans.approve', label: 'Approve personal loans' },
+const genderChoices = [
+  { value: 'male', label: 'Male' },
+  { value: 'female', label: 'Female' },
+  { value: 'other', label: 'Other' },
 ] as const
 
 function FormSection({ title, children }: { title: string; children: ReactNode }) {
@@ -46,6 +38,29 @@ export default function AddEmployeePage({
 }: Props) {
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  const [showInitialPassword, setShowInitialPassword] = useState(false)
+  const [selectedPermissions, setSelectedPermissions] = useState<string[]>(
+    () => initialEmployee?.permissions?.slice() ?? ['members.read'],
+  )
+  const existingGender = initialEmployee?.gender.trim() ?? ''
+  const normalizedGender = existingGender.toLowerCase()
+  const selectedGender = genderChoices.some(choice => choice.value === normalizedGender)
+    ? normalizedGender
+    : existingGender
+  const hasLegacyGender = selectedGender !== ''
+    && !genderChoices.some(choice => choice.value === selectedGender)
+  const allPermissionsSelected = selectedPermissions.length === allEmployeePermissions.length
+
+  function updatePermissions(values: readonly string[], enabled: boolean) {
+    setSelectedPermissions(current => {
+      const next = new Set(current)
+      for (const permission of values) {
+        if (enabled) next.add(permission)
+        else next.delete(permission)
+      }
+      return allEmployeePermissions.filter(permission => next.has(permission))
+    })
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -67,7 +82,7 @@ export default function AddEmployeePage({
       designation: value(formData, 'designation'),
       dateOfBirth: value(formData, 'dateOfBirth'),
       gender: value(formData, 'gender'),
-      emergencyContact: value(formData, 'emergencyContact'),
+      emergencyContact: initialEmployee?.emergencyContact ?? '',
       presentAddress: value(formData, 'presentAddress'),
       permanentAddress: value(formData, 'permanentAddress'),
       state: value(formData, 'state'),
@@ -82,9 +97,7 @@ export default function AddEmployeePage({
       bankAccountNumber: value(formData, 'bankAccountNumber'),
       bankAccountType: value(formData, 'bankAccountType'),
       bankIfscCode: value(formData, 'bankIfscCode').toUpperCase(),
-      permissions: formData.getAll('permissions').filter(
-        (permission): permission is string => typeof permission === 'string',
-      ),
+      permissions: selectedPermissions,
       ...(initialEmployee
         ? { status }
         : {}),
@@ -123,11 +136,39 @@ export default function AddEmployeePage({
           <label>First name<input name="firstName" defaultValue={initialEmployee?.firstName ?? ''} required autoComplete="given-name" maxLength={100} /></label>
           <label>Last name<input name="lastName" defaultValue={initialEmployee?.lastName ?? ''} required autoComplete="family-name" maxLength={100} /></label>
           <label>Date of birth<input name="dateOfBirth" type="date" defaultValue={initialEmployee?.dateOfBirth ?? ''} /></label>
-          <label>Gender<input name="gender" defaultValue={initialEmployee?.gender ?? ''} maxLength={50} /></label>
+          <label>Gender<select name="gender" defaultValue={selectedGender}>
+            <option value="">Select gender</option>
+            {genderChoices.map(choice => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
+            {hasLegacyGender && <option value={selectedGender}>{selectedGender} (current value)</option>}
+          </select></label>
           <label>Mobile number<input name="mobileNumber" type="tel" defaultValue={initialEmployee?.mobileNumber ?? ''} required autoComplete="tel" maxLength={20} /></label>
           <label>Email<input name="email" type="email" defaultValue={initialEmployee?.email ?? ''} required autoComplete="email" maxLength={255} /></label>
-          <label>Emergency contact<input name="emergencyContact" type="tel" defaultValue={initialEmployee?.emergencyContact ?? ''} maxLength={20} /></label>
-          {!initialEmployee && <label>Initial password<input name="password" type="password" required minLength={4} maxLength={6} autoComplete="new-password" /><small>Use 4 to 6 characters. Share it securely with the employee.</small></label>}
+          {!initialEmployee && <label>Initial password
+            <span className="hr-password-field">
+              <input
+                id="employee-initial-password"
+                name="password"
+                type={showInitialPassword ? 'text' : 'password'}
+                required
+                minLength={4}
+                maxLength={6}
+                autoComplete="new-password"
+              />
+              <button
+                type="button"
+                className="hr-password-visibility"
+                aria-label={showInitialPassword ? 'Hide initial password' : 'Show initial password'}
+                aria-controls="employee-initial-password"
+                aria-pressed={showInitialPassword}
+                onClick={() => setShowInitialPassword(visible => !visible)}
+              >
+                {showInitialPassword
+                  ? <EyeOff size={16} aria-hidden="true" />
+                  : <Eye size={16} aria-hidden="true" />}
+              </button>
+            </span>
+            <small>Use 4 to 6 characters. Share it securely with the employee.</small>
+          </label>}
           {initialEmployee && <label>Reset password<input name="password" type="password" minLength={12} maxLength={128} autoComplete="new-password" /><small>Leave blank to keep the current password.</small></label>}
         </FormSection>
 
@@ -175,20 +216,55 @@ export default function AddEmployeePage({
 
         <section className="hr-form-section hr-permissions-section">
           <h2><LockKeyhole size={16} /> Access permissions</h2>
-          <p>Employees can only use the selected capabilities. Administrators retain full access.</p>
-          <div className="hr-permission-grid">
-            {permissionChoices.map(permission => (
-              <label key={permission.value}>
-                <input
-                  type="checkbox"
-                  name="permissions"
-                  value={permission.value}
-                  defaultChecked={initialEmployee?.permissions?.includes(permission.value) ?? permission.value === 'members.read'}
-                />
-                <span>{permission.label}</span>
-                <small>{permission.value}</small>
-              </label>
-            ))}
+          <p>Choose access by module and section. Administrators retain full access.</p>
+          <div className="hr-permission-toolbar">
+            <label className="hr-permission-select-all">
+              <input
+                type="checkbox"
+                checked={allPermissionsSelected}
+                onChange={event => updatePermissions(allEmployeePermissions, event.target.checked)}
+              />
+              <span><strong>Select all permissions</strong><small>Grant or remove every listed permission at once.</small></span>
+            </label>
+            <span className="hr-permission-count">{selectedPermissions.length} of {allEmployeePermissions.length} selected</span>
+          </div>
+          <div className="hr-permission-modules">
+            {employeePermissionGroups.map(group => {
+              const permissionValues = group.permissions.map(permission => permission.value)
+              const selectedCount = permissionValues.filter(permission => selectedPermissions.includes(permission)).length
+              const groupSelected = selectedCount === permissionValues.length
+              const groupPartial = selectedCount > 0 && !groupSelected
+
+              return (
+                <section className="hr-permission-module" key={group.label} aria-label={`${group.label} permissions`}>
+                  <label className="hr-permission-module__heading">
+                    <input
+                      type="checkbox"
+                      checked={groupSelected}
+                      ref={element => {
+                        if (element) element.indeterminate = groupPartial
+                      }}
+                      aria-label={`Select all ${group.label} permissions`}
+                      onChange={event => updatePermissions(permissionValues, event.target.checked)}
+                    />
+                    <span>{group.label}</span>
+                    <small>{selectedCount}/{permissionValues.length}</small>
+                  </label>
+                  <div className="hr-permission-module__items">
+                    {group.permissions.map(permission => (
+                      <label key={permission.value}>
+                        <input
+                          type="checkbox"
+                          checked={selectedPermissions.includes(permission.value)}
+                          onChange={event => updatePermissions([permission.value], event.target.checked)}
+                        />
+                        <span>{permission.label}</span>
+                      </label>
+                    ))}
+                  </div>
+                </section>
+              )
+            })}
           </div>
         </section>
 

@@ -43,9 +43,8 @@ type FormSectionProps = {
   fields: FieldConfig[]
   initialValues?: Record<string, string>
   documents?: DocumentUploadConfig[]
-  addressFields?: AddressLookupFields
-  onAddressFieldChange?: (field: AddressLookupField, value: string) => void
-  pinLookupMessage?: string
+  existingFiles?: ExistingMemberFile[]
+  existingFilesLoading?: boolean
 }
 
 type DocumentUploadConfig = {
@@ -54,21 +53,11 @@ type DocumentUploadConfig = {
   accept?: string
 }
 
-type AddressLookupField = 'villageTown' | 'postOffice' | 'district' | 'state' | 'pinCode'
-type AddressLookupFields = Record<AddressLookupField, string>
-
-const localPinCodeDirectory: Record<string, Pick<AddressLookupFields, 'villageTown' | 'district' | 'state'>> = {
-  '700002': { villageTown: 'Kolkata', district: 'Kolkata', state: 'West Bengal' },
-  '700029': { villageTown: 'Kolkata', district: 'Kolkata', state: 'West Bengal' },
-  '700073': { villageTown: 'Kolkata', district: 'Kolkata', state: 'West Bengal' },
-  '734001': { villageTown: 'Siliguri', district: 'Darjeeling', state: 'West Bengal' },
-}
-
-function isAddressLookupField(name: string): name is AddressLookupField {
-  return name === 'villageTown' || name === 'postOffice' || name === 'district' || name === 'state' || name === 'pinCode'
-}
-
-function DocumentUpload({ label, name, accept = 'image/jpeg,image/png,application/pdf,.jpg,.jpeg,.png,.pdf' }: DocumentUploadConfig) {
+function DocumentUpload({
+  label,
+  name,
+  accept = 'image/jpeg,image/png,application/pdf,.jpg,.jpeg,.png,.pdf',
+}: DocumentUploadConfig) {
   const [fileName, setFileName] = useState('')
 
   return (
@@ -84,7 +73,7 @@ function DocumentUpload({ label, name, accept = 'image/jpeg,image/png,applicatio
       <span className="member-document-upload__tile">
         <span className="member-document-upload__icon" aria-hidden="true">IMG</span>
         <strong>{fileName || 'Tap to Upload'}</strong>
-        <small>{fileName ? 'Image selected' : 'JPG or PNG allowed'}</small>
+        <small>{fileName ? 'File selected' : 'JPG, PNG or PDF allowed'}</small>
       </span>
     </label>
   )
@@ -97,9 +86,8 @@ function FormSection({
   fields,
   initialValues = {},
   documents,
-  addressFields,
-  onAddressFieldChange,
-  pinLookupMessage,
+  existingFiles,
+  existingFilesLoading,
 }: FormSectionProps) {
   return (
     <section className={`member-form-section${documents ? ' member-form-section--kyc' : ''}`}>
@@ -112,8 +100,6 @@ function FormSection({
       </div>
       <div className="member-form-grid">
         {fields.map(({ label, name, type = 'text', required, options, placeholder, accept, inputMode, min, max, maxLength, pattern, multiline, wide }) => {
-          const isAddressField = isAddressLookupField(name)
-
           return (
             <label className={`member-form-field${wide ? ' member-form-field--wide' : ''}`} key={name}>
               <span>{label}{required && <b aria-label="required"> *</b>}</span>
@@ -130,20 +116,15 @@ function FormSection({
                   type={type}
                   required={required}
                   placeholder={placeholder}
-                  defaultValue={type === 'file' || isAddressField ? undefined : initialValues[name] ?? ''}
-                  value={isAddressField ? addressFields?.[name] ?? initialValues[name] ?? '' : undefined}
-                  onChange={isAddressField ? (event) => onAddressFieldChange?.(name, event.target.value) : undefined}
+                  defaultValue={type === 'file' ? undefined : initialValues[name] ?? ''}
                   inputMode={inputMode}
-                  maxLength={maxLength ?? (name === 'pinCode' ? 6 : undefined)}
+                  maxLength={maxLength}
                   pattern={pattern}
                   min={min}
                   max={max}
                   autoComplete={type === 'password' ? 'off' : undefined}
                   accept={type === 'file' ? accept : undefined}
                 />
-              )}
-              {name === 'pinCode' && pinLookupMessage && (
-                <small className="member-form-field__hint" role="status">{pinLookupMessage}</small>
               )}
             </label>
           )
@@ -154,6 +135,50 @@ function FormSection({
           <h3>Document Repository</h3>
           <div className="member-document-repository__grid">
             {documents.map((document) => <DocumentUpload key={document.name} {...document} />)}
+          </div>
+        </div>
+      )}
+      {existingFiles && (
+        <div className="member-document-repository">
+          <h3>Existing documents</h3>
+          <div className="member-document-repository__grid">
+            {existingFilesLoading && <p role="status">Loading current files…</p>}
+            {!existingFilesLoading && existingFiles.length === 0 && (
+              <p>No uploaded files are attached to this member.</p>
+            )}
+            {existingFiles.map((file) => (
+              <div className="member-form-field" key={file.key}>
+                <span>{file.label}</span>
+                {file.url ? (
+                  file.category === 'image' ? (
+                    <a href={file.url} target="_blank" rel="noreferrer">
+                      <img
+                        className="member-registration__existing-image"
+                        src={file.url}
+                        alt={`Current ${file.label.toLowerCase()}`}
+                      />
+                      <span>Open full image</span>
+                    </a>
+                  ) : (
+                    <a href={file.url} target="_blank" rel="noreferrer">Open current document</a>
+                  )
+                ) : (
+                  <small role="status">{file.error}</small>
+                )}
+                {file.target && (
+                  <label>
+                    <input type="checkbox" name="removeMemberFile" value={file.target} />
+                    Remove this file
+                  </label>
+                )}
+                {file.legacy && (
+                  <label>
+                    <input type="checkbox" name="removeKycDocument" value={file.key} />
+                    Remove this document
+                  </label>
+                )}
+              </div>
+            ))}
           </div>
         </div>
       )}
@@ -186,76 +211,22 @@ const sections: FormSectionProps[] = [
       { label: 'Mobile number', name: 'mobileNumber', type: 'tel', required: true },
       { label: 'Alternate mobile number', name: 'alternateMobile', type: 'tel' },
       { label: 'Email address', name: 'email', type: 'email' },
-      { label: 'Photograph', name: 'photograph', type: 'file', accept: 'image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp' },
+      { label: 'Address', name: 'presentAddress', multiline: true, wide: true },
     ],
   },
   {
     number: '02',
-    title: 'Address information',
-    description: 'Supported demo PIN codes fill locality, district and state from a local lookup. Other PIN codes can be entered manually.',
-    fields: [
-      { label: 'Village / town', name: 'villageTown' },
-      { label: 'Post office', name: 'postOffice' },
-      { label: 'Police station', name: 'policeStation' },
-      { label: 'Gram panchayat / municipality', name: 'localBody' },
-      { label: 'District', name: 'district' },
-      { label: 'State', name: 'state' },
-      { label: 'PIN code', name: 'pinCode', inputMode: 'numeric' },
-      { label: 'Residence type', name: 'residenceType', options: [
-        { label: 'Own', value: 'own' },
-        { label: 'Rented', value: 'rented' },
-        { label: 'Other', value: 'other' },
-      ] },
-      { label: 'Years at current address', name: 'yearsAtAddress', type: 'number', min: 0 },
-      { label: 'Present address', name: 'presentAddress', multiline: true, wide: true },
-    ],
-  },
-  {
-    number: '03',
     title: 'KYC & identity verification',
-    description: 'Enter the member identity details and select supporting images.',
+    description: 'Add PAN and Aadhaar details with their documents, a passport photo, and one ID proof.',
     fields: [
       { label: 'Aadhaar Number', name: 'aadhaarNumber', placeholder: '12-digit number', inputMode: 'numeric', maxLength: 12, pattern: '[0-9]{12}' },
       { label: 'PAN Number', name: 'panNumber', placeholder: 'e.g. ABCDE1234F' },
-      { label: 'Voter ID', name: 'voterId' },
-      { label: 'NRLM ID', name: 'nrlmId', placeholder: 'Optional' },
     ],
     documents: [
-      { label: 'Signature', name: 'signature' },
-      { label: 'Address Proof', name: 'addressProof' },
+      { label: 'PAN Card', name: 'panCard' },
+      { label: 'Aadhaar Card', name: 'aadhaarCard' },
+      { label: 'Passport Photo', name: 'photograph', accept: 'image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp' },
       { label: 'ID Proof', name: 'idProof' },
-    ],
-  },
-  {
-    number: '04',
-    title: 'Nominee information',
-    fields: [
-      { label: 'Nominee full name', name: 'nomineeName' },
-      { label: 'Nominee mobile number', name: 'nomineeMobile', type: 'tel' },
-      { label: 'Nominee address', name: 'nomineeAddress', multiline: true, wide: true },
-    ],
-  },
-  {
-    number: '05',
-    title: 'Bank account details',
-    description: 'Bank details are sensitive and must be restricted to authorized staff.',
-    fields: [
-      { label: 'Account holder name', name: 'accountHolder' },
-      { label: 'Bank name', name: 'bankName' },
-      { label: 'Account number', name: 'accountNumber', type: 'password', placeholder: 'Sensitive information' },
-      { label: 'IFSC code', name: 'ifscCode' },
-      { label: 'Account type', name: 'accountType', options: [
-        { label: 'Savings', value: 'savings' },
-        { label: 'Current', value: 'current' },
-        { label: 'Other', value: 'other' },
-      ] },
-      { label: 'Passbook / cancelled cheque', name: 'bankDocument', type: 'file' },
-      { label: 'Bank verification status', name: 'bankVerification', options: [
-        { label: 'Pending', value: 'pending' },
-        { label: 'Verified', value: 'verified' },
-        { label: 'Rejected', value: 'rejected' },
-        { label: 'Not required', value: 'not_required' },
-      ] },
     ],
   },
 ]
@@ -295,14 +266,6 @@ function MemberRegistrationPage({
   const defaultBranchId = branches.find((branch) => branch.is_default && branch.is_active)?.id
   const initialRegistrationAgentId = initialMember?.registeredByEmployeeId
     ?? (!initialMember && currentUserIsEmployee ? currentUserId : '')
-  const [addressFields, setAddressFields] = useState<AddressLookupFields>(() => ({
-    villageTown: initialMember?.villageTown ?? '',
-    postOffice: initialMember?.postOffice ?? '',
-    district: initialMember?.district ?? '',
-    state: initialMember?.state ?? '',
-    pinCode: initialMember?.pinCode ?? '',
-  }))
-  const [pinLookupMessage, setPinLookupMessage] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [submitSuccess, setSubmitSuccess] = useState<string | null>(null)
@@ -312,6 +275,8 @@ function MemberRegistrationPage({
   const [formResetVersion, setFormResetVersion] = useState(0)
   const [hasSavedNewMember, setHasSavedNewMember] = useState(false)
   const [selectedRegistrationAgentId, setSelectedRegistrationAgentId] = useState(initialRegistrationAgentId)
+  const [showMemberPassword, setShowMemberPassword] = useState(false)
+  const [showPasswordConfirmation, setShowPasswordConfirmation] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -323,19 +288,10 @@ function MemberRegistrationPage({
 
     const fileEntries: Array<ExistingMemberFile | null> = [
       initialMember.photographReference
-        ? { label: 'Photograph', key: initialMember.photographReference, category: 'image', target: 'photograph_reference' }
-        : null,
-      initialMember.signatureReference
-        ? { label: 'Signature', key: initialMember.signatureReference, category: 'document', target: 'signature_reference' }
-        : null,
-      initialMember.addressProofFileReference
-        ? { label: 'Address proof', key: initialMember.addressProofFileReference, category: 'document', target: 'address_proof_file_reference' }
+        ? { label: 'Passport photo', key: initialMember.photographReference, category: 'image', target: 'photograph_reference' }
         : null,
       initialMember.idProofReference
         ? { label: 'ID proof', key: initialMember.idProofReference, category: 'document', target: 'id_proof_reference' }
-        : null,
-      initialMember.bankDocumentReference
-        ? { label: 'Bank document', key: initialMember.bankDocumentReference, category: 'document', target: 'bank_document_reference' }
         : null,
       ...(initialMember.kycDocumentReferences ?? []).map((key, index) => ({
         label: `Legacy KYC document ${index + 1}`,
@@ -386,72 +342,32 @@ function MemberRegistrationPage({
     email: initialMember?.email ?? '',
     registrationDate: initialMember?.registrationDate || (hasSavedNewMember ? '' : getTodayDate()),
     registeredByEmployeeId: initialRegistrationAgentId,
-    villageTown: initialMember?.villageTown ?? '',
-    postOffice: initialMember?.postOffice ?? '',
-    policeStation: initialMember?.policeStation ?? '',
-    localBody: initialMember?.localBody ?? '',
-    district: initialMember?.district ?? '',
-    state: initialMember?.state ?? '',
-    pinCode: initialMember?.pinCode ?? '',
     presentAddress: initialMember?.presentAddress ?? '',
-    residenceType: initialMember?.residenceType ?? '',
-    yearsAtAddress: initialMember?.yearsAtAddress ?? '',
     panNumber: '',
-    voterId: '',
-    nrlmId: '',
-    nomineeName: initialMember?.nomineeName ?? '',
-    nomineeMobile: initialMember?.nomineeMobile ?? '',
-    nomineeAddress: initialMember?.nomineeAddress ?? '',
-    accountHolder: initialMember?.accountHolder ?? '',
-    bankName: initialMember?.bankName ?? '',
-    ifscCode: initialMember?.ifscCode ?? '',
-    accountType: initialMember?.accountType ?? '',
-    bankVerification: initialMember?.bankVerification ?? 'pending',
-    internalRemarks: initialMember?.internalRemarks ?? '',
-  }
-
-  function handleAddressFieldChange(field: AddressLookupField, value: string) {
-    if (field !== 'pinCode') {
-      setAddressFields((current) => ({ ...current, [field]: value }))
-      return
-    }
-
-    const pinCode = value.replace(/\D/g, '').slice(0, 6)
-    const lookup = pinCode.length === 6 ? localPinCodeDirectory[pinCode] : undefined
-    setAddressFields((current) => ({
-      ...current,
-      pinCode,
-      villageTown: lookup?.villageTown ?? '',
-      postOffice: '',
-      district: lookup?.district ?? '',
-      state: lookup?.state ?? '',
-    }))
-    setPinLookupMessage(pinCode.length < 6
-      ? 'Enter a 6-digit PIN code to check local address details.'
-      : lookup
-        ? 'Local address details filled. You can edit them if needed.'
-        : 'No local match for this PIN code. Enter the address details manually.')
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setSubmitError(null)
     setSubmitSuccess(null)
+    const formData = new FormData(event.currentTarget)
+    const memberPassword = String(formData.get('memberPassword') ?? '')
+    const passwordConfirmation = String(formData.get('confirmMemberPassword') ?? '')
+    if ((!initialMember || memberPassword) && (memberPassword.length < 4 || memberPassword.length > 8)) {
+      setSubmitError('The member password must contain between 4 and 8 characters.')
+      return
+    }
+    if (memberPassword && memberPassword !== passwordConfirmation) {
+      setSubmitError('The member passwords do not match.')
+      return
+    }
     setIsSubmitting(true)
     try {
-      await onSave(new FormData(event.currentTarget))
+      await onSave(formData)
       setSubmitSuccess(initialMember
         ? 'Member profile updated.'
         : 'Member registered successfully. The form is now clear for the next registration.')
       if (!initialMember) {
-        setAddressFields({
-          villageTown: '',
-          postOffice: '',
-          district: '',
-          state: '',
-          pinCode: '',
-        })
-        setPinLookupMessage('')
         setSelectedBranchId('')
         setSelectedRegistrationAgentId(initialRegistrationAgentId)
         setHasSavedNewMember(true)
@@ -575,91 +491,77 @@ function MemberRegistrationPage({
         {sections.map((section) => (
           <FormSection
             key={section.number}
-            {...section}
+              {...section}
+              fields={section.fields.map((field) => (
+                field.name === 'email' ? { ...field, required: !initialMember } : field
+              ))}
             initialValues={initialValues}
-            addressFields={addressFields}
-            onAddressFieldChange={handleAddressFieldChange}
-            pinLookupMessage={pinLookupMessage}
+              existingFiles={section.title === 'KYC & identity verification' && initialMember ? existingFiles : undefined}
+              existingFilesLoading={section.title === 'KYC & identity verification' ? existingFilesLoading : undefined}
           />
         ))}
 
         <section className="member-form-section">
           <div className="member-form-section__heading">
-            <span>06</span>
+            <span>03</span>
             <div>
-              <h2>WhatsApp communication consent</h2>
-              <p>Only enable this after the member has explicitly agreed to receive loan-related WhatsApp updates.</p>
+              <h2>{initialMember ? 'Set member password' : 'Member account access'}</h2>
+              <p>
+                {initialMember
+                  ? 'Optional: set a new password for the member and hand it over securely.'
+                  : 'Set the initial password and hand it to the member securely. Do not send the password by email.'}
+              </p>
             </div>
           </div>
-          <label className="member-consent-option">
-            <input type="hidden" name="communicationWhatsappConsent" value="false" />
-            <input
-              type="checkbox"
-              name="communicationWhatsappConsent"
-              value="true"
-              defaultChecked={initialMember?.communicationWhatsappConsent ?? false}
-            />
-            <span>
-              The member agrees to receive WhatsApp messages about loan application updates, disbursement, and repayment reminders at their registered mobile number.
-            </span>
-          </label>
-        </section>
-
-        {initialMember && (
-          <section className="member-form-section">
-            <div className="member-form-section__heading">
-              <span>07</span>
-              <div>
-                <h2>Current uploaded files</h2>
-                <p>Choose a replacement or mark a file for removal. Saved replacements are cleaned up after the update succeeds.</p>
+          <div className="member-form-grid">
+            <div className="member-form-field">
+              <label htmlFor="member-password">{initialMember ? 'New password' : 'Initial password'}{!initialMember && <b aria-label="required"> *</b>}</label>
+              <div className="member-password-input">
+                <input
+                  id="member-password"
+                  name="memberPassword"
+                  type={showMemberPassword ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  minLength={4}
+                  maxLength={8}
+                  required={!initialMember}
+                />
+                <button
+                  className="member-password-input__toggle"
+                  type="button"
+                  aria-label={showMemberPassword ? 'Hide member password' : 'Show member password'}
+                  aria-pressed={showMemberPassword}
+                  onClick={() => setShowMemberPassword(visible => !visible)}
+                >
+                  {showMemberPassword ? 'Hide' : 'Show'}
+                </button>
               </div>
             </div>
-            <div className="member-form-grid">
-              {existingFilesLoading && <p role="status">Loading current files…</p>}
-              {!existingFilesLoading && existingFiles.length === 0 && (
-                <p>No uploaded files are attached to this member.</p>
-              )}
-              {existingFiles.map((file) => (
-                <div className="member-form-field" key={file.key}>
-                  <span>{file.label}</span>
-                  {file.url ? (
-                    file.category === 'image' ? (
-                      <a href={file.url} target="_blank" rel="noreferrer">
-                        <img
-                          className="member-registration__existing-image"
-                          src={file.url}
-                          alt={`Current ${file.label.toLowerCase()}`}
-                        />
-                        <span>Open full image</span>
-                      </a>
-                    ) : (
-                      <a href={file.url} target="_blank" rel="noreferrer">Open current document</a>
-                    )
-                  ) : (
-                    <small role="status">{file.error}</small>
-                  )}
-                  {file.target && (
-                    <label>
-                      <input type="checkbox" name="removeMemberFile" value={file.target} />
-                      Remove this file
-                    </label>
-                  )}
-                  {file.legacy && (
-                    <label>
-                      <input type="checkbox" name="removeKycDocument" value={file.key} />
-                      Remove this legacy document
-                    </label>
-                  )}
-                </div>
-              ))}
+            <div className="member-form-field">
+              <label htmlFor="confirm-member-password">Confirm password{!initialMember && <b aria-label="required"> *</b>}</label>
+              <div className="member-password-input">
+                <input
+                  id="confirm-member-password"
+                  name="confirmMemberPassword"
+                  type={showPasswordConfirmation ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  minLength={initialMember ? undefined : 4}
+                  maxLength={8}
+                  required={!initialMember}
+                />
+                <button
+                  className="member-password-input__toggle"
+                  type="button"
+                  aria-label={showPasswordConfirmation ? 'Hide password confirmation' : 'Show password confirmation'}
+                  aria-pressed={showPasswordConfirmation}
+                  onClick={() => setShowPasswordConfirmation(visible => !visible)}
+                >
+                  {showPasswordConfirmation ? 'Hide' : 'Show'}
+                </button>
+              </div>
             </div>
-          </section>
-        )}
-
-        <label className="member-form-field member-form-field--remarks">
-          <span>Internal remarks</span>
-          <textarea name="internalRemarks" rows={3} defaultValue={initialValues.internalRemarks} placeholder="Add any notes for the internal review" />
-        </label>
+          </div>
+        </section>
 
         {submitSuccess && <p className="member-registration__success" role="status">{submitSuccess}</p>}
         {submitError && <p className="member-registration__error" role="alert">{submitError}</p>}
@@ -673,7 +575,7 @@ function MemberRegistrationPage({
       </form>
 
       <footer className="member-registration__footer">
-        Required personal fields must be completed before saving. Sensitive identity and bank details are encrypted by the server; files are uploaded to private S3 storage.
+        Required personal fields must be completed before saving. Identity documents are uploaded to private storage.
       </footer>
     </main>
   )

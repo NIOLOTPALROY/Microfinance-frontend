@@ -128,7 +128,7 @@ function SignInForm() {
           {(validationError || error) && <p className="login-form-message login-form-message--error" role="alert">{validationError || error}</p>}
           <div className="login-note">
             <strong>Stay safe</strong>
-            <span>Never share your password or OTP with anyone, including colleagues or callers.</span>
+            <span>Never share your password with anyone, including colleagues or callers.</span>
           </div>
           {/* TODO: Replace the existing support email with the support route when one is available. */}
           <p className="login-help">Trouble signing in? <a href="mailto:support@doortodoor.com">Contact support</a></p>

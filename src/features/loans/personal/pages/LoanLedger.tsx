@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Banknote, Clock3, Download, HandCoins, Search, TrendingUp, Users } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 import { LoanPageHeader } from '../components/LoanPageHeader'
 import personalLoanAccountService, { type LoanAccountSummary } from '../services/personalLoanAccountService'
 import { exportLoanCsv, formatLoanCurrency } from '../utils/loanFormatting'
@@ -12,6 +13,7 @@ function formatLedgerDate(date: string) {
 }
 
 export default function LoanLedger() {
+  const navigate = useNavigate()
   const [query, setQuery] = useState('')
   const [debouncedQuery, setDebouncedQuery] = useState('')
   const [rows, setRows] = useState<LoanAccountSummary[]>([])
@@ -152,7 +154,16 @@ export default function LoanLedger() {
               {filteredRows.map((row, index) => (
                 <tr key={row.id}>
                   <td>{index + 1}</td>
-                  <td><b>{row.accountNo}</b></td>
+                  <td>
+                    <button
+                      className="loan-ledger-account-link"
+                      type="button"
+                      onClick={() => navigate('/emi/payment-entry', { state: { loanAccount: row } })}
+                      aria-label={`Open EMI payment for loan account ${row.accountNo}`}
+                    >
+                      {row.accountNo}
+                    </button>
+                  </td>
                   <td className="loan-ledger-customer">{row.customerName}</td>
                   <td>{formatLedgerDate(row.loanDate)}</td>
                   <td>{numberFormat.format(row.amount)}</td>

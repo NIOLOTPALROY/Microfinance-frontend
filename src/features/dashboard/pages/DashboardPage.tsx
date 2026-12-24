@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useLocation, useNavigate } from 'react-router-dom'
 import type { AuthUser } from '../../auth/types'
+import { canAccessDashboardItem } from '../../auth/dashboardPermissions'
 import memberService, {
   type MemberBranch,
   type MemberRegistrationAgent,
@@ -55,11 +56,11 @@ type DashboardPageProps = {
   onSignOut: () => void
 }
 
-function MemberModuleNav({ isRegistration, onNavigate }: { isRegistration: boolean; onNavigate: (label: string) => void }) {
+function MemberModuleNav({ isRegistration, canRegister, onNavigate }: { isRegistration: boolean; canRegister: boolean; onNavigate: (label: string) => void }) {
   return (
     <nav className="member-module-nav" aria-label="Member module navigation">
       <button type="button" className={!isRegistration ? 'active' : ''} aria-current={!isRegistration ? 'page' : undefined} onClick={() => onNavigate('View Member')}>View Member</button>
-      <button type="button" className={isRegistration ? 'active' : ''} aria-current={isRegistration ? 'page' : undefined} onClick={() => onNavigate('Register Member')}>Register Member</button>
+      {canRegister && <button type="button" className={isRegistration ? 'active' : ''} aria-current={isRegistration ? 'page' : undefined} onClick={() => onNavigate('Register Member')}>Register Member</button>}
     </nav>
   )
 }
@@ -92,17 +93,18 @@ const termDepositItems = new Set([
 const loanApplicationItems = new Set([
   'Personal Loan Applications',
   'Group Loan Applications',
-  'Pending Verification',
-  'Pending Approval',
-  'Loan Disbursement',
 ])
 const employeeManagementItems = new Set([
   'HR Dashboard',
   'All Employees',
   'Add Employee',
+  'Offer Letters',
+  'Joining Letters',
   'Attendance',
+  'Leave Management',
   'Salary Management',
   'Salary Slips',
+  'HR Reports',
 ])
 const templateEngineItems = new Set(['Template Engine'])
 const branchManagementItems = new Set(['All branches', 'Branch performance'])
@@ -118,6 +120,7 @@ const emiCollectionItems = new Map<string, string>([
 
 const persistedDashboardItems = new Set([
   ...dashboardNavigation.flatMap(({ label, children = [] }) => [label, ...children]),
+  ...loanApplicationItems,
   ...companyManagementNavigation.map(({ label }) => label),
   ...expenseNavigation.map(({ label }) => label),
   ...allReports.map(({ name }) => name),
@@ -162,6 +165,7 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
   const [memberFeedback, setMemberFeedback] = useState<string | null>(null)
   const [applicationBeingCorrected, setApplicationBeingCorrected] = useState<PersonalLoanApplication | null>(null)
   const canListBranches = currentUser.roles.includes('admin')
+    || currentUser.permissions.includes('branches.read')
   const isMemberModuleActive = activeItem === 'View Member'
     || activeItem === 'Register Member'
     || Boolean(memberBeingEdited)
@@ -210,6 +214,21 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
     ?? activeReport?.categoryTitle
     ?? ((companyManagementItems.has(activeItem) && !isCompanyPath) ||
       (expenseNavigationItems.has(activeItem) && !isFinancePath) ? 'Dashboard' : activeItem)
+  const currentView = isReportsPath
+    ? 'Reports'
+    : isCompanyPath
+      ? activeCompanyPage?.label ?? 'Company Management'
+      : isFinancePath
+        ? activeExpensePage?.label ?? 'Expenses Management'
+        : isEmiPath
+          ? activeEmiLabel ?? 'EMI Collection'
+          : activeItem
+  const isAdmin = currentUser.roles.includes('admin')
+  const canAccessCurrentView = canAccessDashboardItem(
+    currentView,
+    currentUser.permissions,
+    isAdmin,
+  )
 
   useEffect(() => {
     if (!isMemberModuleActive) return
@@ -299,10 +318,10 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
 
   function navigateTo(label: string) {
     if (label !== 'New Loan Application') setApplicationBeingCorrected(null)
-    if (employeeManagementItems.has(label) && !currentUser.roles.includes('admin')) {
+    if (!canAccessDashboardItem(label, currentUser.permissions, isAdmin)) {
       setNotice({
         title: 'Access restricted',
-        description: 'Employee management is available to administrators only.',
+        description: 'Your account does not have permission to access this section.',
       })
       return
     }
@@ -478,6 +497,8 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
         activeItem={sidebarActiveItem}
         collapsed={collapsed}
         mobileOpen={mobileOpen}
+        permissions={currentUser.permissions}
+        isAdmin={isAdmin}
         onNavigate={navigateTo}
         onToggleCollapsed={() => setCollapsed((value) => !value)}
         onCloseMobile={() => setMobileOpen(false)}
@@ -494,8 +515,14 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
           selectedBranch={selectedBranch}
           theme={theme}
           activities={dashboardSummary?.recentActivities}
+          activitiesLoading={dashboardLoading}
+          onViewAllNotifications={showActivities}
         />
-        {isEmiPath ? (
+        {!canAccessCurrentView ? (
+          <div className="micro-content" role="alert">
+            <div className="auth-access-denied">Your account does not have permission to access this section.</div>
+          </div>
+        ) : isEmiPath ? (
           <div className="micro-content micro-content--emi" id="emi-collection">
             <Suspense fallback={<div className="emi-loading" role="status">Loading EMI collection…</div>}>
               <EmiCollectionRoutes />
@@ -521,21 +548,20 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
           </div>
         ) : employeeManagementItems.has(activeItem) ? (
           <div className="micro-content micro-content--hr micro-content--employee-management" id="employee-management">
-            {currentUser.roles.includes('admin')
-              ? <Suspense fallback={<div role="status">Loading employee management…</div>}><EmployeeManagementPage activePage={activeItem} onNavigate={navigateTo} /></Suspense>
-              : <main className="hr-page"><div className="hr-form-error" role="alert">Employee management is available to administrators only.</div></main>}
+            <Suspense fallback={<div role="status">Loading employee management…</div>}><EmployeeManagementPage
+              activePage={activeItem}
+              onNavigate={navigateTo}
+              permissions={currentUser.permissions}
+              isAdmin={isAdmin}
+            /></Suspense>
           </div>
         ) : templateEngineItems.has(activeItem) ? (
           <div className="micro-content micro-content--hr" id="hr-template-engine">
-            {currentUser.roles.includes('admin')
-              ? <Suspense fallback={<div role="status">Loading template editor…</div>}><TemplateEnginePage /></Suspense>
-              : <main className="hr-page"><div className="hr-form-error" role="alert">Template Engine is available to administrators only.</div></main>}
+            <Suspense fallback={<div role="status">Loading template editor…</div>}><TemplateEnginePage /></Suspense>
           </div>
         ) : branchManagementItems.has(activeItem) ? (
           <div className="micro-content micro-content--branches" id="branch-management">
-            {currentUser.roles.includes('admin')
-              ? <Suspense fallback={<div role="status">Loading branch management…</div>}><BranchManagementPage activePage={activeItem} onNavigate={navigateTo} /></Suspense>
-              : <section className="branch-page"><div className="branch-alert branch-alert--error" role="alert">Branch management is available to administrators only.</div></section>}
+            <Suspense fallback={<div role="status">Loading branch management…</div>}><BranchManagementPage activePage={activeItem} onNavigate={navigateTo} /></Suspense>
           </div>
         ) : loanApplicationItems.has(activeItem) ? (
           <div className="micro-content micro-content--loan-applications" id="loan-applications">
@@ -580,7 +606,11 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
             className={`micro-content ${isMemberRegistration ? 'micro-content--registration' : 'micro-content--members'}`}
             id={isMemberRegistration ? 'member-registration' : 'member-directory'}
           >
-            <MemberModuleNav isRegistration={isMemberRegistration} onNavigate={navigateTo} />
+            <MemberModuleNav
+              isRegistration={isMemberRegistration}
+              canRegister={canAccessDashboardItem('Register Member', currentUser.permissions, isAdmin)}
+              onNavigate={navigateTo}
+            />
             <Suspense fallback={<div role="status">Loading member management…</div>}>
               {activeItem === 'View Member' && !memberBeingEdited ? (
                 <MemberDirectoryPage
@@ -591,7 +621,9 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
                   feedback={memberFeedback}
                   error={membersError}
                   isLoading={isMembersLoading}
-                  canDelete={currentUser.roles.includes('admin')}
+                  canEdit={isAdmin || currentUser.permissions.includes('members.update')}
+                  canRegister={canAccessDashboardItem('Register Member', currentUser.permissions, isAdmin)}
+                  canDelete={isAdmin || currentUser.permissions.includes('members.deactivate')}
                   onClearFeedback={() => setMemberFeedback(null)}
                   onEdit={editMember}
                   onDelete={deleteMember}

@@ -1,5 +1,4 @@
 import type { MemberRecord } from '../../../members/types'
-import type { LoanAccountSummary } from '../services/personalLoanAccountService'
 
 export const demoLoanMembers: MemberRecord[] = [
   {
@@ -12,7 +11,7 @@ export const demoLoanMembers: MemberRecord[] = [
     gender: 'Male',
     maritalStatus: 'Married',
     mobileNumber: '9876543210',
-    email: '',
+    email: 'samar.majhi@example.test',
     photographReference: null,
     registrationDate: '2022-06-12',
     branchName: 'Jamalpur',
@@ -33,7 +32,7 @@ export const demoLoanMembers: MemberRecord[] = [
     gender: 'Female',
     maritalStatus: 'Married',
     mobileNumber: '9876543211',
-    email: '',
+    email: 'anima.das@example.test',
     photographReference: null,
     registrationDate: '2023-02-20',
     branchName: 'Jamalpur',
@@ -54,7 +53,7 @@ export const demoLoanMembers: MemberRecord[] = [
     gender: 'Female',
     maritalStatus: 'Married',
     mobileNumber: '9876543212',
-    email: '',
+    email: 'mina.khatun@example.test',
     photographReference: null,
     registrationDate: '2024-01-08',
     branchName: 'Kalna',
@@ -67,56 +66,52 @@ export const demoLoanMembers: MemberRecord[] = [
   },
 ]
 
-export const demoLoanAccounts: LoanAccountSummary[] = [
-  {
-    id: '600801',
-    accountNo: '600801',
-    applicationId: 'DEMO-APP-801',
-    memberRecordId: 'demo-member-222',
-    memberId: '222',
-    customerName: 'Samar Majhi',
-    mobileNumber: '9876543210',
-    branch: 'Jamalpur',
-    loanDate: '2026-09-20',
-    amount: 10000,
-    interest: 1197,
-    payable: 11197,
-    payment: 11197,
-    due: 0,
-    status: 'Closed',
-  },
-  {
-    id: '600843',
-    accountNo: '600843',
-    applicationId: 'DEMO-APP-843',
-    memberRecordId: 'demo-member-222',
-    memberId: '222',
-    customerName: 'Samar Majhi',
-    mobileNumber: '9876543210',
-    branch: 'Jamalpur',
-    loanDate: '2026-11-28',
-    amount: 15000,
-    interest: 1492,
-    payable: 16492,
-    payment: 5400,
-    due: 11092,
+function createDemoMember(
+  memberNumber: string,
+  firstName: string,
+  lastName: string,
+  mobileNumber: string,
+  email: string,
+  branchName = 'Jamalpur',
+): MemberRecord {
+  return {
+    id: `demo-member-${memberNumber}`,
+    memberNumber,
+    firstName,
+    lastName,
+    guardianName: `${firstName} Guardian`,
+    dateOfBirth: '1990-01-01',
+    gender: 'Female',
+    maritalStatus: 'Married',
+    mobileNumber,
+    email,
+    photographReference: null,
+    registrationDate: '2025-01-15',
+    branchName,
     status: 'Active',
-  },
-  {
-    id: '600914',
-    accountNo: '600914',
-    applicationId: 'DEMO-APP-914',
-    memberRecordId: 'demo-member-223',
-    memberId: '223',
-    customerName: 'Anima Das',
-    mobileNumber: '9876543211',
-    branch: 'Jamalpur',
-    loanDate: '2026-10-04',
-    amount: 12000,
-    interest: 980,
-    payable: 12980,
-    payment: 4000,
-    due: 8980,
-    status: 'Active',
-  },
+    villageTown: branchName,
+    district: 'Bardhaman',
+    state: 'West Bengal',
+    pinCode: '713408',
+    presentAddress: branchName,
+  }
+}
+
+const additionalDemoMembers: [string, string, string, string, string, string?][] = [
+  ['225', 'Rina', 'Mondal', '9876543213', 'rina.mondal@example.test'],
+  ['226', 'Rahul', 'Ghosh', '9876543214', 'rahul.ghosh@example.test'],
+  ['227', 'Sujata', 'Roy', '9876543215', 'sujata.roy@example.test'],
+  ['228', 'Imran', 'Sk', '9876543216', 'imran.sk@example.test'],
+  ['229', 'Puja', 'Dey', '9876543217', 'puja.dey@example.test'],
+  ['230', 'Biplab', 'Saha', '9876543218', 'biplab.saha@example.test'],
+  ['231', 'Kavita', 'Bibi', '9876543219', 'kavita.bibi@example.test'],
+  ['232', 'Arup', 'Das', '9876543220', 'arup.das@example.test'],
+  ['233', 'Nasima', 'Begum', '9876543221', 'nasima.begum@example.test'],
+  ['234', 'Manoj', 'Pal', '9876543222', 'manoj.pal@example.test'],
+  ['235', 'Soma', 'Bala', '9876543223', 'soma.bala@example.test', 'Kalna'],
+  ['236', 'Jamal', 'Mondal', '9876543224', 'jamal.mondal@example.test', 'Kalna'],
 ]
+
+demoLoanMembers.push(...additionalDemoMembers.map(([memberNumber, firstName, lastName, mobileNumber, email, branchName]) =>
+  createDemoMember(memberNumber, firstName, lastName, mobileNumber, email, branchName),
+))

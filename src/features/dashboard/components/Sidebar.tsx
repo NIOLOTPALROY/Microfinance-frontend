@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, HandCoins, X } from 'lucide-react'
 import brandLogo from '../../../assets/Logo.webp'
+import { canAccessDashboardItem } from '../../auth/dashboardPermissions'
 import { dashboardNavigation } from '../data/demoDashboardData'
 
 type SidebarProps = {
   activeItem: string
   collapsed: boolean
   mobileOpen: boolean
+  permissions: string[]
+  isAdmin: boolean
   onNavigate: (label: string) => void
   onToggleCollapsed: () => void
   onCloseMobile: () => void
@@ -16,6 +19,8 @@ function Sidebar({
   activeItem,
   collapsed,
   mobileOpen,
+  permissions,
+  isAdmin,
   onNavigate,
   onToggleCollapsed,
   onCloseMobile,
@@ -23,10 +28,19 @@ function Sidebar({
   const navRef = useRef<HTMLElement | null>(null)
   const activeSubitemRef = useRef<HTMLButtonElement | null>(null)
   const companyDashboardRef = useRef<HTMLButtonElement | null>(null)
+  const expandedGroupRef = useRef<HTMLDivElement | null>(null)
   const [scrollToCompanyDashboard, setScrollToCompanyDashboard] = useState(false)
+  const visibleNavigation = dashboardNavigation
+    .map(item => ({
+      ...item,
+      children: item.children?.filter(child => canAccessDashboardItem(child, permissions, isAdmin)),
+    }))
+    .filter(item => item.children
+      ? item.children.length > 0
+      : canAccessDashboardItem(item.label, permissions, isAdmin))
   const [hoveredItem, setHoveredItem] = useState<string | null>(null)
   const [expandedItem, setExpandedItem] = useState<string | null>(() => {
-    const activeGroup = dashboardNavigation.find(({ children }) => children?.includes(activeItem))
+    const activeGroup = visibleNavigation.find(({ children }) => children?.includes(activeItem))
     return activeGroup?.label ?? null
   })
 
@@ -35,7 +49,9 @@ function Sidebar({
     const nav = navRef.current
     const target = scrollToCompanyDashboard
       ? companyDashboardRef.current
-      : activeSubitemRef.current ?? (activeItem === 'Company Dashboard' ? companyDashboardRef.current : null)
+      : activeSubitemRef.current ??
+        expandedGroupRef.current ??
+        (activeItem === 'Company Dashboard' ? companyDashboardRef.current : null)
     if (!nav || !target) return
 
     const navRect = nav.getBoundingClientRect()
@@ -50,7 +66,7 @@ function Sidebar({
     } else if (targetBottom > visibleBottom) {
       nav.scrollTo({ top: targetBottom - nav.clientHeight + 8, behavior: 'smooth' })
     }
-  }, [activeItem, collapsed, expandedItem, scrollToCompanyDashboard])
+  }, [activeItem, collapsed, expandedItem, hoveredItem, scrollToCompanyDashboard])
 
   function toggleExpanded(label: string) {
     const currentlyExpanded = expandedItem === label
@@ -65,13 +81,13 @@ function Sidebar({
     onCloseMobile()
   }
 
-  function handleItemClick(label: string, hasChildren: boolean) {
-    if (hasChildren) {
+  function handleItemClick(label: string, children?: string[]) {
+    if (children?.length) {
       if (collapsed) onToggleCollapsed()
       toggleExpanded(label)
-      if (label === 'EMI Collection') selectItem('Collection Dashboard')
-      if (label === 'Group Loans') selectItem('Group Loan Dashboard')
-      if (label === 'Term Deposits (RD)') selectItem('RD Dashboard')
+      if (['EMI Collection', 'Group Loans', 'Term Deposits (RD)'].includes(label)) {
+        selectItem(children[0])
+      }
       return
     }
 
@@ -105,7 +121,7 @@ function Sidebar({
         </a>
 
         <nav ref={navRef} className="micro-nav" aria-label="Dashboard navigation">
-          {dashboardNavigation.map(({ label, icon: Icon, badge, children }) => {
+          {visibleNavigation.map(({ label, icon: Icon, badge, children }) => {
             const expanded = (hoveredItem ?? expandedItem) === label
             const selected = activeItem === label || Boolean(children?.includes(activeItem))
             const iconClass = label.toLowerCase().replaceAll(' ', '-')
@@ -115,6 +131,7 @@ function Sidebar({
               <div
                 className="micro-nav__group"
                 key={label}
+                ref={expanded ? expandedGroupRef : null}
                 onPointerEnter={(event) => {
                   if (event.pointerType === 'mouse' && !collapsed && children) {
                     setHoveredItem(label)
@@ -128,7 +145,7 @@ function Sidebar({
                   <button
                     className={`micro-nav__item${selected ? ' micro-nav__item--active' : ''}`}
                     type="button"
-                    onClick={() => handleItemClick(label, Boolean(children))}
+                    onClick={() => handleItemClick(label, children)}
                     aria-current={selected ? 'page' : undefined}
                     aria-expanded={children ? expanded : undefined}
                     aria-controls={children ? submenuId : undefined}

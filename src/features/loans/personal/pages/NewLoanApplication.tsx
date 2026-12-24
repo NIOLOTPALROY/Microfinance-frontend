@@ -1,14 +1,13 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { ToastContainer, toast } from 'react-toastify'
 import 'react-toastify/dist/ReactToastify.css'
 import type { MemberRecord } from '../../../members/types'
-import { demoLoanAccounts, demoLoanMembers } from '../data/demoLoanApplicationMembers'
-import type { LoanAccountSummary } from '../services/personalLoanAccountService'
+import { demoLoanMembers } from '../data/demoLoanApplicationMembers'
 import { LoanPageHeader } from '../components/LoanPageHeader'
 import { calculateLoan, type RepaymentFrequency } from '../utils/loanCalculations'
 import { formatLoanCurrency } from '../utils/loanFormatting'
 
-const memberPageSize = 12
+const memberPageSize = 10
 
 function getTodayDate() {
   const date = new Date()
@@ -62,7 +61,7 @@ function getMemberName(member: MemberRecord) {
   return `${member.firstName} ${member.lastName}`.trim()
 }
 
-function formatAccountDate(date: string) {
+function formatMemberDate(date: string) {
   if (!date) return '—'
   const parsed = new Date(`${date}T00:00:00`)
   return Number.isNaN(parsed.getTime())
@@ -73,14 +72,9 @@ function formatAccountDate(date: string) {
 export default function NewLoanApplication() {
   const [memberSearch, setMemberSearch] = useState('')
   const [memberListPage, setMemberListPage] = useState(1)
-  const [memberResults, setMemberResults] = useState<MemberRecord[]>([])
-  const [memberResultsQuery, setMemberResultsQuery] = useState('')
-  const [memberResultsPage, setMemberResultsPage] = useState(1)
-  const [memberResultsTotal, setMemberResultsTotal] = useState(0)
-  const [memberSearchLoading, setMemberSearchLoading] = useState(false)
-  const [selectedMemberId, setSelectedMemberId] = useState('')
   const [member, setMember] = useState<MemberRecord | null>(null)
-  const [accounts, setAccounts] = useState<LoanAccountSummary[]>([])
+  const [loanType, setLoanType] = useState('Personal')
+  const [loanPurpose, setLoanPurpose] = useState('')
   const [amountInput, setAmountInput] = useState('')
   const [openingDate, setOpeningDate] = useState(getTodayDate())
   const [frequency, setFrequency] = useState<RepaymentFrequency>('Daily')
@@ -113,64 +107,38 @@ export default function NewLoanApplication() {
   const extraAmount = calculation.totalRepayment - regularInstallment * numberOfInstallments
   const lastInstallment = calculation.schedule[calculation.schedule.length - 1]?.instalment ?? 0
   const memberSearchQuery = memberSearch.trim()
-  const hasMemberSearchResults = memberSearchQuery.length >= 2
-  const currentMemberResults = memberResultsQuery === memberSearchQuery && memberResultsPage === memberListPage
-    ? memberResults
-    : []
-  const hasCurrentMemberSearch = memberResultsQuery === memberSearchQuery && memberResultsPage === memberListPage
-  const currentMemberResultsTotal = hasCurrentMemberSearch ? memberResultsTotal : 0
-  const memberListTotalPages = Math.max(1, Math.ceil(currentMemberResultsTotal / memberPageSize))
-
-  useEffect(() => {
-    const query = memberSearchQuery
-    if (selectedMemberId || query.length < 2) return
-
-    const timeout = window.setTimeout(() => {
-      setMemberSearchLoading(true)
-      const normalizedQuery = query.toLocaleLowerCase()
-      const matches = demoLoanMembers.filter(candidate => [
-        candidate.memberNumber,
-        candidate.firstName,
-        candidate.lastName,
-        candidate.mobileNumber,
-      ].some(value => value.toLocaleLowerCase().includes(normalizedQuery)))
-      const start = (memberListPage - 1) * memberPageSize
-      setMemberResults(matches.slice(start, start + memberPageSize))
-      setMemberResultsQuery(query)
-      setMemberResultsPage(memberListPage)
-      setMemberResultsTotal(matches.length)
-      setMemberSearchLoading(false)
-    }, 250)
-
-    return () => window.clearTimeout(timeout)
-  }, [memberListPage, memberSearchQuery, selectedMemberId])
+  const matchingMembers = demoLoanMembers.filter(candidate => {
+    if (!memberSearchQuery) return true
+    const normalizedQuery = memberSearchQuery.toLocaleLowerCase()
+    return [
+      candidate.memberNumber,
+      getMemberName(candidate),
+      candidate.mobileNumber,
+      candidate.email,
+    ].some(value => value.toLocaleLowerCase().includes(normalizedQuery))
+  })
+  const memberListTotalPages = Math.max(1, Math.ceil(matchingMembers.length / memberPageSize))
+  const currentMemberResults = matchingMembers.slice(
+    (memberListPage - 1) * memberPageSize,
+    memberListPage * memberPageSize,
+  )
 
   function chooseMember(result: MemberRecord) {
-    setSelectedMemberId(result.id)
     setMember(result)
-    setMemberSearchLoading(false)
-    setAccounts(demoLoanAccounts.filter(account => account.memberRecordId === result.id))
     setMemberSearch(`${result.memberNumber} — ${result.firstName} ${result.lastName}`)
   }
 
   function clearMember() {
-    setSelectedMemberId('')
-    setMemberSearchLoading(false)
     setMember(null)
-    setAccounts([])
     setMemberSearch('')
-    setMemberResults([])
-    setMemberResultsQuery('')
+    setMemberListPage(1)
     setErrors([])
   }
 
   function handleMemberSearch(value: string) {
     setMemberSearch(value)
     setMemberListPage(1)
-    setMemberSearchLoading(false)
-    setSelectedMemberId('')
     setMember(null)
-    setAccounts([])
   }
 
   function submitApplication(event: FormEvent<HTMLFormElement>) {
@@ -202,33 +170,35 @@ export default function NewLoanApplication() {
       />
 
       <section className="loan-quick-search" aria-label="Search for a member">
-        <label htmlFor="loan-member-search">Search member by ID, name, or phone number</label>
+        <label htmlFor="loan-member-search">Search members by name, mobile number, email, or ID</label>
         <input
           id="loan-member-search"
           type="search"
           value={memberSearch}
           onChange={event => handleMemberSearch(event.target.value)}
           onKeyDown={event => {
-            if (event.key === 'Enter' && currentMemberResults[0]) {
+            if (event.key === 'Enter' && memberSearchQuery && currentMemberResults[0]) {
               event.preventDefault()
               chooseMember(currentMemberResults[0])
             }
           }}
-          placeholder="Enter member ID, name, or phone number"
+          placeholder="Search by name, mobile number, email, or ID"
           autoComplete="off"
         />
-        {memberSearchQuery.length === 1 && <p>Type at least 2 characters to search.</p>}
-        {memberSearchLoading && <p role="status">Searching members…</p>}
-        {!memberSearchLoading && hasMemberSearchResults && hasCurrentMemberSearch && currentMemberResults.length === 0 && (
-          <p>No member matches that ID, name, or phone number.</p>
+        {currentMemberResults.length === 0 && (
+          <p>No members match your search. Try a name, mobile number, email, or ID.</p>
         )}
         {currentMemberResults.length > 0 && (
           <>
+            <p className="loan-quick-search__count">
+              Showing {(memberListPage - 1) * memberPageSize + 1}-
+              {Math.min(memberListPage * memberPageSize, matchingMembers.length)} of {matchingMembers.length} members
+            </p>
             <div className="loan-quick-search__results" role="listbox" aria-label="Matching members">
               {currentMemberResults.map(result => (
                 <button type="button" role="option" aria-selected={false} key={result.id} onClick={() => chooseMember(result)}>
                   <strong>{result.firstName} {result.lastName}</strong>
-                  <span>{result.memberNumber} · {result.mobileNumber} · {result.branchName}</span>
+                  <span>{result.memberNumber} · {result.mobileNumber} · {result.email} · {result.branchName}</span>
                 </button>
               ))}
             </div>
@@ -254,6 +224,17 @@ export default function NewLoanApplication() {
 
           <div className="loan-quick-application__layout">
             <section className="loan-quick-fields" aria-label="Loan details">
+              <label>Loan Type
+                <select value={loanType} onChange={event => setLoanType(event.target.value)}>
+                  <option>Personal</option>
+                  <option>Vehicle</option>
+                  <option>Gold</option>
+                  <option>Property</option>
+                </select>
+              </label>
+              <label>Loan Purpose
+                <input type="text" value={loanPurpose} onChange={event => setLoanPurpose(event.target.value)} placeholder="Enter loan purpose" />
+              </label>
               <label>Loan Amount (₹)
                 <input type="number" min="1000" max="999999999999.99" step="0.01" value={amountInput} onChange={event => setAmountInput(event.target.value)} required />
               </label>
@@ -304,35 +285,18 @@ export default function NewLoanApplication() {
               <div className="loan-quick-member__identity">
                 <span className="loan-quick-member__initials" aria-hidden="true">{member.firstName.slice(0, 1)}{member.lastName.slice(0, 1)}</span>
                 <div>
-                  <h3>{memberName} {member.memberNumber}</h3>
-                  <p>{memberAddress || 'Address not available'}</p>
+                  <h3>{memberName}</h3>
+                  <p>Member ID: {member.memberNumber}</p>
                 </div>
               </div>
-              <div className="loan-quick-accounts">
-                <h3>Existing Loan Accounts</h3>
-                {accounts.length === 0 && <p>No existing loan accounts for this member.</p>}
-                {accounts.length > 0 && (
-                  <div className="loan-table-scroll">
-                    <table className="loan-quick-accounts__table">
-                      <thead>
-                        <tr><th>Account No</th><th>Opening Date</th><th>Loan Amount</th><th>Total Amount</th><th>Paid</th><th>Due</th></tr>
-                      </thead>
-                      <tbody>
-                        {accounts.map(account => (
-                          <tr key={account.accountNo}>
-                            <td>{account.accountNo}</td>
-                            <td>{formatAccountDate(account.loanDate)}</td>
-                            <td>{formatLoanCurrency(account.amount)}</td>
-                            <td>{formatLoanCurrency(account.payable)}</td>
-                            <td>{formatLoanCurrency(account.payment)}</td>
-                            <td>{formatLoanCurrency(account.due)}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
+              <dl className="loan-quick-member__details">
+                <div><dt>Mobile Number</dt><dd>{member.mobileNumber || '—'}</dd></div>
+                <div><dt>Email</dt><dd>{member.email || '—'}</dd></div>
+                <div><dt>Branch</dt><dd>{member.branchName || '—'}</dd></div>
+                <div><dt>Member Since</dt><dd>{formatMemberDate(member.registrationDate)}</dd></div>
+                <div><dt>Status</dt><dd>{member.status || '—'}</dd></div>
+                <div className="loan-quick-member__address"><dt>Address</dt><dd>{memberAddress || 'Address not available'}</dd></div>
+              </dl>
             </section>
           </div>
         </form>

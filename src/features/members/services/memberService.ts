@@ -87,7 +87,6 @@ type MemberApiRecord = {
   bank_account_type?: string | null
   bank_document_reference?: string | null
   bank_verification_status?: string | null
-  communication_whatsapp_consent?: boolean | null
   internal_remarks?: string | null
 }
 
@@ -138,7 +137,8 @@ type MemberPayload = {
   bank_account_type?: string | null
   bank_document_reference?: string | null
   bank_verification_status?: string
-  communication_whatsapp_consent?: boolean
+  initial_password?: string
+  new_password?: string
   internal_remarks?: string | null
 }
 
@@ -237,7 +237,6 @@ function mapMember(member: MemberApiRecord): MemberRecord {
     accountType: member.bank_account_type ?? '',
     bankDocumentReference: member.bank_document_reference ?? '',
     bankVerification: member.bank_verification_status ?? '',
-    communicationWhatsappConsent: member.communication_whatsapp_consent ?? false,
     internalRemarks: member.internal_remarks ?? '',
   }
 }
@@ -306,8 +305,33 @@ async function buildPayload(
     bank_name: optionalValue(formData, 'bankName'),
     ifsc_code: optionalValue(formData, 'ifscCode'),
     bank_account_type: optionalValue(formData, 'accountType'),
-    communication_whatsapp_consent: formData.getAll('communicationWhatsappConsent').includes('true'),
     internal_remarks: optionalValue(formData, 'internalRemarks'),
+  }
+  const fieldsNotShownInRegistrationForm = [
+    ['villageTown', 'village_town'],
+    ['postOffice', 'post_office'],
+    ['policeStation', 'police_station'],
+    ['localBody', 'gram_panchayat_municipality'],
+    ['district', 'district'],
+    ['state', 'state'],
+    ['pinCode', 'pin_code'],
+    ['residenceType', 'residence_type'],
+    ['nomineeName', 'nominee_full_name'],
+    ['nomineeMobile', 'nominee_mobile_number'],
+    ['nomineeAddress', 'nominee_address'],
+    ['accountHolder', 'account_holder_name'],
+    ['bankName', 'bank_name'],
+    ['ifscCode', 'ifsc_code'],
+    ['accountType', 'bank_account_type'],
+    ['internalRemarks', 'internal_remarks'],
+  ] as const
+  for (const [formField, payloadField] of fieldsNotShownInRegistrationForm) {
+    if (existingMember && !formData.has(formField)) delete payload[payloadField]
+  }
+  const memberPassword = getValue(formData, 'memberPassword')
+  if (memberPassword) {
+    if (existingMember) payload.new_password = memberPassword
+    else payload.initial_password = memberPassword
   }
   const registrationDate = getValue(formData, 'registrationDate')
   if (registrationDate) payload.registration_date = registrationDate
@@ -317,11 +341,9 @@ async function buildPayload(
     payload.registered_by_employee_id = registeredByEmployeeId || null
   }
 
-  const yearsAtAddress = getValue(formData, 'yearsAtAddress')
-  if (yearsAtAddress) {
-    payload.years_at_current_address = Number(yearsAtAddress)
-  } else {
-    payload.years_at_current_address = null
+  if (formData.has('yearsAtAddress') || !existingMember) {
+    const yearsAtAddress = getValue(formData, 'yearsAtAddress')
+    payload.years_at_current_address = yearsAtAddress ? Number(yearsAtAddress) : null
   }
 
   const branchId = getValue(formData, 'registrationBranch')
@@ -384,6 +406,7 @@ async function buildPayload(
     }
   }
   const replacedLegacyReferences = new Set<string>()
+  const uploadedKycDocumentReferences: string[] = []
   for (const fileConfig of files) {
     const file = getFile(formData, fileConfig.field)
     if (!file) continue
@@ -403,6 +426,10 @@ async function buildPayload(
     } else {
       payload[fileConfig.target] = key
     }
+  }
+  for (const field of ['panCard', 'aadhaarCard']) {
+    const file = getFile(formData, field)
+    if (file) uploadedKycDocumentReferences.push(await uploadMemberFile(file, 'document'))
   }
 
   if (existingMember) {
@@ -452,10 +479,13 @@ async function buildPayload(
         .getAll('removeKycDocument')
         .filter((value): value is string => typeof value === 'string'),
     ])
-    if (removedLegacyFiles.size) {
-      payload.kyc_document_references = (existingMember.kycDocumentReferences ?? [])
-        .filter((key) => !removedLegacyFiles.has(key))
+    const retainedReferences = (existingMember.kycDocumentReferences ?? [])
+      .filter((key) => !removedLegacyFiles.has(key))
+    if (removedLegacyFiles.size || uploadedKycDocumentReferences.length) {
+      payload.kyc_document_references = [...new Set([...retainedReferences, ...uploadedKycDocumentReferences])]
     }
+  } else if (uploadedKycDocumentReferences.length) {
+    payload.kyc_document_references = uploadedKycDocumentReferences
   }
 
   const bankAccountNumber = getValue(formData, 'accountNumber')

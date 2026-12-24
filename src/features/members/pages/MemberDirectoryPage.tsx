@@ -12,6 +12,8 @@ type MemberDirectoryPageProps = {
   feedback: string | null
   error: string | null
   isLoading: boolean
+  canEdit: boolean
+  canRegister: boolean
   canDelete: boolean
   onClearFeedback: () => void
   onEdit: (memberId: string) => void
@@ -36,6 +38,8 @@ function MemberDirectoryPage({
   feedback,
   error,
   isLoading,
+  canEdit,
+  canRegister,
   canDelete,
   onClearFeedback,
   onEdit,
@@ -179,9 +183,11 @@ function MemberDirectoryPage({
               <ArrowLeft size={16} /> All members
             </button>
             <div className="member-profile__actions">
-              <button type="button" className="member-directory__secondary" onClick={() => onEdit(selectedMember.id)}>
-                <Pencil size={15} /> Edit
-              </button>
+              {canEdit && (
+                <button type="button" className="member-directory__secondary" onClick={() => onEdit(selectedMember.id)}>
+                  <Pencil size={15} /> Edit
+                </button>
+              )}
               {canDelete && (
                 <button type="button" className="member-directory__danger" onClick={() => setMemberToDelete(selectedMember)}>
                   <Trash2 size={15} /> Delete
@@ -318,9 +324,11 @@ function MemberDirectoryPage({
                               <button type="button" onClick={() => openMember(member.id)} aria-label={`View ${member.firstName} ${member.lastName}`}>
                                 <Eye size={15} /><span>View</span>
                               </button>
-                              <button type="button" onClick={() => onEdit(member.id)} aria-label={`Edit ${member.firstName} ${member.lastName}`}>
-                                <Pencil size={15} /><span>Edit</span>
-                              </button>
+                              {canEdit && (
+                                <button type="button" onClick={() => onEdit(member.id)} aria-label={`Edit ${member.firstName} ${member.lastName}`}>
+                                  <Pencil size={15} /><span>Edit</span>
+                                </button>
+                              )}
                               {canDelete && (
                                 <button type="button" onClick={() => setMemberToDelete(member)} aria-label={`Delete ${member.firstName} ${member.lastName}`}>
                                   <Trash2 size={15} /><span>Delete</span>
@@ -362,9 +370,11 @@ function MemberDirectoryPage({
                         <button type="button" onClick={() => openMember(member.id)} aria-label={`View ${member.firstName} ${member.lastName}`}>
                           <Eye size={15} /> View
                         </button>
-                        <button type="button" onClick={() => onEdit(member.id)} aria-label={`Edit ${member.firstName} ${member.lastName}`}>
-                          <Pencil size={15} /> Edit
-                        </button>
+                        {canEdit && (
+                          <button type="button" onClick={() => onEdit(member.id)} aria-label={`Edit ${member.firstName} ${member.lastName}`}>
+                            <Pencil size={15} /> Edit
+                          </button>
+                        )}
                         {canDelete && (
                           <button
                             type="button"
@@ -385,7 +395,7 @@ function MemberDirectoryPage({
                 <Users size={25} />
                 <strong>{members.length ? 'No matching members' : 'No members registered yet'}</strong>
                 <span>{members.length ? 'Try another name, ID, mobile number or branch.' : totalMembers ? 'There are no members on this page.' : 'Register a member to add the first profile.'}</span>
-                {!totalMembers && <button type="button" onClick={onRegister}>Register Member</button>}
+                {!totalMembers && canRegister && <button type="button" onClick={onRegister}>Register Member</button>}
               </div>
             )}
             {totalPages > 1 && (

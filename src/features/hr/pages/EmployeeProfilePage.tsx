@@ -16,6 +16,8 @@ const tabs = ['Overview', 'Personal Details', 'Employment Details', 'Bank Detail
 
 type Props = {
   employee: EmployeeRecord
+  canEdit: boolean
+  canChangeStatus: boolean
   onBack: () => void
   onEdit: () => void
   onStatusChange: (status: 'active' | 'inactive') => Promise<void>
@@ -78,6 +80,8 @@ function downloadDetails(employee: EmployeeRecord) {
 
 export default function EmployeeProfilePage({
   employee,
+  canEdit,
+  canChangeStatus,
   onBack,
   onEdit,
   onStatusChange,
@@ -154,10 +158,10 @@ export default function EmployeeProfilePage({
         <div className="employee-profile-actions">
           <button className="hr-secondary-button" type="button" onClick={() => downloadDetails(employee)}><Download size={15} /> Download details</button>
           <button className="hr-secondary-button" type="button" onClick={() => window.print()}><Printer size={15} /> Print profile</button>
-          <button className="hr-secondary-button" type="button" onClick={() => void toggleStatus()} disabled={statusSaving}>
+          {canChangeStatus && <button className="hr-secondary-button" type="button" onClick={() => void toggleStatus()} disabled={statusSaving}>
             {statusSaving ? 'Saving…' : status === 'active' ? 'Deactivate' : 'Reactivate'}
-          </button>
-          <button className="hr-primary-button" type="button" onClick={onEdit}>Edit Profile</button>
+          </button>}
+          {canEdit && <button className="hr-primary-button" type="button" onClick={onEdit}>Edit Profile</button>}
         </div>
       </header>
       <div className="hr-data-notice" role="note">This employee profile is loaded from the employee service.</div>
