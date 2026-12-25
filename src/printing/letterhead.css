@@ -1,0 +1,132 @@
+@page { size: A4; margin: 0; }
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  color: #18365b;
+  font: 10pt/1.42 Arial, sans-serif;
+  overflow-wrap: anywhere;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+/* Fixed elements repeat on each page. An image also prints with background graphics off. */
+body > img {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  width: 210mm;
+  height: 297mm;
+}
+body > header {
+  position: fixed;
+  top: 55mm;
+  left: 14mm;
+  right: 14mm;
+  display: flex;
+  justify-content: space-between;
+  gap: 6mm;
+  color: #435350;
+  font-size: 9.5pt;
+}
+body > header span:last-child { white-space: nowrap; }
+body > main {
+  padding: 66mm 14mm 28mm;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+h1, h2, h3, h5 { margin: 0 0 2mm; color: #0d3070; break-after: avoid; }
+h1, .emi-payment-entry__print-member h3 { font-size: 18pt; }
+h2, h5 { margin-top: 4mm; font-size: 12pt; }
+h3 { font-size: 10pt; }
+p { margin: 1.5mm 0; }
+dl, .reports-summary-cards, .loan-account-document-agreement-parties {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 6mm;
+  margin: 0 0 4mm;
+}
+dl > div, .reports-summary-card {
+  padding: 1.8mm 0;
+  border-bottom: .25mm solid #ccd9e6;
+  break-inside: avoid;
+}
+dt, .reports-summary-card__top, small { font-size: 8.5pt; color: #49617d; }
+dd { margin: .6mm 0 0; font-weight: bold; }
+table { width: 100%; border-collapse: collapse; font-size: 8.5pt; font-variant-numeric: tabular-nums; }
+thead { display: table-header-group; }
+tr, li { break-inside: avoid; }
+td, th { border: .25mm solid #c9d6e4; padding: 1.8mm; text-align: left; }
+th { color: #0d3070; background: #e9f1fa; }
+
+.payment-receipt > header, .loan-account-document-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5mm;
+  padding-bottom: 3mm;
+  border-bottom: .5mm solid #0f8078;
+  break-after: avoid;
+}
+.payment-receipt h1, .loan-account-document-heading h1 { margin: 0; }
+.payment-receipt header span, .loan-account-document-heading span {
+  font-size: 8pt;
+  font-weight: bold;
+  color: #08675e;
+  text-transform: uppercase;
+  letter-spacing: .3mm;
+}
+.payment-receipt header strong { display: block; color: #0d3070; font-size: 18pt; }
+.payment-receipt header div:last-child { text-align: right; }
+.payment-receipt dl > div { padding: 5mm 0; }
+.payment-receipt dd { font-size: 11pt; }
+.emi-payment-entry__print-member p { margin: .6mm 0; }
+.emi-payment-entry__ledger-table :is(td, th):is(:nth-child(3), :nth-child(5)) { text-align: right; }
+.emi-payment-entry__collections-table :is(td, th):last-child:not([colspan]) { display: none; }
+
+.loan-account-document-watermark, .loan-account-document-letterhead,
+.hr-letter-preview > header, .hr-slip-preview > header, .hr-letter-paper > p:first-child,
+.employee-profile-topline, .employee-profile-actions, .employee-profile-photo, .employee-profile-tabs,
+.reports-back-button, .reports-breadcrumb, .reports-filters, .reports-actions-row,
+.reports-table-pagination, .reports-inline-error, .hr-form-error { display: none; }
+
+.loan-account-document-sheet dl:not(.loan-account-document-agreement-fields),
+.loan-account-document-agreement-parties, .employee-profile-grid, .reports-summary-cards {
+  margin-top: 3mm;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.loan-account-document-table :is(th, td) { padding: 1.35mm; }
+.loan-account-document-sheet[data-document="account-certificate"] { font-size: 9.5pt; line-height: 1.28; }
+.loan-account-document-sheet[data-document="account-certificate"] > section > dl {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.loan-account-document-sheet dl { margin: 1mm 0 2mm; }
+.loan-account-document-sheet dl > div { padding: 1mm 0; }
+.loan-account-document-sheet h2 { margin: 3mm 0 1mm; }
+.loan-account-document-agreement-parties strong, .loan-account-sanction-recipient strong,
+footer span, .reports-summary-card small { display: block; }
+.loan-account-sanction-recipient { margin: 4mm 0; }
+.loan-account-sanction-subject span { color: #49617d; font-size: 8pt; margin-right: 2mm; }
+.loan-account-document-agreement-clauses li { margin-bottom: 2mm; }
+.employee-profile-name p i::before { content: '·'; }
+.loan-account-document-signatures, .loan-account-document-agreement-signatures {
+  display: flex;
+  gap: 5mm;
+  padding-top: 17mm;
+  break-inside: avoid;
+}
+.loan-account-document-signatures span, .loan-account-document-agreement-signatures span {
+  flex: 1;
+  border-top: .25mm solid #49617d;
+  padding-top: 2mm;
+  font-size: 9pt;
+}
+footer { margin-top: 5mm; color: #49617d; font-size: 8pt; break-before: avoid; }
+.hr-letter-paper { font-size: 11pt; line-height: 1.65; }
+.hr-letter-paper p { margin: 5mm 0; }
+.employee-profile-header-meta, .employee-access-totals, .employee-access-modules { display: flex; gap: 4mm; }
+.employee-access-totals strong, .employee-access-groups h3 span { margin-inline: 1mm; }
+.reports-demo-notice { margin: 2mm 0; color: #49617d; font-size: 8pt; }
+.reports-table { font-size: 8pt; }
+.reports-table :is(th, td) { padding: 1mm; }

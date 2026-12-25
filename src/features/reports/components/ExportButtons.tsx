@@ -4,14 +4,14 @@ import './report-components.css'
 type Props = {
   onExportExcel?: () => void
   onExportPdf?: () => void
-  onPrint?: () => void
+  onPrint: () => void
   disabled?: boolean
 }
 
 export default function ExportButtons({
   onExportExcel,
   onExportPdf,
-  onPrint = () => window.print(),
+  onPrint,
   disabled = false,
 }: Props) {
   return (

@@ -1,3 +1,4 @@
+import { printSheet } from '@/printing/printSheet'
 import { useCallback, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, BadgeCheck, Banknote, ClipboardList, Percent, Wallet } from 'lucide-react'
@@ -105,7 +106,7 @@ export default function ReportDetailPage({ reportId }: Props) {
     setIsExporting(true)
     try {
       const allRows = await fetchAllFilteredRows()
-      exportToPdf(reportDefinition.name, columns, allRows)
+      await exportToPdf(reportDefinition.name, columns, allRows, reportDefinition.id)
     } catch (error) {
       setExportError(error instanceof Error ? error.message : 'Unable to export report data.')
     } finally {
@@ -137,6 +138,11 @@ export default function ReportDetailPage({ reportId }: Props) {
           disabled={result.status !== 'success' || rows.length === 0 || isExporting}
           onExportExcel={handleExcelExport}
           onExportPdf={handlePdfExport}
+          onPrint={() => void printSheet({
+            title: reportDefinition.name,
+            reference: reportDefinition.id,
+            content: '.reports-page',
+          })}
         />
       </div>
       {result.status === 'loading' && <LoadingSkeleton />}

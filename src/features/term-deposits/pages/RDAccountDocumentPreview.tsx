@@ -1,3 +1,4 @@
+import { printSheet } from '@/printing/printSheet'
 import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { Download, X } from 'lucide-react'
@@ -100,11 +101,11 @@ export default function RDAccountDocumentPreview({
         <header className="loan-account-document-controls">
           <div><span>RD ACCOUNT DOCUMENT</span><h2 id="rd-account-document-title">{title}</h2></div>
           <div>
-            <button type="button" className="loan-account-modal-submit" onClick={() => window.print()}><Download size={15} /> Print / Save PDF</button>
+            <button type="button" className="loan-account-modal-submit" onClick={() => void printSheet({ title, reference: account.id, content: '.loan-account-document-sheet' })}><Download size={15} /> Print / Save PDF</button>
             <button type="button" onClick={onClose} aria-label="Close document preview"><X size={18} /></button>
           </div>
         </header>
-        <article className="loan-account-document-sheet">
+        <article className="loan-account-document-sheet" data-document={documentType}>
           <div className="loan-account-document-watermark" aria-hidden="true">
             {Array.from({ length: 10 }, (_, index) => <span key={index}>AM DOOR TO DOOR MICRO FOUNDATION</span>)}
           </div>
@@ -132,6 +133,7 @@ export default function RDAccountDocumentPreview({
               <div><dt>RD account</dt><dd>{account.id}</dd></div>
               <div><dt>Product</dt><dd>{account.productName}</dd></div>
               <div><dt>Status</dt><dd>{account.status}</dd></div>
+              {documentType !== 'account-certificate' && <div><dt>Branch</dt><dd>{account.member.branch}</dd></div>}
               <div><dt>Start date</dt><dd>{formatRDDate(account.startDate)}</dd></div>
               <div><dt>Maturity date</dt><dd>{formatRDDate(account.maturityDate)}</dd></div>
             </dl>
