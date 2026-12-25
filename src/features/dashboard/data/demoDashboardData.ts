@@ -96,7 +96,6 @@ export const dashboardNavigation: DashboardNavigationItem[] = [
     ],
   },
   { label: 'Loan Applications', icon: ClipboardList, children: ['Personal Loan Applications', 'Group Loan Applications'] },
-  { label: 'Loan Disbursement', icon: CircleDollarSign },
   {
     label: 'EMI Collection',
     icon: Wallet,

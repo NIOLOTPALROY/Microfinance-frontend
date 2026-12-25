@@ -11,7 +11,7 @@ function BranchPerformance({ onViewDetails, branches = [], loading }: BranchPerf
   const colors = ['blue', 'green', 'purple', 'orange'] as const
 
   return (
-    <article className="overview-card branch-card" id="branch-performance">
+    <article className="overview-card branch-performance-card" id="branch-performance">
       <div className="overview-card__heading">
         <h2><Building2 size={19} /> Branch Performance</h2>
         <button className="text-link" type="button" onClick={onViewDetails}>View Details <ArrowRight size={14} /></button>

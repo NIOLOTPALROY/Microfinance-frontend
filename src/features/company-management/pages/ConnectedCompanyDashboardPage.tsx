@@ -217,7 +217,7 @@ export default function ConnectedCompanyDashboardPage() {
     {
       label: 'Active directors',
       value: dashboard.metrics.activeDirectors.toLocaleString('en-IN'),
-      detail: 'Persisted director records',
+      detail: 'Current directors',
       icon: Users,
       tone: 'green' as const,
     },

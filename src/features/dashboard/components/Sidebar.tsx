@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { ChevronDown, ChevronLeft, ChevronRight, HandCoins, X } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, X } from 'lucide-react'
+import MissionCard from './MissionCard'
 import brandLogo from '../../../assets/Logo.webp'
 import { canAccessDashboardItem } from '../../auth/dashboardPermissions'
 import { dashboardNavigation } from '../data/demoDashboardData'
@@ -13,18 +14,34 @@ type SidebarProps = {
   onNavigate: (label: string) => void
   onToggleCollapsed: () => void
   onCloseMobile: () => void
+  onOpenMission: () => void
 }
 
 function Sidebar({
   activeItem,
-  collapsed,
+  collapsed: compact,
   mobileOpen,
   permissions,
   isAdmin,
   onNavigate,
   onToggleCollapsed,
   onCloseMobile,
+  onOpenMission,
 }: SidebarProps) {
+  const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 680px)').matches)
+  const closeRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    const screen = window.matchMedia('(max-width: 680px)')
+    const update = () => setMobile(screen.matches)
+    screen.addEventListener('change', update)
+    return () => screen.removeEventListener('change', update)
+  }, [])
+
+  useEffect(() => {
+    if (mobileOpen && mobile) closeRef.current?.focus()
+  }, [mobileOpen, mobile])
+
+  const collapsed = compact && !mobile
   const navRef = useRef<HTMLElement | null>(null)
   const activeSubitemRef = useRef<HTMLButtonElement | null>(null)
   const companyDashboardRef = useRef<HTMLButtonElement | null>(null)
@@ -82,8 +99,12 @@ function Sidebar({
 
   function handleItemClick(label: string, children?: string[]) {
     if (children?.length) {
-      if (collapsed) onToggleCollapsed()
-      toggleExpanded(label)
+      if (collapsed) {
+        onToggleCollapsed()
+        setExpandedItem(label)
+      } else {
+        toggleExpanded(label)
+      }
       if (['EMI Collection', 'Group Loans', 'Term Deposits (RD)'].includes(label)) {
         selectItem(children[0])
       }
@@ -98,7 +119,10 @@ function Sidebar({
       {mobileOpen && (
         <button className="sidebar-backdrop" type="button" onClick={onCloseMobile} aria-label="Close navigation" />
       )}
-      <aside className={`micro-sidebar${collapsed ? ' micro-sidebar--collapsed' : ''}${mobileOpen ? ' micro-sidebar--open' : ''}`}>
+      <aside
+        inert={mobile && !mobileOpen}
+        onKeyDown={event => { if (event.key === 'Escape') onCloseMobile() }}
+        className={`micro-sidebar${collapsed ? ' micro-sidebar--collapsed' : ''}${mobileOpen ? ' micro-sidebar--open' : ''}`}>
         <button
           className="sidebar-collapse"
           type="button"
@@ -108,15 +132,14 @@ function Sidebar({
         >
           {collapsed ? <ChevronRight size={17} /> : <ChevronLeft size={17} />}
         </button>
-        <button className="sidebar-mobile-close" type="button" onClick={onCloseMobile} aria-label="Close navigation">
+        <button ref={closeRef} className="sidebar-mobile-close" type="button" onClick={onCloseMobile} aria-label="Close navigation">
           <X size={19} />
         </button>
 
-        <a className="micro-brand" href="#dashboard" onClick={() => selectItem('Dashboard')}>
+        <a aria-label="AM Door To Door Micro Foundation dashboard" className="micro-brand" href="#dashboard" onClick={() => selectItem('Dashboard')}>
           <img className="microfinance-logo" src={brandLogo} alt="" />
           <strong>AM Door To Door</strong>
           <span>Micro Foundation</span>
-          <small>Together for a Better Life</small>
         </a>
 
         <nav ref={navRef} className="micro-nav" aria-label="Dashboard navigation">
@@ -138,11 +161,12 @@ function Sidebar({
                     type="button"
                     onClick={() => handleItemClick(label, children)}
                     aria-current={selected ? 'page' : undefined}
-                    aria-expanded={children ? expanded : undefined}
+                    aria-expanded={children ? expanded && !collapsed : undefined}
                     aria-controls={children ? submenuId : undefined}
+                    aria-label={label}
                     title={collapsed ? label : undefined}
                   >
-                    <span className={`micro-nav__icon micro-nav__icon--${iconClass}`}><Icon size={17} /></span>
+                    <span className="micro-nav__icon"><Icon size={18} /></span>
                     <span className="micro-nav__label">{label}</span>
                     {badge && <span className="micro-nav__badge">{badge}</span>}
                   </button>
@@ -184,10 +208,7 @@ function Sidebar({
           })}
         </nav>
 
-        <div className="sidebar-promo">
-          <div className="sidebar-promo__art"><HandCoins size={48} strokeWidth={1.3} /></div>
-          <p>Empowering<br />People, Building<br /><strong>Prosperity</strong></p>
-        </div>
+        <MissionCard onOpenMission={onOpenMission} />
       </aside>
     </>
   )

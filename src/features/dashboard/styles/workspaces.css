@@ -1,0 +1,164 @@
+/* Shared navigation is loaded with the shell so it also works on direct entry. */
+@media screen {
+  #root .micro-content:not(#dashboard) {
+    background-color: var(--canvas);
+    overflow: auto;
+    scroll-padding-top: 82px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  #root .micro-content :is(
+    .member-module-nav, .loan-application-tabs, .personal-loan-subnav, .group-loans-nav, .rd-tabs,
+    .reports-module-nav, .company-management-nav, .expense-workspace-nav,
+    .employee-management-nav, .emi-workspace__nav
+  ) {
+    position: sticky;
+    top: 10px;
+    z-index: 4;
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 4px;
+    max-width: 100%;
+    overflow-x: auto;
+    padding: 6px;
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    background: var(--surface);
+    box-shadow: var(--panel-shadow);
+    scrollbar-width: thin;
+    scrollbar-color: #859bb760 transparent;
+
+    > :is(button, a) {
+      display: inline-flex;
+      flex: 0 0 auto;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 38px;
+      padding: 7px 14px;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 580;
+      white-space: nowrap;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background-color .15s, color .15s;
+    }
+
+    > :is(button, a):hover { background: var(--hover); color: var(--action); }
+
+    > :is(.active, .is-active, [aria-current="page"]) {
+      background: var(--hover);
+      color: var(--action);
+      font-weight: 650;
+      box-shadow: inset 0 -2px #12998e;
+    }
+  }
+
+  #root .micro-content :is(.member-module-nav, .loan-application-tabs) { margin-bottom: 16px; }
+
+  #root .micro-content:is(.micro-content--registration, .micro-content--members, .micro-content--group-loans, .micro-content--term-deposits, .micro-content--loans) {
+    padding-top: 16px;
+  }
+
+  #root .micro-content .emi-payment-entry__account-table-wrap > p {
+    padding: 26px 12px;
+    text-align: center;
+    color: var(--muted);
+  }
+
+  #root .micro-content .emi-payment-entry__account-table-wrap:empty { display: none; }
+
+  #root .micro-content :is(
+    .member-registration__hero, .member-directory__hero, .loan-page-header,
+    .group-dashboard-hero, .loan-applications-module__hero, .emi-workspace__header,
+    .reports-category-header, .reports-page-header, .rd-page-heading,
+    .employee-management-workspace .hr-page-header,
+    .company-page__header, .expense-page__header
+  ) {
+    min-height: 124px;
+    border-radius: 16px;
+    padding: 21px clamp(20px, 2.1vw, 32px);
+    box-shadow: 0 5px 14px rgb(15 61 117 / 9%);
+  }
+
+  #root .micro-content h1 {
+    font-weight: 660;
+    letter-spacing: -.035em;
+    line-height: 1.22;
+    overflow-wrap: anywhere;
+  }
+
+  #root .micro-content h2 { font-weight: 650; letter-spacing: -.015em; }
+  #root .micro-content h3 { font-weight: 630; }
+  #root .micro-content .branch-page__header > div > span {
+    font-size: 13px;
+    color: var(--muted);
+  }
+  #root .micro-content .branch-page__header p {
+    font-size: 11px;
+    letter-spacing: .12em;
+    color: var(--action);
+  }
+
+  #root .micro-content :is(
+    .hr-card, .hr-form-section, .member-form-section, .branch-card,
+    .loan-panel, .loan-table-panel, .rd-panel, .company-panel, .expense-panel,
+    .reports-table-card, .reports-summary-card, .emi-workspace__table-card,
+    .emi-payment-entry__search-card, .emi-payment-entry__payment-card
+  ) {
+    border-radius: 14px;
+    box-shadow: var(--panel-shadow);
+  }
+
+  #root .micro-content :is(
+    .loan-table, .loan-application-table, .rd-table, .branch-table, .emi-workspace table,
+    .reports-table, .member-directory__table, .expense-table, .company-table, .hr-employee-table
+  ) thead th {
+    background: var(--hover);
+    color: var(--ink);
+    border-bottom: 1px solid var(--line);
+  }
+
+  #root .micro-content table thead th {
+    letter-spacing: .035em;
+    font-weight: 680;
+    line-height: 1.45;
+  }
+
+  #root .micro-content table tbody tr:hover > td {
+    background-color: color-mix(in srgb, var(--bright-blue) 6%, transparent);
+  }
+
+  #root .micro-content :is(input, textarea, select):focus-visible {
+    outline: 3px solid rgb(8 120 255 / 22%);
+    outline-offset: 1px;
+    border-color: var(--bright-blue);
+  }
+
+  #root .micro-content :is(button, a):focus-visible {
+    outline: 3px solid #539bf8;
+    outline-offset: 2px;
+  }
+
+  #root .micro-content button:disabled { cursor: not-allowed; }
+}
+
+@media screen and (max-width: 680px) {
+  #root .micro-content :is(
+    .member-registration__hero, .member-directory__hero, .loan-page-header,
+    .group-dashboard-hero, .loan-applications-module__hero, .emi-workspace__header,
+    .reports-category-header, .reports-page-header, .rd-page-heading,
+    .employee-management-workspace .hr-page-header,
+    .company-page__header, .expense-page__header
+  ) {
+    min-height: auto;
+    padding: 18px;
+  }
+
+  #root .micro-content :is(input, select, textarea):focus { font-size: 16px; }
+}

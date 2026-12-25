@@ -325,7 +325,7 @@ export default function ExpenseManagementPage({ view }: { view: ExpenseManagemen
     <ExpensePage
       title={view === 'dashboard' ? 'Expenses' : view === 'all' ? 'All Expenses' : 'Add Expense'}
       description={view === 'dashboard'
-        ? 'Manage expenses, approvals and payments using persisted records.'
+        ? 'Track spending, review approvals and manage payments.'
         : view === 'all'
           ? 'Search and filter the expense register saved on the server.'
           : 'Submit an expense for review.'}
@@ -339,7 +339,7 @@ export default function ExpenseManagementPage({ view }: { view: ExpenseManagemen
         <ExpenseMetricCards metrics={[
           { label: 'Expenses in range', value: formatExpenseMoney(summary.totalAmount), detail: `${summary.count} recorded expenses`, icon: CalendarDays },
           { label: 'Pending approval', value: String(approvalSummary.pending), detail: 'Awaiting administrator review', icon: Wallet, tone: 'amber' },
-          { label: 'Approved', value: String(approvalSummary.approved), detail: 'Persisted approval decisions', icon: Banknote, tone: 'green' },
+          { label: 'Approved', value: String(approvalSummary.approved), detail: 'Approved expenses', icon: Banknote, tone: 'green' },
           { label: 'Returned for correction', value: String(approvalSummary.returnedForCorrection), detail: 'Submitted expenses needing changes', icon: Pencil, tone: 'violet' },
         ]} />
       </>}
@@ -381,7 +381,7 @@ export default function ExpenseManagementPage({ view }: { view: ExpenseManagemen
             { key: 'actions', label: 'Actions' },
           ]}
           rows={rows}
-          emptyMessage="No persisted expenses match these filters."
+          emptyMessage="No expenses match these filters."
         />
         <div className="expense-pagination">
           <span>{total ? `${(page - 1) * pageSize + 1}-${Math.min(page * pageSize, total)} of ${total}` : '0 expenses'}</span>
@@ -406,7 +406,7 @@ export default function ExpenseManagementPage({ view }: { view: ExpenseManagemen
       <ExpenseDialog
         open={viewingExpense !== null}
         title="Expense details"
-        description="Persisted expense record."
+        description="Expense details and payment history."
         onClose={() => setViewingExpense(null)}
         error={actionError}
         footer={<>

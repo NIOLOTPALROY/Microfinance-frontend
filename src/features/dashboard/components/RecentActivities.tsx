@@ -22,7 +22,7 @@ function RecentActivities({ onViewAll, activities, loading }: RecentActivitiesPr
       </div>
       <div className="activity-list">
         {loading && <div className="activity-row"><span className="activity-row__copy"><strong>Loading activities…</strong></span></div>}
-        {!loading && !activities?.length && <div className="activity-row"><span className="activity-row__copy"><strong>No recent activity</strong><small>Persisted loan activity will appear here.</small></span></div>}
+        {!loading && !activities?.length && <div className="activity-row"><span className="activity-row__copy"><strong>No recent activity</strong><small>Loan and repayment updates will appear here.</small></span></div>}
         {!loading && activities?.map(({ date, tone, title, detail, tag }) => (
           <div className="activity-row" key={`${date}-${title}-${detail}`}>
             <span className={`activity-row__icon activity-row__icon--${tone}`}><Activity size={16} /></span>

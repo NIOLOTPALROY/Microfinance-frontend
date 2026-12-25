@@ -340,6 +340,18 @@ export default function LoanApplicationsModule({
 
   return (
     <div className="loan-applications-module">
+      <header className="loan-applications-module__hero">
+        <div>
+          <span>LOAN OPERATIONS</span>
+          <h1>{selectedView === "personal" ? "Personal Loan Applications" : "Group Loan Applications"}</h1>
+          <p>Review applications, track their workflow, and take the required action.</p>
+        </div>
+        <div className="loan-applications-module__metrics" aria-label="Application summary">
+          <div><strong>{total}</strong><span>Total records</span></div>
+          <div><strong>{pageRows.filter(application => application.status !== "Draft" && application.status !== "Disbursed").length}</strong><span>In workflow</span></div>
+          <div><strong>{pageRows.filter(application => application.status === "Pending Verification" || application.status === "Pending Approval" || application.status === "Pending Disbursement").length}</strong><span>Needs action</span></div>
+        </div>
+      </header>
       {applicationsQuery.error && (
         <div className="loan-application-load-error" role="alert">
           <span>

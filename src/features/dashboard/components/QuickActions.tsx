@@ -1,4 +1,4 @@
-import { ArrowRight, BarChart3, Calculator, FileText, UserPlus, Zap } from 'lucide-react'
+import { ArrowUpRight, BarChart3, Calculator, FileText, UserPlus, Zap } from 'lucide-react'
 
 const actions = [
   { label: 'Add Member', icon: UserPlus, tone: 'blue', target: 'Register Member' },
@@ -23,9 +23,9 @@ function QuickActions({ onNavigate }: QuickActionsProps) {
             key={label}
             onClick={() => onNavigate(target)}
           >
-            <Icon size={29} strokeWidth={2.4} />
+            <Icon size={18} strokeWidth={2} />
             <strong>{label}</strong>
-            <ArrowRight className="quick-action__arrow" size={15} />
+            <ArrowUpRight className="quick-action__arrow" size={15} />
           </button>
         ))}
       </div>

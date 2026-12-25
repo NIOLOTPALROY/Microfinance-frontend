@@ -77,7 +77,7 @@
 
 .hr-metrics {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 11px;
   margin-bottom: 14px;
 }
@@ -93,6 +93,18 @@
   border-radius: 10px;
   background: #fff;
   box-shadow: 0 3px 12px rgb(37 76 131 / 4%);
+}
+
+.hr-metric {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 12px;
+}
+
+.hr-dashboard-chart > p {
+  padding: 48px 16px;
+  text-align: center;
+  color: var(--muted);
 }
 
 .hr-metric__icon {
@@ -124,10 +136,9 @@
 }
 
 .hr-metric > small {
-  margin-left: auto;
-  color: #9aa8ba;
-  font-size: 9px;
-  text-align: right;
+  grid-column: 2;
+  color: var(--muted);
+  font-size: 11px;
 }
 
 .hr-charts {
@@ -1084,7 +1095,7 @@
   color: #9fb2ca;
 }
 
-@media (max-width: 1000px) {
+@media (max-width: 1140px) {
   .hr-metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1126,9 +1137,6 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .hr-metric > small {
-    max-width: 68px;
-  }
 
   .hr-field-wide {
     grid-column: auto;

@@ -1,38 +1,18 @@
 import { useState } from 'react'
 import { ChevronDown, TrendingUp } from 'lucide-react'
+import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import type { DashboardSummary } from '../services/dashboardService'
 
-const chartLeft = 44
-const chartRight = 528
-const chartTop = 18
-const chartBottom = 142
+const series = [
+  { key: 'disbursement', label: 'Disbursement', color: '#0878ff' },
+  { key: 'collection', label: 'Collection', color: '#09b967' },
+  { key: 'pending', label: 'Pending applications', color: '#ff790c' },
+]
+const shortAmount = new Intl.NumberFormat('en-IN', { notation: 'compact', maximumFractionDigits: 1 })
 
 function FinancialOverview({ data, loading }: { data?: DashboardSummary['financialSeries']; loading?: boolean }) {
   const [period, setPeriod] = useState(12)
-  const seriesData = data?.slice(-period) ?? []
-  const months = seriesData.map(item => item.month)
-  const maxAmount = Math.max(
-    1,
-    ...seriesData.flatMap(item => [item.disbursement, item.collection]),
-  )
-  const maxPending = Math.max(1, ...seriesData.map(item => item.pending))
-  const chartValue = (value: number, maximum: number) => (value / maximum) * (chartBottom - chartTop)
-  const chartCoordinates = (values: number[], maximum: number) => values.map((value, index) => ({
-    x: chartLeft + index * ((chartRight - chartLeft) / Math.max(values.length - 1, 1)),
-    y: chartBottom - chartValue(value, maximum),
-  }))
-  const polyline = (values: number[], maximum: number) => chartCoordinates(values, maximum).map(({ x, y }) => `${x},${y}`).join(' ')
-  const areaPath = (values: number[], maximum: number) => {
-    const points = chartCoordinates(values, maximum)
-    if (!points.length) return ''
-    const line = points.map(({ x, y }) => `L ${x} ${y}`).join(' ')
-    return `M ${points[0].x} ${chartBottom} ${line} L ${points[points.length - 1].x} ${chartBottom} Z`
-  }
-  const series = [
-    { label: 'Disbursement', values: seriesData.map(item => item.disbursement), color: '#0785ff', maximum: maxAmount },
-    { label: 'Collection', values: seriesData.map(item => item.collection), color: '#09b967', maximum: maxAmount },
-    { label: 'Pending applications', values: seriesData.map(item => item.pending), color: '#ff790c', maximum: maxPending },
-  ]
+  const rows = data?.slice(-period) ?? []
 
   return (
     <article className="overview-card financial-card" id="financial-overview">
@@ -40,10 +20,8 @@ function FinancialOverview({ data, loading }: { data?: DashboardSummary['financi
         <h2><TrendingUp size={19} /> Financial Overview</h2>
         <label className="period-select-wrap">
           <span className="sr-only">Chart time period</span>
-          <select className="period-select" value={period} onChange={(event) => setPeriod(Number(event.target.value))}>
-            <option value={12}>Last 12 Months</option>
-            <option value={6}>Last 6 Months</option>
-            <option value={3}>Last 3 Months</option>
+          <select className="period-select" value={period} onChange={event => setPeriod(Number(event.target.value))}>
+            {[12, 6, 3].map(months => <option key={months} value={months}>Last {months} months</option>)}
           </select>
           <ChevronDown size={13} aria-hidden="true" />
         </label>
@@ -54,42 +32,36 @@ function FinancialOverview({ data, loading }: { data?: DashboardSummary['financi
         ))}
       </div>
       <div className="financial-chart">
-        <svg viewBox="0 0 540 164" role="img" aria-label={`Line chart for the last ${period} months showing disbursement and collection amounts on the left scale and pending application counts on the right scale`}>
-          <defs>
-            <linearGradient id="collection-area" x1="0" x2="0" y1="0" y2="1">
-              <stop stopColor="#18b86c" stopOpacity=".23" />
-              <stop offset="1" stopColor="#18b86c" stopOpacity="0" />
-            </linearGradient>
-            <linearGradient id="pending-area" x1="0" x2="0" y1="0" y2="1">
-              <stop stopColor="#ff8d16" stopOpacity=".16" />
-              <stop offset="1" stopColor="#ff8d16" stopOpacity="0" />
-            </linearGradient>
-          </defs>
-          {[18, 49, 80, 111, 142].map((y, index) => (
-            <g key={y}>
-              <line x1={chartLeft} x2={chartRight} y1={y} y2={y} stroke="#e7edf7" strokeWidth="1" />
-              <text x="35" y={y + 3} textAnchor="end" fill="#34415c" fontSize="9">{loading ? '—' : `${Math.round((maxAmount * (100 - index * 25)) / 100 / 100000)}L`}</text>
-              <text x="536" y={y + 3} textAnchor="end" fill="#34415c" fontSize="9">{loading ? '—' : Math.round((maxPending * (100 - index * 25)) / 100)}</text>
-            </g>
-          ))}
-          {chartCoordinates(months.map(() => 0), maxAmount).map(({ x }, index) => (
-            <line key={index} x1={x} x2={x} y1={chartTop} y2={chartBottom} stroke="#f0f3f8" strokeWidth="1" />
-          ))}
-          <path d={areaPath(series[1].values, series[1].maximum)} fill="url(#collection-area)" />
-          <path d={areaPath(series[2].values, series[2].maximum)} fill="url(#pending-area)" />
-          {series.map(({ label, values, color, maximum }) => (
-            <g key={label}>
-              <polyline points={polyline(values, maximum)} fill="none" stroke={color} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
-              {chartCoordinates(values, maximum).map(({ x, y }, index) => (
-                <circle key={index} cx={x} cy={y} r="3.1" fill="#fff" stroke={color} strokeWidth="2" />
+        {!rows.length ? (
+          <div className="chart-empty" role="status">{loading ? 'Loading chart…' : 'No financial activity to display'}</div>
+        ) : (
+          <ResponsiveContainer width="100%" height="100%">
+            <ComposedChart data={rows} margin={{ top: 10, bottom: 0, left: 0, right: 0 }}
+              title="Monthly disbursements and collections in rupees on the left, pending application counts on the right">
+              <defs>
+                <linearGradient id="disbursed-area" x2="0" y2="1">
+                  <stop stopColor="#0878ff" stopOpacity=".17" />
+                  <stop offset="1" stopColor="#0878ff" stopOpacity="0" />
+                </linearGradient>
+              </defs>
+              <CartesianGrid strokeDasharray="4 4" stroke="var(--line)" vertical={false} />
+              <XAxis dataKey="month" tick={{ fill: 'var(--muted)' }} axisLine={false} tickLine={false} tickMargin={10} minTickGap={12} />
+              <YAxis tickFormatter={value => '₹' + shortAmount.format(value)} width={57} tick={{ fill: 'var(--muted)' }} axisLine={false} tickLine={false} />
+              <YAxis yAxisId="count" orientation="right" width={38} allowDecimals={false} tickFormatter={shortAmount.format} tick={{ fill: 'var(--muted)' }} axisLine={false} tickLine={false} />
+              <Tooltip
+                contentStyle={{ background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 10 }}
+                formatter={(value, name) => (name === series[2].label ? '' : '₹') + Number(value).toLocaleString('en-IN')}
+              />
+              <Area dataKey="disbursement" name={series[0].label} stroke={series[0].color} strokeWidth={2.5}
+                fill="url(#disbursed-area)" dot={{ r: 2.5 }} isAnimationActive={false} />
+              {series.slice(1).map(({ key, color, label }) => (
+                <Line key={key} dataKey={key} name={label} yAxisId={key === 'pending' ? 'count' : 0}
+                  stroke={color} strokeWidth={2.5} strokeDasharray={key === 'pending' ? '5 4' : undefined}
+                  dot={{ r: 2.5 }} isAnimationActive={false} />
               ))}
-            </g>
-          ))}
-          {months.map((month, index) => {
-            const x = chartLeft + index * ((chartRight - chartLeft) / Math.max(months.length - 1, 1))
-            return <text key={month} x={x} y="158" textAnchor="middle" fill="#47536b" fontSize="9">{month}</text>
-          })}
-        </svg>
+            </ComposedChart>
+          </ResponsiveContainer>
+        )}
       </div>
     </article>
   )

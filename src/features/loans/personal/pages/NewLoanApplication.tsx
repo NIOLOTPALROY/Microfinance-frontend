@@ -1,4 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import {
+  ArrowRight, BadgeInfo, Building2, Calculator, CalendarDays, ClipboardList, Mail, MapPin,
+  Phone, Save, Search, UserRound, UserRoundSearch, UsersRound,
+} from 'lucide-react'
 import { notifyError, notifySuccess } from '../../../../services/notifications'
 import type { MemberRecord } from '../../../members/types'
 import memberService, { type MemberSearchResult } from '../../../members/services/memberService'
@@ -64,6 +68,13 @@ function getDurationMonths(duration: number, unit: DurationUnit) {
   return duration
 }
 
+function getFrequencyForDurationUnit(unit: DurationUnit): RepaymentFrequency {
+  if (unit === 'Days') return 'Daily'
+  if (unit === 'Weeks') return 'Weekly'
+  if (unit === 'Fortnights') return 'Fortnightly'
+  return 'Monthly'
+}
+
 function getMemberName(member: MemberRecord) {
   return `${member.firstName} ${member.lastName}`.trim()
 }
@@ -80,10 +91,12 @@ type Props = {
 
 function formatMemberDate(date: string) {
   if (!date) return '—'
-  const parsed = new Date(`${date}T00:00:00`)
+  const parsed = new Date(date)
   return Number.isNaN(parsed.getTime())
-    ? date
-    : new Intl.DateTimeFormat('en-GB').format(parsed)
+    ? '—'
+    : new Intl.DateTimeFormat('en-IN', {
+        day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata',
+      }).format(parsed)
 }
 
 export default function NewLoanApplication({
@@ -118,7 +131,7 @@ export default function NewLoanApplication({
   const [openingDate, setOpeningDate] = useState(initialApplicationDate)
   const [durationUnit, setDurationUnit] = useState<DurationUnit>(correctionApplication?.loan.durationUnit ?? 'Months')
   const [frequency, setFrequency] = useState<RepaymentFrequency>(initialFrequency)
-  const [customIntervalDaysInput, setCustomIntervalDaysInput] = useState(initialCustomInterval ? String(initialCustomInterval) : '')
+  const [customIntervalDaysInput] = useState(initialCustomInterval ? String(initialCustomInterval) : '')
   const [interestMethod, setInterestMethod] = useState<InterestMethod>(correctionApplication?.interest.method ?? 'Flat')
   const [rateInput, setRateInput] = useState(correctionApplication ? String(correctionApplication.interest.annualRate) : '')
   const [durationInput, setDurationInput] = useState(correctionApplication ? String(correctionApplication.loan.duration) : '')
@@ -157,6 +170,8 @@ export default function NewLoanApplication({
   const regularInstallment = Math.round(calculation.schedule[0]?.instalment ?? 0)
   const extraAmount = calculation.totalRepayment - regularInstallment * numberOfInstallments
   const lastInstallment = calculation.schedule[calculation.schedule.length - 1]?.instalment ?? 0
+  const hasEstimate = amount > 0 && duration > 0 && rateInput !== '' && rate >= 0
+  const formatEstimate = (value: number) => hasEstimate ? formatLoanCurrency(value) : '—'
   const memberSearchQuery = memberSearch.trim()
   const memberListTotalPages = Math.max(1, Math.ceil(memberTotal / memberPageSize))
 
@@ -407,30 +422,43 @@ export default function NewLoanApplication({
   }
 
   return (
-    <>
+    <div className="personal-application">
       <LoanPageHeader
-        title="Apply for a personal loan"
+        title={correctionApplication ? 'Update loan application' : 'Apply for a personal loan'}
         description={correctionApplication
           ? `Update and resubmit application ${correctionApplication.id}.`
           : 'Search for a registered member and submit a personal loan application.'}
       />
 
       <section className="loan-quick-search" aria-label="Search for a member">
-        <label htmlFor="loan-member-search">Search members by name, mobile number, or member ID</label>
-        <input
-          id="loan-member-search"
-          type="search"
-          value={memberSearch}
-          onChange={event => handleMemberSearch(event.target.value)}
-          onKeyDown={event => {
-            if (event.key === 'Enter' && memberResults[0]) {
-              event.preventDefault()
-              void chooseMember(memberResults[0])
-            }
-          }}
-          placeholder="Search by name, mobile, or member ID"
-          autoComplete="off"
-        />
+        <div className="loan-quick-search__bar">
+          <label htmlFor="loan-member-search">
+            <UsersRound size={18} aria-hidden="true" />
+            {member ? 'Selected member' : 'Find a member'}
+          </label>
+          <div className="loan-quick-search__input">
+            <Search size={17} aria-hidden="true" />
+            <input
+              id="loan-member-search"
+              type="search"
+              value={memberSearch}
+              onChange={event => handleMemberSearch(event.target.value)}
+              onKeyDown={event => {
+                if (event.key === 'Enter' && memberResults[0]) {
+                  event.preventDefault()
+                  void chooseMember(memberResults[0])
+                }
+              }}
+              placeholder="Search by name, mobile, or member ID"
+              autoComplete="off"
+            />
+          </div>
+          {member && (
+            <button type="button" className="loan-secondary" onClick={clearMember}>
+              <UserRoundSearch size={16} aria-hidden="true" /> Change member
+            </button>
+          )}
+        </div>
         {isRestoringMember && <p role="status">Loading the application member…</p>}
         {memberSelectionLoading && !isRestoringMember && <p role="status">Loading member details…</p>}
         {memberError && <p className="loan-validation" role="alert">{memberError}</p>}
@@ -486,129 +514,124 @@ export default function NewLoanApplication({
           event.preventDefault()
           void submitApplication('Pending Verification')
         }}>
-          <header className="loan-quick-application__header">
-            <h2>{correctionApplication ? 'Update loan application' : 'Loan application'}</h2>
-            <button type="button" className="loan-secondary" onClick={clearMember}>Change member</button>
-          </header>
-
           <div className="loan-quick-application__layout">
-            <section className="loan-quick-fields" aria-label="Loan details">
-              <label>Loan product
-                <select value={loanProduct} onChange={event => setLoanProduct(event.target.value)} required>
-                  {!['Personal', 'Vehicle', 'Gold', 'Property'].includes(loanProduct) && <option value={loanProduct}>{loanProduct}</option>}
-                  <option>Personal</option><option>Vehicle</option><option>Gold</option><option>Property</option>
-                </select>
-              </label>
-              <label>Loan Purpose
-                <input type="text" value={loanPurpose} onChange={event => setLoanPurpose(event.target.value)} placeholder="Enter loan purpose" maxLength={2000} required />
-              </label>
-              <label>Loan Amount (₹)
-                <input type="number" min="1000" max="999999999999.99" step="0.01" value={amountInput} onChange={event => setAmountInput(event.target.value)} required />
-              </label>
-              <label>Application Date
-                <input type="date" value={openingDate} onChange={event => {
-                  const nextDate = event.target.value
-                  setOpeningDate(nextDate)
-                  if (!isValidDate(collectionStartDate) || collectionStartDate <= nextDate) {
-                    setCollectionStartDate(getNextCollectionDate(
-                      nextDate,
-                      frequency,
-                      frequency === 'Custom' ? customIntervalDays : undefined,
-                    ))
-                  }
-                }} required />
-              </label>
-              <label>Loan duration unit
-                <select value={durationUnit} onChange={event => setDurationUnit(event.target.value as DurationUnit)}>
-                  <option>Days</option><option>Weeks</option><option>Fortnights</option><option>Months</option>
-                </select>
-              </label>
-              <label>Loan duration
-                <input type="number" min="1" max="1200" step="1" value={durationInput} onChange={event => setDurationInput(event.target.value)} required />
-              </label>
-              <label>Repayment frequency
-                <select value={frequency} onChange={event => {
-                  const nextFrequency = event.target.value as RepaymentFrequency
-                  setFrequency(nextFrequency)
-                  setCollectionStartDate(getNextCollectionDate(
-                    openingDate,
-                    nextFrequency,
-                    nextFrequency === 'Custom' ? customIntervalDays : undefined,
-                  ))
-                }}>
-                  <option>Daily</option><option>Weekly</option><option>Fortnightly</option><option>Monthly</option><option>Custom</option>
-                </select>
-              </label>
-              {frequency === 'Custom' && (
-                <label>Collection interval (days)
-                  <input type="number" min="1" max="365" step="1" value={customIntervalDaysInput} onChange={event => {
-                    setCustomIntervalDaysInput(event.target.value)
-                    setCollectionStartDate(getNextCollectionDate(openingDate, 'Custom', Number(event.target.value)))
+            <section className="loan-quick-panel" aria-labelledby="loan-details-heading">
+              <h2 id="loan-details-heading"><ClipboardList size={18} aria-hidden="true" /> Loan details</h2>
+              <div className="loan-quick-fields">
+                <label>Loan product
+                  <select value={loanProduct} onChange={event => setLoanProduct(event.target.value)} required>
+                    {!['Personal', 'Vehicle', 'Gold', 'Property'].includes(loanProduct) && <option value={loanProduct}>{loanProduct}</option>}
+                    <option>Personal</option><option>Vehicle</option><option>Gold</option><option>Property</option>
+                  </select>
+                </label>
+                <label>Loan purpose
+                  <input type="text" value={loanPurpose} onChange={event => setLoanPurpose(event.target.value)} placeholder="Enter loan purpose" maxLength={2000} required />
+                </label>
+                <label>Loan amount (₹)
+                  <input type="number" placeholder="Enter amount" min="1000" max="999999999999.99" step="0.01" value={amountInput} onChange={event => setAmountInput(event.target.value)} required />
+                </label>
+                <label>Application date
+                  <input type="date" value={openingDate} onChange={event => {
+                    const nextDate = event.target.value
+                    setOpeningDate(nextDate)
+                    if (!isValidDate(collectionStartDate) || collectionStartDate <= nextDate) {
+                      setCollectionStartDate(getNextCollectionDate(
+                        nextDate,
+                        frequency,
+                        frequency === 'Custom' ? customIntervalDays : undefined,
+                      ))
+                    }
                   }} required />
                 </label>
+                <label>Duration unit
+                  <select value={durationUnit} onChange={event => {
+                    const nextUnit = event.target.value as DurationUnit
+                    const nextFrequency = getFrequencyForDurationUnit(nextUnit)
+                    setDurationUnit(nextUnit)
+                    setFrequency(nextFrequency)
+                    setCollectionStartDate(getNextCollectionDate(openingDate, nextFrequency))
+                  }}>
+                    <option>Days</option><option>Weeks</option><option>Fortnights</option><option>Months</option>
+                  </select>
+                </label>
+                <label>Loan duration
+                  <input type="number" placeholder="Enter duration" min="1" max="1200" step="1" value={durationInput} onChange={event => setDurationInput(event.target.value)} required />
+                </label>
+                <label>Annual interest (%)
+                  <input type="number" placeholder="Enter rate" min="0" max="1000" step="0.01" value={rateInput} onChange={event => setRateInput(event.target.value)} required />
+                </label>
+                <label>Interest method
+                  <select value={interestMethod} onChange={event => setInterestMethod(event.target.value as InterestMethod)}>
+                    <option>Flat</option><option>Reducing Balance</option>
+                  </select>
+                </label>
+                <label>First repayment date
+                  <input type="date" min={openingDate} value={collectionStartDate} onChange={event => setCollectionStartDate(event.target.value)} required />
+                </label>
+                <label>Loan officer
+                  <select value={assignedEmployee} onChange={event => setAssignedEmployee(event.target.value)} required>
+                    {assignedEmployee && assignedEmployee !== 'Admin' && !loanOfficers.some(officer => officer.name === assignedEmployee) && (
+                      <option value={assignedEmployee}>{assignedEmployee}</option>
+                    )}
+                    {loanOfficers.map(officer => <option key={officer.id} value={officer.name}>{officer.name}</option>)}
+                    {!loanOfficers.some(officer => officer.name === 'Admin') && <option value="Admin">Admin (default)</option>}
+                  </select>
+                </label>
+              </div>
+              {errors.length > 0 && (
+                <div className="loan-validation loan-quick-fields__errors" role="alert">
+                  {errors.map(error => <span key={error}>{error}</span>)}
+                </div>
               )}
-              <label>Interest Rate (%)
-                <input type="number" min="0" max="1000" step="0.01" value={rateInput} onChange={event => setRateInput(event.target.value)} required />
-              </label>
-              <label>Interest method
-                <select value={interestMethod} onChange={event => setInterestMethod(event.target.value as InterestMethod)}>
-                  <option>Flat</option><option>Reducing Balance</option>
-                </select>
-              </label>
-              <label>First repayment date
-                <input type="date" min={openingDate} value={collectionStartDate} onChange={event => setCollectionStartDate(event.target.value)} required />
-              </label>
-              <label>Assigned loan officer
-                <select value={assignedEmployee} onChange={event => setAssignedEmployee(event.target.value)} required>
-                  {assignedEmployee && assignedEmployee !== 'Admin' && !loanOfficers.some(officer => officer.name === assignedEmployee) && (
-                    <option value={assignedEmployee}>{assignedEmployee}</option>
-                  )}
-                  {loanOfficers.map(officer => <option key={officer.id} value={officer.name}>{officer.name}</option>)}
-                  {!loanOfficers.some(officer => officer.name === 'Admin') && <option value="Admin">Admin (default)</option>}
-                </select>
-              </label>
-              {errors.length > 0 && <div className="loan-validation loan-quick-fields__errors" role="alert">{errors.map(error => <span key={error}>{error}</span>)}</div>}
-              <button type="button" className="loan-secondary loan-quick-apply" disabled={isSubmitting || memberSelectionLoading} onClick={() => void submitApplication('Draft')}>
-                {isSubmitting ? 'Saving…' : 'Save draft'}
-              </button>
-              <button type="submit" className="loan-primary loan-quick-apply" disabled={isSubmitting || memberSelectionLoading}>
-                {isSubmitting ? 'Submitting…' : correctionApplication ? 'Resubmit for verification' : 'Apply for loan'}
-              </button>
+              <div className="loan-quick-fields__actions">
+                <button type="button" className="loan-secondary" disabled={isSubmitting || memberSelectionLoading} onClick={() => void submitApplication('Draft')}>
+                  <Save size={16} aria-hidden="true" />
+                  {isSubmitting ? 'Saving…' : 'Save draft'}
+                </button>
+                <button type="submit" className="loan-primary" disabled={isSubmitting || memberSelectionLoading}>
+                  {isSubmitting ? 'Submitting…' : correctionApplication ? 'Resubmit for verification' : 'Apply for loan'}
+                  <ArrowRight size={16} aria-hidden="true" />
+                </button>
+              </div>
             </section>
 
-            <section className="loan-quick-calculation" aria-label="Loan calculation" aria-live="polite">
-              <h3>Repayment estimate</h3>
+            <section className="loan-quick-panel loan-quick-calculation" aria-labelledby="loan-estimate-heading">
+              <h2 id="loan-estimate-heading"><Calculator size={18} aria-hidden="true" /> Repayment estimate</h2>
+              <div className="loan-quick-calculation__amount" aria-live="polite">
+                <span>{frequency} instalment</span>
+                <strong>{formatEstimate(regularInstallment)}</strong>
+              </div>
               <dl>
-                <div><dt>Principal Amount</dt><dd>{formatLoanCurrency(amount || 0)}</dd></div>
-                <div><dt>Total Interest</dt><dd>{formatLoanCurrency(calculation.totalInterest)}</dd></div>
-                <div><dt>Total Amount</dt><dd>{formatLoanCurrency(calculation.totalRepayment)}</dd></div>
-                <div><dt>{frequency} instalment amount</dt><dd>{formatLoanCurrency(regularInstallment)}</dd></div>
-                <div><dt>Extra Amount</dt><dd>{formatLoanCurrency(extraAmount)}</dd></div>
-                <div><dt>Last Instalment Amount</dt><dd>{formatLoanCurrency(lastInstallment)}</dd></div>
-                <div><dt>Number of instalments</dt><dd>{numberOfInstallments}</dd></div>
+                <div><dt>Principal amount</dt><dd>{formatLoanCurrency(amount || 0)}</dd></div>
+                <div><dt>Total interest</dt><dd>{formatEstimate(calculation.totalInterest)}</dd></div>
+                <div><dt>Number of instalments</dt><dd>{duration > 0 ? numberOfInstallments : '—'}</dd></div>
+                <div><dt>Rounding adjustment</dt><dd>{formatEstimate(extraAmount)}</dd></div>
+                <div><dt>Last instalment</dt><dd>{formatEstimate(lastInstallment)}</dd></div>
+                <div><dt>Total repayment</dt><dd>{formatEstimate(calculation.totalRepayment)}</dd></div>
               </dl>
             </section>
 
-            <section className="loan-quick-member" aria-label="Selected member details">
+            <section className="loan-quick-panel loan-quick-member" aria-labelledby="loan-member-heading">
+              <h2 id="loan-member-heading"><UserRound size={18} aria-hidden="true" /> Member details</h2>
               <div className="loan-quick-member__identity">
                 <span className="loan-quick-member__initials" aria-hidden="true">{member.firstName.slice(0, 1)}{member.lastName.slice(0, 1)}</span>
                 <div>
                   <h3>{memberName}</h3>
-                  <p>Member ID: {member.memberNumber}</p>
+                  <p>{member.memberNumber}</p>
                 </div>
               </div>
-              <dl className="loan-quick-member__details">
-                <div><dt>Mobile Number</dt><dd>{member.mobileNumber || '—'}</dd></div>
-                <div><dt>Email</dt><dd>{member.email || '—'}</dd></div>
-                <div><dt>Branch</dt><dd>{member.branchName || '—'}</dd></div>
-                <div><dt>Member Since</dt><dd>{formatMemberDate(member.registrationDate)}</dd></div>
-                <div><dt>Status</dt><dd>{member.status || '—'}</dd></div>
-                <div className="loan-quick-member__address"><dt>Address</dt><dd>{memberAddress || 'Address not available'}</dd></div>
+              <dl>
+                <div><dt><Phone aria-hidden="true" /> Mobile number</dt><dd>{member.mobileNumber || '—'}</dd></div>
+                <div><dt><Mail aria-hidden="true" /> Email</dt><dd>{member.email || '—'}</dd></div>
+                <div><dt><Building2 aria-hidden="true" /> Branch</dt><dd>{member.branchName || '—'}</dd></div>
+                <div><dt><CalendarDays aria-hidden="true" /> Member since</dt><dd>{formatMemberDate(member.registrationDate)}</dd></div>
+                <div><dt><BadgeInfo aria-hidden="true" /> Status</dt><dd className="loan-quick-member__status">{member.status || '—'}</dd></div>
+                <div><dt><MapPin aria-hidden="true" /> Address</dt><dd>{memberAddress || 'Address not available'}</dd></div>
               </dl>
             </section>
           </div>
         </form>
       )}
-    </>
+    </div>
   )
 }

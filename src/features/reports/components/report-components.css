@@ -9,7 +9,7 @@
 
 .reports-card-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(245px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
   gap: 13px;
   margin: 0;
   padding: 0;
@@ -64,17 +64,17 @@
 
 .reports-card {
   display: flex;
-  min-height: 218px;
+  min-height: 205px;
   height: 100%;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-start;
   padding: 18px;
   border: 1px solid #dfe9f1;
   border-radius: 13px;
   background: #fff;
   color: #142b4a;
   box-shadow: 0 3px 12px rgb(23 53 94 / 4%);
-  text-align: center;
+  text-align: left;
   text-decoration: none;
   transition: transform .18s ease, border-color .18s ease, background-color .18s ease, box-shadow .18s ease;
 }
@@ -93,9 +93,9 @@
 
 .reports-card__icon {
   display: grid;
-  width: 48px;
-  height: 48px;
-  flex: 0 0 48px;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
   place-items: center;
   margin-bottom: 12px;
   border: 1px solid var(--report-border);
@@ -114,7 +114,7 @@
 
 .reports-card__description {
   width: 100%;
-  margin-top: 6px;
+  margin: 6px 0 16px;
   color: #647b91;
   font-size: 13px;
   line-height: 1.5;
@@ -125,12 +125,11 @@
   width: 100%;
   min-height: 38px;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
   gap: 8px;
   margin-top: auto;
-  padding: 7px 10px;
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--line);
   color: #3c5878;
   font-size: 12px;
   font-weight: 700;

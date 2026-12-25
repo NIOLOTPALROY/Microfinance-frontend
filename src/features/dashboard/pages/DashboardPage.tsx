@@ -18,7 +18,6 @@ const TermDepositWorkspace = lazy(() => import('../../term-deposits/pages/TermDe
 const LoanApplicationsModule = lazy(() => import('../../loans/applications/pages/LoanApplicationsModule'))
 const EmployeeManagementPage = lazy(() => import('../../hr/pages/EmployeeManagementPage'))
 const BranchManagementPage = lazy(() => import('../../branches/pages/BranchManagementPage'))
-const LoanDisbursementWorkspace = lazy(() => import('../../loans/applications/pages/LoanDisbursementWorkspace'))
 import { allReports, reportCategories } from '../../reports/constants/reportList'
 import LoadingSkeleton from '../../reports/components/LoadingSkeleton'
 import { companyManagementNavigation } from '../../company-management/data/companyManagementNavigation'
@@ -36,10 +35,8 @@ import BranchPerformance from '../components/BranchPerformance'
 import DashboardDialog from '../components/DashboardDialog'
 import DashboardFooter from '../components/DashboardFooter'
 import DashboardUtilityPage from '../components/DashboardUtilityPage'
-import FinancialOverview from '../components/FinancialOverview'
 import Header from '../components/Header'
 import LoanDistribution from '../components/LoanDistribution'
-import MissionCard from '../components/MissionCard'
 import QuickActions from '../components/QuickActions'
 import RecentActivities from '../components/RecentActivities'
 import Sidebar from '../components/Sidebar'
@@ -49,7 +46,10 @@ import { dashboardNavigation } from '../data/demoDashboardData'
 import getDashboardSummary, { type DashboardSummary } from '../services/dashboardService'
 import type { DashboardNotice, DashboardTheme } from '../types'
 import '../styles/dashboard.css'
+import '../styles/overview.css'
+import '../styles/workspaces.css'
 
+const FinancialOverview = lazy(() => import('../components/FinancialOverview'))
 const ReportsRoutes = lazy(() => import('../../reports/routes'))
 const CompanyManagementRoutes = lazy(() => import('../../company-management/routes'))
 const ExpensesRoutes = lazy(() => import('../../expenses/routes'))
@@ -393,7 +393,10 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
       loanApplicationItems.has(label) ||
       employeeManagementItems.has(label) ||
       templateEngineItems.has(label) ||
-      branchManagementItems.has(label)
+      branchManagementItems.has(label) ||
+      label === 'Preferences' ||
+      label === 'Account settings' ||
+      label === 'Help & Support'
     ) {
       setNotice(null)
       return
@@ -420,7 +423,7 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
   function showActivities() {
     setNotice({
       title: 'Recent Activities',
-      description: 'Latest persisted loan and repayment activity:',
+      description: 'Latest loan and repayment activity',
       items: dashboardSummary?.recentActivities.map(({ title, detail }) => `${title} · ${detail}`) ?? ['No recent activity available.'],
     })
   }
@@ -428,7 +431,7 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
   function showBranchDetails() {
     setNotice({
       title: 'Branch Performance',
-      description: 'Persisted personal and group loan disbursement totals by branch:',
+      description: 'Personal and group loan disbursements by branch',
       items: dashboardSummary?.branchPerformance.map(({ name, amount }) => `${name} — ₹${amount.toLocaleString('en-IN')}`) ?? ['No disbursed loans yet.'],
     })
   }
@@ -522,11 +525,13 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
         onNavigate={navigateTo}
         onToggleCollapsed={() => setCollapsed((value) => !value)}
         onCloseMobile={() => setMobileOpen(false)}
+        onOpenMission={() => { setMobileOpen(false); showMission() }}
       />
       <section className="micro-main">
         <Header
           user={currentUser}
           onAction={setNotice}
+          onNavigate={navigateTo}
           branchOptions={memberBranches.filter((branch) => branch.is_active).map((branch) => branch.name)}
           onMenuClick={() => setMobileOpen(true)}
           onSelectBranch={handleSelectBranch}
@@ -592,15 +597,6 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
                 onViewChange={(view) => {
                   selectDashboardItem(view)
                 }}
-              />
-            </Suspense>
-          </div>
-        ) : activeItem === 'Loan Disbursement' ? (
-          <div className="micro-content micro-content--loan-applications" id="loan-disbursement">
-            <Suspense fallback={<div className="emi-loading" role="status">Loading disbursements…</div>}>
-              <LoanDisbursementWorkspace
-                isAdmin={isAdmin}
-                permissions={currentUser.permissions}
               />
             </Suspense>
           </div>
@@ -694,20 +690,21 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
         ) : (
           <div className="micro-content" id="dashboard">
             <WelcomeBanner administratorName={currentUser.displayName} />
-            {dashboardError && <div className="emi-workspace__error" role="alert">{dashboardError}<button type="button" onClick={() => { setDashboardLoading(true); setDashboardError(null); setDashboardReloadKey(value => value + 1) }}>Retry</button></div>}
+            {dashboardError && <div className="dashboard-error" role="alert">{dashboardError}<button type="button" onClick={() => { setDashboardLoading(true); setDashboardError(null); setDashboardReloadKey(value => value + 1) }}>Retry</button></div>}
             <StatisticsCards
               summary={dashboardSummary ?? undefined}
               loading={dashboardLoading}
             />
+            <QuickActions onNavigate={navigateTo} />
             <section className="overview-grid" aria-label="Financial overview">
-              <FinancialOverview data={dashboardSummary?.financialSeries} loading={dashboardLoading} />
-              <LoanDistribution data={dashboardSummary?.loanDistribution} />
-              <QuickActions onNavigate={navigateTo} />
+              <Suspense fallback={<div className="overview-card chart-empty" role="status">Loading chart…</div>}>
+                <FinancialOverview data={dashboardSummary?.financialSeries} loading={dashboardLoading} />
+              </Suspense>
+              <LoanDistribution data={dashboardSummary?.loanDistribution} loading={dashboardLoading} />
             </section>
             <section className="bottom-grid" aria-label="Recent activity and branch performance">
               <RecentActivities onViewAll={showActivities} activities={dashboardSummary?.recentActivities} loading={dashboardLoading} />
               <BranchPerformance onViewDetails={showBranchDetails} branches={dashboardSummary?.branchPerformance} loading={dashboardLoading} />
-              <MissionCard onOpenMission={showMission} />
             </section>
           </div>
         )}

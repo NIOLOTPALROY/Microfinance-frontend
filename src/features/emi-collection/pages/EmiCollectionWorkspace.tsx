@@ -304,7 +304,7 @@ export default function EmiCollectionWorkspace({ view }: { view: View }) {
         <div>
           <span>PERSONAL LOANS</span>
           <h1>{view === 'entry' ? 'EMI Payment Entry' : 'EMI Collections'}</h1>
-          <p>{view === 'entry' ? 'Record EMI payments and manage loan repayments.' : 'Track scheduled instalments and record repayments against persisted loan accounts.'}</p>
+          <p>{view === 'entry' ? 'Record EMI payments and manage loan repayments.' : 'Track instalments and record loan repayments.'}</p>
         </div>
         <span className="emi-workspace__scope"><Wallet size={15} /> Personal loans only</span>
       </header>
@@ -359,7 +359,7 @@ export default function EmiCollectionWorkspace({ view }: { view: View }) {
             })))}><Download size={15} /> Export CSV</button>
           </div>
           <section className="emi-workspace__table-card">
-            <div className="emi-workspace__table-heading"><div><h2>Instalment demand</h2><p>Real schedule rows from personal loan accounts</p></div><span>{collectionResult?.total ?? 0} instalments</span></div>
+            <div className="emi-workspace__table-heading"><div><h2>Instalment demand</h2><p>Scheduled instalments for personal loans</p></div><span>{collectionResult?.total ?? 0} instalments</span></div>
             <div className="emi-workspace__table-scroll"><table>
               <thead><tr><th>Due date</th><th>Member / account</th><th>Branch</th><th>Instalment</th><th>Scheduled</th><th>Paid</th><th>Outstanding</th><th>Status</th><th>Action</th></tr></thead>
               <tbody>
