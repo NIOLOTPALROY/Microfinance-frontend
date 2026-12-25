@@ -1,5 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { ArrowLeft, Eye, EyeOff, Info, LockKeyhole, Save, UserPlus } from 'lucide-react'
+import { ArrowLeft, BriefcaseBusiness, Landmark, LockKeyhole, MapPin, Save, Search, UserRound, type LucideIcon } from 'lucide-react'
+import EmployeePasswordField from './EmployeePasswordField'
 import type { MemberBranch } from '../../members/services/memberService'
 import { allEmployeePermissions, employeePermissionGroups } from '../data/employeePermissionGroups'
 import type { EmployeeRecord, EmployeeWriteInput } from '../types'
@@ -11,6 +12,7 @@ type Props = {
   branchesLoading: boolean
   onBack: () => void
   initialEmployee?: EmployeeRecord
+  canChangeStatus?: boolean
   onSave: (input: EmployeeWriteInput) => Promise<EmployeeRecord>
 }
 
@@ -20,8 +22,8 @@ const genderChoices = [
   { value: 'other', label: 'Other' },
 ] as const
 
-function FormSection({ title, children }: { title: string; children: ReactNode }) {
-  return <section className="hr-form-section"><h2>{title}</h2><div className="hr-form-grid">{children}</div></section>
+function FormSection({ title, icon: Icon, children }: { title: string; icon: LucideIcon; children: ReactNode }) {
+  return <section className="hr-form-section"><h2><Icon size={17} />{title}</h2><div className="hr-form-grid">{children}</div></section>
 }
 
 function value(formData: FormData, key: string) {
@@ -35,11 +37,17 @@ export default function AddEmployeePage({
   branchesLoading,
   onBack,
   initialEmployee,
+  canChangeStatus,
   onSave,
 }: Props) {
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
-  const [showInitialPassword, setShowInitialPassword] = useState(false)
+  const [permissionQuery, setPermissionQuery] = useState('')
+  const query = permissionQuery.toLowerCase().trim()
+  const modules = employeePermissionGroups.filter(group =>
+    group.label.toLowerCase().includes(query) ||
+    group.permissions.some(permission => permission.label.toLowerCase().includes(query)),
+  )
   const [selectedPermissions, setSelectedPermissions] = useState<string[]>(
     () => initialEmployee?.permissions?.slice() ?? ['members.read'],
   )
@@ -75,7 +83,7 @@ export default function AddEmployeePage({
       firstName: value(formData, 'firstName'),
       lastName: value(formData, 'lastName'),
       email: value(formData, 'email'),
-      password: value(formData, 'password') || undefined,
+      password: String(formData.get('password') ?? '') || undefined,
       mobileNumber: value(formData, 'mobileNumber'),
       branchId: value(formData, 'branchId'),
       joiningDate: value(formData, 'joiningDate'),
@@ -99,7 +107,7 @@ export default function AddEmployeePage({
       bankAccountType: value(formData, 'bankAccountType'),
       bankIfscCode: value(formData, 'bankIfscCode').toUpperCase(),
       permissions: selectedPermissions,
-      ...(initialEmployee
+      ...(initialEmployee && canChangeStatus && initialEmployee.status !== status
         ? { status }
         : {}),
     }
@@ -117,26 +125,19 @@ export default function AddEmployeePage({
 
   return (
     <main className="hr-page">
-      <div className="hr-form-backrow">
-        <button type="button" className="hr-back-button" onClick={onBack}><ArrowLeft size={15} /> {initialEmployee ? 'Employee profile' : 'All Employees'}</button>
-        <span>{initialEmployee ? `Employee ID: ${initialEmployee.employeeId}` : 'A unique employee ID will be assigned automatically.'}</span>
-      </div>
       <header className="hr-page-header">
-        <div><p>PEOPLE OPERATIONS</p><h1>{initialEmployee ? 'Edit Employee' : 'Add Employee'}</h1><span>{initialEmployee ? 'Update profile, branch assignment, permissions, and account status.' : 'Create an employee profile and login account.'}</span></div>
-        <span className="hr-page-header__tag"><UserPlus size={15} /> Employee setup</span>
+        <div>
+          <p>{initialEmployee?.employeeId ?? 'PEOPLE OPERATIONS'}</p>
+          <h1>{initialEmployee ? 'Edit Employee' : 'Add Employee'}</h1>
+          <span>{initialEmployee ? 'Update personal details, job information and access.' : 'Create a profile and login. An employee ID will be assigned when you save.'}</span>
+        </div>
+        <button type="button" className="hr-hero-action" onClick={onBack}><ArrowLeft size={15} /> {initialEmployee ? 'Employee profile' : 'All employees'}</button>
       </header>
-
-      <div className="hr-data-notice" role="note">
-        <Info size={17} aria-hidden="true" />
-        <span>{initialEmployee
-          ? 'Changes are saved to the employee service immediately.'
-          : 'Creating this record also creates the employee login. The initial password is stored securely and is never shown again.'}</span>
-      </div>
       {branchError && <div className="hr-form-error" role="alert">{branchError}</div>}
       {error && <div className="hr-form-error" role="alert">{error}</div>}
 
       <form className="hr-employee-form" onSubmit={handleSubmit}>
-        <FormSection title="Personal information">
+        <FormSection icon={UserRound} title="Personal information">
           <label>First name<input name="firstName" defaultValue={initialEmployee?.firstName ?? ''} required autoComplete="given-name" maxLength={100} /></label>
           <label>Last name<input name="lastName" defaultValue={initialEmployee?.lastName ?? ''} required autoComplete="family-name" maxLength={100} /></label>
           <label>Date of birth<input name="dateOfBirth" type="date" defaultValue={initialEmployee?.dateOfBirth ?? ''} /></label>
@@ -147,44 +148,10 @@ export default function AddEmployeePage({
           </select></label>
           <label>Mobile number<input name="mobileNumber" type="tel" defaultValue={initialEmployee?.mobileNumber ?? ''} required autoComplete="tel" maxLength={20} /></label>
           <label>Email<input name="email" type="email" defaultValue={initialEmployee?.email ?? ''} required autoComplete="email" maxLength={255} /></label>
-          {!initialEmployee && <label>Initial password
-            <span className="hr-password-field">
-              <input
-                id="employee-initial-password"
-                name="password"
-                type={showInitialPassword ? 'text' : 'password'}
-                required
-                minLength={4}
-                maxLength={6}
-                autoComplete="new-password"
-              />
-              <button
-                type="button"
-                className="hr-password-visibility"
-                aria-label={showInitialPassword ? 'Hide initial password' : 'Show initial password'}
-                aria-controls="employee-initial-password"
-                aria-pressed={showInitialPassword}
-                onClick={() => setShowInitialPassword(visible => !visible)}
-              >
-                {showInitialPassword
-                  ? <EyeOff size={16} aria-hidden="true" />
-                  : <Eye size={16} aria-hidden="true" />}
-              </button>
-            </span>
-            <small>Use 4 to 6 characters. Share it securely with the employee.</small>
-          </label>}
-          {initialEmployee && <label>Reset password<input name="password" type="password" minLength={12} maxLength={128} autoComplete="new-password" /><small>Leave blank to keep the current password.</small></label>}
+          <EmployeePasswordField initial={!initialEmployee} optional={Boolean(initialEmployee)} />
         </FormSection>
 
-        <FormSection title="Address information">
-          <label className="hr-field-wide">Present address<textarea name="presentAddress" rows={2} defaultValue={initialEmployee?.presentAddress ?? ''} maxLength={5000} /></label>
-          <label className="hr-field-wide">Permanent address<textarea name="permanentAddress" rows={2} defaultValue={initialEmployee?.permanentAddress ?? ''} maxLength={5000} /></label>
-          <label>State<input name="state" defaultValue={initialEmployee?.state ?? ''} maxLength={150} /></label>
-          <label>District<input name="district" defaultValue={initialEmployee?.district ?? ''} maxLength={150} /></label>
-          <label>PIN code<input name="pinCode" inputMode="numeric" defaultValue={initialEmployee?.pinCode ?? ''} maxLength={20} /></label>
-        </FormSection>
-
-        <FormSection title="Employment information">
+        <FormSection icon={BriefcaseBusiness} title="Employment information">
           <label>Employee ID<input value={initialEmployee?.employeeId ?? 'Assigned after saving'} readOnly /></label>
           <label>Joining date<input name="joiningDate" type="date" defaultValue={initialEmployee?.joiningDate ?? ''} required /></label>
           <label>Department<input name="department" defaultValue={initialEmployee?.department ?? ''} required maxLength={100} /></label>
@@ -198,12 +165,20 @@ export default function AddEmployeePage({
             <option>Full-time</option><option>Part-time</option><option>Contract</option><option>Temporary</option>
           </select></label>
           <label>Probation period<input name="probationPeriod" defaultValue={initialEmployee?.probationPeriod ?? ''} maxLength={100} /></label>
-          {initialEmployee && <label>Account status<select name="status" defaultValue={initialEmployee.status}>
+          {initialEmployee && canChangeStatus && <label>Account status<select name="status" defaultValue={initialEmployee.status}>
             <option value="active">Active</option><option value="inactive">Inactive</option>
           </select></label>}
         </FormSection>
 
-        <FormSection title="Bank details">
+        <FormSection icon={MapPin} title="Address information">
+          <label className="hr-field-wide">Present address<textarea name="presentAddress" rows={2} defaultValue={initialEmployee?.presentAddress ?? ''} maxLength={5000} /></label>
+          <label className="hr-field-wide">Permanent address<textarea name="permanentAddress" rows={2} defaultValue={initialEmployee?.permanentAddress ?? ''} maxLength={5000} /></label>
+          <label>State<input name="state" defaultValue={initialEmployee?.state ?? ''} maxLength={150} /></label>
+          <label>District<input name="district" defaultValue={initialEmployee?.district ?? ''} maxLength={150} /></label>
+          <label>PIN code<input name="pinCode" inputMode="numeric" defaultValue={initialEmployee?.pinCode ?? ''} maxLength={20} /></label>
+        </FormSection>
+
+        <FormSection icon={Landmark} title="Bank details">
           <label>Bank name<input name="bankName" defaultValue={initialEmployee?.bankName ?? ''} maxLength={150} autoComplete="off" /></label>
           <label>Bank branch<input name="bankBranchName" defaultValue={initialEmployee?.bankBranchName ?? ''} maxLength={150} autoComplete="off" /></label>
           <label>Account holder name<input name="bankAccountHolderName" defaultValue={initialEmployee?.bankAccountHolderName ?? ''} maxLength={255} autoComplete="off" /></label>
@@ -220,7 +195,7 @@ export default function AddEmployeePage({
 
         <section className="hr-form-section hr-permissions-section">
           <h2><LockKeyhole size={16} /> Access permissions</h2>
-          <p>Choose access by module and section. Administrators retain full access.</p>
+          <p>Expand a module to choose individual permissions. Use its checkbox to select the whole module.</p>
           <div className="hr-permission-toolbar">
             <label className="hr-permission-select-all">
               <input
@@ -232,16 +207,20 @@ export default function AddEmployeePage({
             </label>
             <span className="hr-permission-count">{selectedPermissions.length} of {allEmployeePermissions.length} selected</span>
           </div>
+          <label className="hr-search hr-permission-search">
+            <Search size={16} /><input type="search" placeholder="Find a module or permission" aria-label="Find a module or permission" value={permissionQuery} onChange={event => setPermissionQuery(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') event.preventDefault() }} />
+          </label>
+          {!modules.length && <p role="status">No matching modules.</p>}
           <div className="hr-permission-modules">
-            {employeePermissionGroups.map(group => {
+            {modules.map(group => {
               const permissionValues = group.permissions.map(permission => permission.value)
               const selectedCount = permissionValues.filter(permission => selectedPermissions.includes(permission)).length
               const groupSelected = selectedCount === permissionValues.length
               const groupPartial = selectedCount > 0 && !groupSelected
 
               return (
-                <section className="hr-permission-module" key={group.label} aria-label={`${group.label} permissions`}>
-                  <label className="hr-permission-module__heading">
+                <details className="hr-permission-module" key={group.label} open={Boolean(query) || undefined} aria-label={`${group.label} permissions`}>
+                  <summary className="hr-permission-module__heading">
                     <input
                       type="checkbox"
                       checked={groupSelected}
@@ -253,7 +232,7 @@ export default function AddEmployeePage({
                     />
                     <span>{group.label}</span>
                     <small>{selectedCount}/{permissionValues.length}</small>
-                  </label>
+                  </summary>
                   <div className="hr-permission-module__items">
                     {group.permissions.map(permission => (
                       <label key={permission.value}>
@@ -266,7 +245,7 @@ export default function AddEmployeePage({
                       </label>
                     ))}
                   </div>
-                </section>
+                </details>
               )
             })}
           </div>

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Download, Eye, Plus, Search, Users } from 'lucide-react'
+import { Download, Eye, Plus, Search, SlidersHorizontal, Users, UserCheck, UserMinus } from 'lucide-react'
 import type { EmployeeDirectoryFilters, EmployeeDirectoryRecord } from '../types'
 import { notifyError, notifySuccess } from '../../../services/notifications'
 
@@ -40,15 +40,13 @@ export default function EmployeeDirectoryPage({
   onSetStatus,
   onDownloadDocument,
 }: Props) {
-  const [filters, setFilters] = useState<EmployeeDirectoryFilters>({
-    query: '',
-    branchId: '',
-    department: '',
-    designation: '',
-    status: '',
-    joiningDateFrom: '',
-    joiningDateTo: '',
-  })
+  const emptyFilters: EmployeeDirectoryFilters = {
+    query: '', branchId: '', department: '', designation: '', status: '', joiningDateFrom: '', joiningDateTo: '',
+  }
+  const [filters, setFilters] = useState(emptyFilters)
+  const [expanded, setExpanded] = useState(false)
+  const filterCount = Object.entries(filters).filter(([key, value]) => key !== 'query' && value).length
+  const activeCount = employees.filter(employee => employee.status === 'active').length
   const [page, setPage] = useState(1)
   const [savingEmployeeId, setSavingEmployeeId] = useState<string | null>(null)
   const [statusError, setStatusError] = useState('')
@@ -136,28 +134,30 @@ export default function EmployeeDirectoryPage({
           <h1>All Employees</h1>
           <span>Search, view, edit, and manage employee accounts.</span>
         </div>
-        {canAddEmployee && <div className="hr-directory-header-actions"><button className="hr-primary-button" type="button" onClick={onAddEmployee}><Plus size={16} /> Add Employee</button></div>}
+        {canAddEmployee && <div className="hr-directory-header-actions"><button className="hr-hero-action" type="button" onClick={onAddEmployee}><Plus size={16} /> Add Employee</button></div>}
       </header>
 
-      <div className="hr-data-notice" role="status">
-        <Users size={17} aria-hidden="true" />
-        <span>Employee records are loaded from the server. Select an employee to load the full profile.</span>
-      </div>
       {(error || statusError || documentError) && <div className="hr-form-error" role="alert">{error || statusError || documentError}</div>}
 
       <section className="hr-directory-summary">
-        <div><span>Total employees</span><strong>{loading ? '—' : employees.length}</strong></div>
-        <div><span>Active employees</span><strong>{loading ? '—' : employees.filter(employee => employee.status === 'active').length}</strong></div>
-        <div><span>Matching records</span><strong>{filteredEmployees.length}</strong></div>
+        <div><Users /><span>Total employees</span><strong>{loading ? '—' : employees.length}</strong></div>
+        <div><UserCheck /><span>Active employees</span><strong>{loading ? '—' : activeCount}</strong></div>
+        <div><UserMinus /><span>Inactive employees</span><strong>{loading ? '—' : employees.length - activeCount}</strong></div>
       </section>
 
       <section className="hr-card hr-directory-card">
         <header className="hr-directory-heading">
           <div><h2>Employee directory</h2><span>{filteredEmployees.length} matching records</span></div>
-          <label className="hr-search"><Search size={16} /><input type="search" value={filters.query} onChange={event => updateFilter('query', event.target.value)} placeholder="Search ID, name, email or mobile" aria-label="Search employees" /></label>
+          <div className="hr-directory-tools">
+            <label className="hr-search"><Search size={16} /><input type="search" value={filters.query} onChange={event => updateFilter('query', event.target.value)} placeholder="Search employees" aria-label="Search employees by ID, name, email or mobile" /></label>
+            <button className="hr-secondary-button" type="button" aria-expanded={expanded} aria-controls="directory-filters" onClick={() => setExpanded(!expanded)}>
+              <SlidersHorizontal size={15} /> Filters{filterCount > 0 && ` (${filterCount})`}
+            </button>
+            {(filterCount > 0 || filters.query) && <button type="button" className="hr-inline-action" onClick={() => { setFilters(emptyFilters); setPage(1) }}>Clear</button>}
+          </div>
         </header>
 
-        <div className="hr-filters">
+        <div className="hr-filters" id="directory-filters" hidden={!expanded}>
           <label><span>Branch</span><select value={filters.branchId} onChange={event => updateFilter('branchId', event.target.value)}><option value="">All branches</option>{branchOptions.map(([id, name]) => <option value={id} key={id}>{name || 'Unassigned'}</option>)}</select></label>
           <label><span>Department</span><select value={filters.department} onChange={event => updateFilter('department', event.target.value)}><option value="">All departments</option>{departments.map(value => <option key={value}>{value}</option>)}</select></label>
           <label><span>Designation</span><select value={filters.designation} onChange={event => updateFilter('designation', event.target.value)}><option value="">All designations</option>{designations.map(value => <option key={value}>{value}</option>)}</select></label>
@@ -168,28 +168,33 @@ export default function EmployeeDirectoryPage({
 
         <div className="hr-table-scroll">
           <table className="hr-employee-table">
-            <thead><tr><th>Employee</th><th>Designation</th><th>Department</th><th>Branch</th><th>Mobile</th><th>Joining date</th><th>Offer letter</th><th>Joining letter</th><th>Status</th><th><span className="hr-sr-only">Actions</span></th></tr></thead>
+            <thead><tr><th>Employee</th><th>Role / Department</th><th>Branch / Joined</th><th>Mobile</th><th>Letters</th><th>Status</th><th>Actions</th></tr></thead>
             <tbody>{visibleEmployees.map(employee => (
               <tr key={employee.id}>
                 <td><button className="hr-employee-identity hr-employee-identity--button" type="button" onClick={() => onViewProfile(employee)} aria-label={`Open ${employee.firstName} ${employee.lastName} profile`}><i>{employee.firstName.slice(0, 1)}{employee.lastName.slice(0, 1)}</i><span><strong>{employee.firstName} {employee.lastName}</strong><small>{employee.employeeId}</small></span></button></td>
-                <td>{employee.designation || '—'}</td><td>{employee.department || '—'}</td><td>{employee.branchName || 'Unassigned'}</td><td>{employee.mobileNumber || '—'}</td><td>{formatDate(employee.joiningDate)}</td>
-                <td>{employee.offerLetterAvailable
-                  ? canDownloadOfferLetters
-                    ? <button className="hr-row-action" type="button" disabled={downloadingDocument === `${employee.id}:offer`} onClick={() => void downloadDocument(employee, 'offer')}><Download size={13} /> {downloadingDocument === `${employee.id}:offer` ? 'Opening…' : 'Download PDF'}</button>
-                    : <span>Available</span>
-                  : <span className="hr-status hr-status--inactive">Not generated</span>}</td>
-                <td>{employee.joiningLetterAvailable
-                  ? canDownloadJoiningLetters
-                    ? <button className="hr-row-action" type="button" disabled={downloadingDocument === `${employee.id}:joining`} onClick={() => void downloadDocument(employee, 'joining')}><Download size={13} /> {downloadingDocument === `${employee.id}:joining` ? 'Opening…' : 'Download PDF'}</button>
-                    : <span>Available</span>
-                  : <span className="hr-status hr-status--inactive">Not generated</span>}</td>
+                <td data-label="Role"><strong>{employee.designation || '—'}</strong><small>{employee.department || '—'}</small></td>
+                <td data-label="Branch / Joined">{employee.branchName || 'Unassigned'}<small>{formatDate(employee.joiningDate)}</small></td>
+                <td data-label="Mobile">{employee.mobileNumber || '—'}</td>
+                <td data-label="Letters">
+                  {(['offer', 'joining'] as const).map(type => {
+                    const name = type === 'offer' ? 'Offer' : 'Joining'
+                    const available = type === 'offer' ? employee.offerLetterAvailable : employee.joiningLetterAvailable
+                    const allowed = type === 'offer' ? canDownloadOfferLetters : canDownloadJoiningLetters
+                    const opening = downloadingDocument === `${employee.id}:${type}`
+                    return available && allowed
+                      ? <button key={type} className="hr-letter-link" type="button" disabled={opening} onClick={() => void downloadDocument(employee, type)}>
+                          <Download size={13} />{opening ? 'Opening…' : name}
+                        </button>
+                      : <small key={type}>{name} · {available ? 'Available' : 'Not issued'}</small>
+                  })}
+                </td>
                 <td><span className={`hr-status hr-status--${employee.status}`}>{employee.status === 'active' ? 'Active' : 'Inactive'}</span></td>
-                <td className="hr-employee-actions">
+                <td><div className="hr-employee-actions">
                   <button className="hr-row-action" type="button" onClick={() => onViewProfile(employee)}><Eye size={14} /> View</button>
                   {canChangeStatus && <button className="hr-row-action" type="button" disabled={savingEmployeeId === employee.id} onClick={() => void toggleStatus(employee)}>
                     {savingEmployeeId === employee.id ? 'Saving…' : employee.status === 'active' ? 'Deactivate' : 'Reactivate'}
                   </button>}
-                </td>
+                </div></td>
               </tr>
             ))}</tbody>
           </table>

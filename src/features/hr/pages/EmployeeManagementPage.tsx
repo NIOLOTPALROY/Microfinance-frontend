@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import HRDashboardPage from './HRDashboardPage'
 import EmployeeDirectoryPage from './EmployeeDirectoryPage'
 import AddEmployeePage from './AddEmployeePage'
@@ -9,7 +9,12 @@ import { canAccessDashboardItem } from '../../auth/dashboardPermissions'
 import type { EmployeeDirectoryRecord, EmployeeRecord, EmployeeWriteInput } from '../types'
 import employeeService from '../services/employeeService'
 import memberService, { type MemberBranch } from '../../members/services/memberService'
+import {
+  CalendarCheck, CalendarDays, ChartColumn, FileBadge, FilePenLine, LayoutDashboard,
+  ReceiptText, UserRoundPlus, Users, Wallet,
+} from 'lucide-react'
 import '../styles/hr-management.css'
+import '../styles/hr-workspace.css'
 
 type Props = {
   activePage: string
@@ -19,35 +24,43 @@ type Props = {
 }
 
 const employeeManagementNavigation = [
-  'HR Dashboard',
-  'All Employees',
-  'Add Employee',
-  'Offer Letters',
-  'Joining Letters',
-  'Attendance',
-  'Leave Management',
-  'Salary Management',
-  'Salary Slips',
-  'HR Reports',
+  ['HR Dashboard', 'Overview', LayoutDashboard],
+  ['All Employees', 'Employees', Users],
+  ['Add Employee', 'Add employee', UserRoundPlus],
+  ['Offer Letters', 'Offers', FilePenLine],
+  ['Joining Letters', 'Joining', FileBadge],
+  ['Attendance', 'Attendance', CalendarCheck],
+  ['Leave Management', 'Leave', CalendarDays],
+  ['Salary Management', 'Salaries', Wallet],
+  ['Salary Slips', 'Payslips', ReceiptText],
+  ['HR Reports', 'Reports', ChartColumn],
 ] as const
 
 function EmployeeManagementLayout({ activePage, onNavigate, permissions, isAdmin, children }: Props & { children: ReactNode }) {
-  const visibleNavigation = employeeManagementNavigation.filter(label =>
+  const navigation = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    const nav = navigation.current
+    const current = nav?.querySelector<HTMLElement>('[aria-current="page"]')
+    if (nav && current) nav.scrollLeft = current.offsetLeft - (nav.clientWidth - current.offsetWidth) / 2
+  }, [activePage])
+  const visibleNavigation = employeeManagementNavigation.filter(([label]) =>
     canAccessDashboardItem(label, permissions, isAdmin),
   )
 
   return (
     <div className="employee-management-workspace">
-      <nav className="employee-management-nav" aria-label="Employee Management">
-        {visibleNavigation.map(label => (
+      <nav ref={navigation} className="employee-management-nav" aria-label="Employee Management">
+        {visibleNavigation.map(([label, title, Icon]) => (
           <button
             type="button"
             className={activePage === label ? 'is-active' : ''}
             aria-current={activePage === label ? 'page' : undefined}
             key={label}
+            title={label}
+            aria-label={label}
             onClick={() => onNavigate(label)}
           >
-            {label}
+            <Icon size={16} aria-hidden="true" />{title}
           </button>
         ))}
       </nav>
@@ -62,7 +75,7 @@ function isHrWorkflowPage(page: string): page is HrWorkflowPageName {
 
 export default function EmployeeManagementPage({ activePage, onNavigate, permissions, isAdmin }: Props) {
   const renderPage = (content: ReactNode) => (
-    <EmployeeManagementLayout activePage={activePage} onNavigate={onNavigate} permissions={permissions} isAdmin={isAdmin}>
+    <EmployeeManagementLayout activePage={activePage} onNavigate={navigateSection} permissions={permissions} isAdmin={isAdmin}>
       {content}
     </EmployeeManagementLayout>
   )
@@ -94,22 +107,32 @@ export default function EmployeeManagementPage({ activePage, onNavigate, permiss
     screen: 'page',
   })
   const internalScreen = internalNavigation.page === activePage ? internalNavigation.screen : 'page'
+  if (internalNavigation.page !== activePage) {
+    setInternalNavigation({ page: activePage, screen: 'page' })
+  }
 
-  const loadEmployees = useCallback(async (signal?: AbortSignal) => {
+  function navigateSection(page: string) {
+    setInternalNavigation({ page, screen: 'page' })
+    onNavigate(page)
+  }
+
+  useLayoutEffect(() => {
+    document.getElementById('employee-management')?.scrollTo({ top: 0 })
+  }, [activePage, internalScreen])
+
+  async function loadEmployees() {
     if (!canReadEmployees) return
     setDirectoryLoading(true)
     setDirectoryError('')
     try {
-      const result = await employeeService.listEmployees(signal)
-      if (!signal?.aborted) setEmployees(result)
+      const result = await employeeService.listEmployees()
+      setEmployees(result)
     } catch (error) {
-      if (!signal?.aborted) {
-        setDirectoryError(error instanceof Error ? error.message : 'Could not load employee records.')
-      }
+      setDirectoryError(error instanceof Error ? error.message : 'Could not load employee records.')
     } finally {
-      if (!signal?.aborted) setDirectoryLoading(false)
+      setDirectoryLoading(false)
     }
-  }, [canReadEmployees])
+  }
 
   useEffect(() => {
     if (!canReadEmployees) return
@@ -156,7 +179,8 @@ export default function EmployeeManagementPage({ activePage, onNavigate, permiss
   async function openProfile(employee: EmployeeDirectoryRecord) {
     setProfileError('')
     setProfileLoading(true)
-    setInternalScreen('profile')
+    if (activePage !== 'All Employees') onNavigate('All Employees')
+    setInternalNavigation({ page: 'All Employees', screen: 'profile' })
     try {
       const profile = await employeeService.getEmployee(employee.id)
       setSelectedEmployee(profile)
@@ -195,9 +219,18 @@ export default function EmployeeManagementPage({ activePage, onNavigate, permiss
     }
   }
 
-  if (activePage === 'HR Dashboard') {
-    return renderPage(<HRDashboardPage employees={employees} loading={directoryLoading} />)
-  }
+  const overview = (
+    <HRDashboardPage
+      employees={employees}
+      loading={directoryLoading}
+      error={directoryError}
+      onViewProfile={openProfile}
+      onDirectory={() => navigateSection('All Employees')}
+      onAddEmployee={canCreateEmployee ? () => navigateSection('Add Employee') : undefined}
+    />
+  )
+
+  if (activePage === 'HR Dashboard') return renderPage(overview)
 
   if (activePage === 'All Employees' && internalScreen === 'profile') {
     if (profileLoading) {
@@ -214,6 +247,7 @@ export default function EmployeeManagementPage({ activePage, onNavigate, permiss
     return renderPage(<EmployeeProfilePage
       employee={selectedEmployee}
       canEdit={canEditEmployee}
+      canResetPassword={isAdmin || permissions.includes('employees.update')}
       canChangeStatus={canChangeStatus}
       onBack={() => setInternalScreen('page')}
       onEdit={() => setInternalScreen('edit')}
@@ -228,6 +262,7 @@ export default function EmployeeManagementPage({ activePage, onNavigate, permiss
       branchError={branchError}
       branchesLoading={branchesLoading}
       initialEmployee={selectedEmployee}
+      canChangeStatus={canChangeStatus}
       onBack={() => setInternalScreen('profile')}
       onSave={saveEmployee}
     />)
@@ -266,9 +301,9 @@ export default function EmployeeManagementPage({ activePage, onNavigate, permiss
       employees={employees}
       branches={branches}
       branchError={branchError}
-      onViewProfile={() => onNavigate('All Employees')}
+      onViewProfile={openProfile}
     />)
   }
 
-  return renderPage(<HRDashboardPage employees={employees} loading={directoryLoading} />)
+  return renderPage(overview)
 }

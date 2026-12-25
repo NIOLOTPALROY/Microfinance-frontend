@@ -179,6 +179,14 @@ const employeeService = {
     }
   },
 
+  async resetPassword(id: string, password: string): Promise<void> {
+    try {
+      await apiClient.patch(`/employees/${encodeURIComponent(id)}`, { password })
+    } catch (error) {
+      throw apiError(error)
+    }
+  },
+
   async setEmployeeStatus(id: string, status: 'active' | 'inactive'): Promise<EmployeeRecord> {
     try {
       const { data } = await apiClient.patch<EmployeeItemResponse>(
