@@ -13,6 +13,69 @@
   color: #172d50;
 }
 
+.loan-applications-module__hero {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 16px;
+  padding: 24px 26px;
+  border: 1px solid rgb(255 255 255 / 18%);
+  border-radius: 16px;
+  background:
+    radial-gradient(circle at 88% 10%, rgb(255 255 255 / 14%) 0 85px, transparent 86px),
+    linear-gradient(112deg, #123f83 0%, #176fc2 58%, #0c9b8e 100%);
+  box-shadow: 0 12px 28px rgb(22 83 145 / 16%);
+  color: #fff;
+}
+
+.loan-applications-module__hero > div:first-child > span {
+  color: #a9eee5;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .16em;
+}
+
+.loan-applications-module__hero h1 {
+  margin: 5px 0 4px;
+  color: #fff;
+  font-size: clamp(24px, 3vw, 32px);
+  letter-spacing: -.5px;
+}
+
+.loan-applications-module__hero p {
+  margin: 0;
+  color: rgb(255 255 255 / 78%);
+  font-size: 12px;
+}
+
+.loan-applications-module__metrics {
+  display: flex;
+  gap: 8px;
+}
+
+.loan-applications-module__metrics > div {
+  display: grid;
+  min-width: 92px;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid rgb(255 255 255 / 22%);
+  border-radius: 10px;
+  background: rgb(255 255 255 / 10%);
+  text-align: center;
+  backdrop-filter: blur(8px);
+}
+
+.loan-applications-module__metrics strong {
+  color: #fff;
+  font-size: 19px;
+}
+
+.loan-applications-module__metrics span {
+  color: rgb(255 255 255 / 72%);
+  font-size: 9px;
+}
+
 .loan-applications-module .loan-page-header {
   position: relative;
   isolation: isolate;
@@ -472,35 +535,32 @@
   opacity: .45;
 }
 
-.loan-application-detail-backdrop {
-  position: fixed;
-  z-index: 120;
-  inset: 0;
-  display: flex;
-  justify-content: flex-end;
-  background: rgb(17 33 55 / 38%);
-}
-
 .loan-application-detail {
   display: flex;
-  width: min(760px, 100%);
-  height: 100%;
+  width: 100%;
+  min-width: 0;
   flex-direction: column;
-  background: #f2f7fc;
-  box-shadow: -12px 0 34px rgb(16 34 58 / 15%);
 }
 
 .loan-application-detail__header {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 15px;
-  padding: 24px 26px 20px;
-  border-bottom: 1px solid #1b6593;
+  gap: 20px;
+  min-height: 118px;
+  padding: 17px 24px 18px;
+  border: 1px solid rgb(255 255 255 / 18%);
+  border-radius: 14px 14px 0 0;
   background: linear-gradient(112deg, #123f83, #176fc2 58%, #0c9b8e);
 }
 
+.loan-application-detail__header > div:first-child {
+  min-width: 0;
+}
+
 .loan-application-detail__header > div > span {
+  display: block;
+  margin-top: 1px;
   color: #c5f6ef;
   font-size: 10px;
   font-weight: 750;
@@ -509,32 +569,114 @@
 }
 
 .loan-application-detail__header h2 {
-  margin: 6px 0;
+  margin: 4px 0 7px;
   color: #fff;
-  font-size: 23px;
+  font-size: 21px;
+  line-height: 1.15;
 }
 
 .loan-application-detail__header p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
   margin: 0;
   color: rgb(255 255 255 / 82%);
   font-size: 12px;
 }
 
+.loan-application-detail__header p .loan-status {
+  height: 22px;
+  margin: 0;
+}
+
 .loan-application-detail__header button {
-  display: grid;
-  width: 34px;
-  height: 34px;
-  place-items: center;
-  border: 1px solid rgb(255 255 255 / 38%);
-  border-radius: 9px;
-  background: rgb(255 255 255 / 13%);
-  color: #fff;
+  font: inherit;
+}
+
+.loan-application-detail__back {
+  display: inline-flex;
+  width: max-content;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 7px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #d8eeff;
   cursor: pointer;
+  font-size: 11px !important;
+  font-weight: 700;
+}
+
+.loan-application-detail__decision-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 8px;
+}
+
+.loan-application-detail__decision-actions button {
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 8px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.loan-application-detail__decision-actions button:disabled {
+  cursor: not-allowed;
+  opacity: .6;
+}
+
+.loan-application-detail__decision-actions .loan-primary {
+  border-color: #d7f4e4;
+  background: #e7f7ed;
+  color: #236640;
+}
+
+.loan-application-detail__decision-actions .loan-secondary {
+  border-color: rgb(255 255 255 / 55%);
+  background: rgb(255 255 255 / 12%);
+  color: #fff;
+}
+
+.loan-detail-decision-note {
+  display: grid;
+  gap: 7px;
+  margin: 14px 22px 0;
+  color: #617994;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.loan-detail-decision-note textarea {
+  min-height: 68px;
+  padding: 9px 11px;
+  border: 1px solid #d7e3f1;
+  border-radius: 8px;
+  color: #344f6d;
+  font: inherit;
+  resize: vertical;
+}
+
+.loan-detail-decision-note span {
+  color: #a7333e;
+  font-size: 11px;
 }
 
 .loan-application-detail__scroll {
-  overflow-y: auto;
+  min-width: 0;
   padding: 18px 22px 32px;
+  background: #f7f9fc;
+}
+
+.loan-application-member-id {
+  display: block;
+  margin-top: 4px;
+  color: #8392a5;
+  font-size: 10px;
 }
 
 .loan-detail-section {
@@ -547,9 +689,32 @@
 }
 
 .loan-detail-section h3 {
-  margin: 0 0 13px;
+  margin: 0 0 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #edf2f7;
   color: #1d4d7a;
-  font-size: 14px;
+  font-size: 15px;
+}
+
+.loan-application-detail__scroll > [data-section-title="Verification details"],
+.loan-application-detail__scroll > [data-section-title="Assessment details"],
+.loan-application-detail__scroll > [data-section-title="Internal notes"],
+.loan-application-detail__scroll > [data-section-title="Activity timeline"],
+.loan-application-detail__scroll > [data-section-title="Interest, charges & assessment inputs"],
+.loan-application-detail__scroll > [data-section-title="Repayment configuration"],
+.loan-application-detail__scroll > [data-section-title="Guarantor information"],
+.loan-application-detail__scroll > [data-section-title="Uploaded documents"],
+.loan-application-detail__scroll > [data-section-title="Personal and financial information"],
+.loan-application-detail__scroll > [data-section-title="Pricing & repayment configuration"],
+.loan-application-detail__scroll > [data-section-title="Amount per member"],
+.loan-application-detail__scroll > [data-section-title="Member documents"] {
+  display: none;
+}
+
+.loan-application-detail__scroll > [data-section-title="Application decision"] > .loan-detail-grid,
+.loan-application-detail__scroll > [data-section-title="Loan disbursement"] > .loan-detail-grid,
+.loan-application-detail__scroll > [data-section-title="Application review"] > .loan-detail-grid {
+  display: grid;
 }
 
 .loan-detail-grid {
@@ -686,6 +851,65 @@
   opacity: .6;
 }
 
+.loan-applications-module .loan-workflow-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid #e7edf5;
+}
+
+.loan-applications-module .loan-workflow-actions button {
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 750;
+  box-shadow: none;
+}
+
+.loan-applications-module .loan-workflow-actions .loan-primary {
+  border: 1px solid #1d6fa8;
+  background: #1d6fa8;
+  color: #fff;
+}
+
+.loan-applications-module .loan-workflow-actions .loan-primary:hover:not(:disabled) {
+  background: #15598c;
+}
+
+.loan-applications-module .loan-workflow-actions .loan-secondary {
+  border: 1px solid #d4ddeb;
+  background: #fff;
+  color: #4d6480;
+}
+
+.loan-applications-module .loan-review-note {
+  display: grid;
+  gap: 7px;
+  margin-top: 14px;
+  color: #617994;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.loan-applications-module .loan-review-note textarea {
+  min-height: 74px;
+  padding: 9px 11px;
+  border: 1px solid #d7e3f1;
+  border-radius: 8px;
+  background: #fff;
+  color: #344f6d;
+  font: inherit;
+  resize: vertical;
+}
+
+.loan-applications-module [data-section-title="Proof of loan delivery"] {
+  margin-top: 14px;
+  background: #fbfdff;
+}
+
 .loan-detail-success {
   margin: 12px 0 0;
   color: #397348;
@@ -696,6 +920,30 @@
 @media (max-width: 620px) {
   .micro-content--loan-applications {
     padding: 15px;
+  }
+
+  .loan-applications-module .loan-workflow-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .loan-applications-module .loan-workflow-actions button {
+    width: 100%;
+  }
+
+  .loan-applications-module__hero {
+    align-items: stretch;
+    flex-direction: column;
+    padding: 20px;
+  }
+
+  .loan-applications-module__metrics {
+    width: 100%;
+  }
+
+  .loan-applications-module__metrics > div {
+    min-width: 0;
+    flex: 1;
   }
 
   .loan-applications-module .loan-page-header {
@@ -749,10 +997,16 @@
 
   .loan-application-detail__header {
     padding: 18px;
+    align-items: flex-start;
+    flex-direction: column;
   }
 
   .loan-application-detail__scroll {
     padding: 12px 12px 24px;
+  }
+
+  .loan-detail-decision-note {
+    margin: 12px 12px 0;
   }
 }
 
@@ -764,6 +1018,12 @@
 
 .micro-dashboard[data-theme="dark"] .loan-applications-module {
   color: #dce8f8;
+}
+
+.micro-dashboard[data-theme="dark"] .loan-applications-module__hero {
+  background:
+    radial-gradient(circle at 88% 10%, rgb(255 255 255 / 8%) 0 85px, transparent 86px),
+    linear-gradient(112deg, #102d58 0%, #164b78 55%, #12645c 100%);
 }
 
 .micro-dashboard[data-theme="dark"] .loan-applications-module .loan-page-header {
@@ -892,18 +1152,14 @@
   color: #c4d2e6;
 }
 
-.micro-dashboard[data-theme="dark"] .loan-application-detail {
-  background: #0e1e35;
-}
-
 .micro-dashboard[data-theme="dark"] .loan-application-detail__header {
   border-color: #1b6593;
 }
 
-.micro-dashboard[data-theme="dark"] .loan-application-detail__header button {
-  border-color: rgb(255 255 255 / 38%);
-  background: rgb(255 255 255 / 13%);
-  color: #fff;
+.micro-dashboard[data-theme="dark"] .loan-detail-decision-note textarea {
+  border-color: #3a5575;
+  background: #0e1e35;
+  color: #e4efff;
 }
 
 .micro-dashboard[data-theme="dark"] .loan-detail-section {

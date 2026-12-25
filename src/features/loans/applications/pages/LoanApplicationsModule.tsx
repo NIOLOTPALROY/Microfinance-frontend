@@ -1,22 +1,19 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import {
+  ArrowLeft,
   ClipboardCheck,
   Eye,
   FileText,
   Search,
-  ShieldCheck,
-  X,
 } from "lucide-react";
-import {
-  LoanPageHeader,
-  LoanStatusBadge,
-} from "../../personal/components/LoanPageHeader";
+import { LoanStatusBadge } from "../../personal/components/LoanPageHeader";
 import { formatLoanCurrency } from "../../personal/utils/loanFormatting";
 import personalLoanApplicationService, {
   type ApplicationListFilters,
 } from "../services/personalLoanApplicationService";
+import { notifyError, notifySuccess } from "../../../../services/notifications";
 import type {
   GroupLoanApplication,
   LoanApplication,
@@ -29,24 +26,16 @@ import type {
 } from "../types";
 import "./loan-applications.css";
 
-type ViewKey =
-  | "personal"
-  | "group"
-  | "verification"
-  | "approval"
-  | "disbursement";
+type ViewKey = "personal" | "group";
 
 const views: Array<{ key: ViewKey; label: string }> = [
   { key: "personal", label: "Personal Loan Applications" },
   { key: "group", label: "Group Loan Applications" },
-  { key: "verification", label: "Pending Verification" },
-  { key: "approval", label: "Loan Approval Queue" },
-  { key: "disbursement", label: "Loan Disbursement" },
 ];
 
 type Props = {
   activeView: string;
-  onEditApplication: (application: PersonalLoanApplication) => void;
+  onEditApplication: (application: LoanApplication) => void;
   onViewChange: (view: string) => void;
 };
 
@@ -63,11 +52,7 @@ function applicationName(application: LoanApplicationListItem) {
 
 function matchesView(application: LoanApplicationListItem, view: ViewKey) {
   if (view === "personal") return application.loanType === "Personal";
-  if (view === "group") return application.loanType === "Group";
-  if (view === "verification")
-    return application.status === "Pending Verification";
-  if (view === "approval") return application.status === "Pending Approval";
-  return application.status === "Pending Disbursement";
+  return application.loanType === "Group";
 }
 
 function createActivity(
@@ -95,6 +80,45 @@ function getPenaltyPeriodLabel(
   }[frequency];
 }
 
+function loadDisbursementProof(
+  applicationId: string,
+  requestId: number,
+  requestIdRef: MutableRefObject<number>,
+  setProofState: (state: ProofLoadState) => void,
+) {
+  setProofState({
+    applicationId,
+    loading: true,
+    proof: null,
+    error: null,
+  });
+  void personalLoanApplicationService
+    .getDisbursementProof(applicationId)
+    .then((proof) => {
+      if (requestIdRef.current === requestId) {
+        setProofState({
+          applicationId,
+          loading: false,
+          proof,
+          error: null,
+        });
+      }
+    })
+    .catch((error) => {
+      if (requestIdRef.current === requestId) {
+        setProofState({
+          applicationId,
+          loading: false,
+          proof: null,
+          error:
+            error instanceof Error
+              ? error.message
+              : "Could not load the disbursement proof.",
+        });
+      }
+    });
+}
+
 export default function LoanApplicationsModule({
   activeView,
   onEditApplication,
@@ -104,18 +128,10 @@ export default function LoanApplicationsModule({
   const selectedView =
     views.find((view) => view.label === activeView)?.key ?? "personal";
   const [query, setQuery] = useState("");
-  const [branch, setBranch] = useState("");
-  const [status, setStatus] = useState("");
-  const [employee, setEmployee] = useState("");
-  const [dateFrom, setDateFrom] = useState("");
-  const [dateTo, setDateTo] = useState("");
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<LoanApplication | null>(null);
   const [workflowError, setWorkflowError] = useState<string | null>(null);
   const [workflowPending, setWorkflowPending] = useState(false);
-  const [disbursedAccounts, setDisbursedAccounts] = useState<
-    Record<string, string>
-  >({});
   const [proofState, setProofState] = useState<ProofLoadState | null>(null);
   const [detailLoadingId, setDetailLoadingId] = useState<string | null>(null);
   const [detailLoadError, setDetailLoadError] = useState<string | null>(null);
@@ -127,29 +143,11 @@ export default function LoanApplicationsModule({
     return () => window.clearTimeout(timer);
   }, [query]);
 
-  const viewStatus =
-    selectedView === "verification"
-      ? "Pending Verification"
-      : selectedView === "approval"
-        ? "Pending Approval"
-        : selectedView === "disbursement"
-          ? "Pending Disbursement"
-          : "";
   const filters: ApplicationListFilters = {
     page,
     limit: pageSize,
     search: debouncedQuery || undefined,
-    branch: branch || undefined,
-    status: viewStatus || status || undefined,
-    employee: employee || undefined,
-    from: dateFrom || undefined,
-    to: dateTo || undefined,
-    loanType:
-      selectedView === "personal" || selectedView === "disbursement"
-        ? "Personal"
-        : selectedView === "group"
-          ? "Group"
-          : undefined,
+    loanType: selectedView === "personal" ? "Personal" : "Group",
   };
   const applicationsQuery = useQuery({
     queryKey: ["loan-applications", filters],
@@ -178,41 +176,15 @@ export default function LoanApplicationsModule({
       if (proofRequestId.current !== requestId) return;
       setSelected(application);
       if (
-        selectedView === "disbursement" &&
         application.loanType === "Personal" &&
         application.status === "Pending Disbursement"
       ) {
-        setProofState({
-          applicationId: application.id,
-          loading: true,
-          proof: null,
-          error: null,
-        });
-        void personalLoanApplicationService
-          .getDisbursementProof(application.id)
-          .then((proof) => {
-            if (proofRequestId.current === requestId) {
-              setProofState({
-                applicationId: application.id,
-                loading: false,
-                proof,
-                error: null,
-              });
-            }
-          })
-          .catch((error) => {
-            if (proofRequestId.current === requestId) {
-              setProofState({
-                applicationId: application.id,
-                loading: false,
-                proof: null,
-                error:
-                  error instanceof Error
-                    ? error.message
-                    : "Could not load the disbursement proof.",
-              });
-            }
-          });
+        loadDisbursementProof(
+          application.id,
+          requestId,
+          proofRequestId,
+          setProofState,
+        );
       }
     } catch (error) {
       if (proofRequestId.current === requestId) {
@@ -234,6 +206,7 @@ export default function LoanApplicationsModule({
     note?: string,
   ) {
     const now = new Date().toISOString();
+    const requestId = proofRequestId.current;
     setWorkflowError(null);
     setWorkflowPending(true);
     try {
@@ -291,13 +264,23 @@ export default function LoanApplicationsModule({
         };
       }
       setSelected(updated);
+      if (
+        updated.loanType === "Personal" &&
+        updated.status === "Pending Disbursement"
+      ) {
+        loadDisbursementProof(
+          updated.id,
+          requestId,
+          proofRequestId,
+          setProofState,
+        );
+      }
+      notifySuccess(action);
       void queryClient.invalidateQueries({ queryKey: ["loan-applications"] });
     } catch (error) {
-      setWorkflowError(
-        error instanceof Error
-          ? error.message
-          : "Could not update this application.",
-      );
+      const message = error instanceof Error ? error.message : "Could not update this application.";
+      setWorkflowError(message);
+      notifyError(message);
     } finally {
       setWorkflowPending(false);
     }
@@ -317,17 +300,14 @@ export default function LoanApplicationsModule({
         application.id,
       );
       setSelected(null);
-      setDisbursedAccounts((current) => ({
-        ...current,
-        [application.id]: accountNo,
-      }));
+      notifySuccess(`Loan disbursed and account ${accountNo} created successfully.`);
       await queryClient.invalidateQueries({ queryKey: ["loan-applications"] });
     } catch (error) {
-      setWorkflowError(
-        error instanceof Error
-          ? error.message
-          : "Could not approve this loan for disbursement.",
-      );
+      const message = error instanceof Error
+        ? error.message
+        : "Could not approve this loan for disbursement.";
+      setWorkflowError(message);
+      notifyError(message);
     } finally {
       setWorkflowPending(false);
     }
@@ -345,13 +325,14 @@ export default function LoanApplicationsModule({
         note,
       );
       setSelected(updated);
+      notifySuccess("Disbursement rejected.");
       await queryClient.invalidateQueries({ queryKey: ["loan-applications"] });
     } catch (error) {
-      setWorkflowError(
-        error instanceof Error
-          ? error.message
-          : "Could not reject this disbursement.",
-      );
+      const message = error instanceof Error
+        ? error.message
+        : "Could not reject this disbursement.";
+      setWorkflowError(message);
+      notifyError(message);
     } finally {
       setWorkflowPending(false);
     }
@@ -359,30 +340,18 @@ export default function LoanApplicationsModule({
 
   return (
     <div className="loan-applications-module">
-      <LoanPageHeader
-        eyebrow={
-          selectedView === "disbursement"
-            ? "SECOND-STAGE LOAN REVIEW"
-            : "CENTRAL APPLICATION WORKFLOW"
-        }
-        title={
-          selectedView === "disbursement"
-            ? "Loan Disbursement"
-            : "Loan Applications"
-        }
-        description={
-          selectedView === "disbursement"
-            ? "Review accepted applications, see who approved them, and make the final disbursement decision."
-            : "Review submissions from the existing Personal Loan and Group Loan application forms."
-        }
-      />
-      <div className="loan-applications-notice">
-        <ShieldCheck size={16} />
-        <span>
-          Application decisions and disbursement approvals are recorded with the
-          acting user. Group loan submissions are saved on the server.
-        </span>
-      </div>
+      <header className="loan-applications-module__hero">
+        <div>
+          <span>LOAN OPERATIONS</span>
+          <h1>{selectedView === "personal" ? "Personal Loan Applications" : "Group Loan Applications"}</h1>
+          <p>Review applications, track their workflow, and take the required action.</p>
+        </div>
+        <div className="loan-applications-module__metrics" aria-label="Application summary">
+          <div><strong>{total}</strong><span>Total records</span></div>
+          <div><strong>{pageRows.filter(application => application.status !== "Draft" && application.status !== "Disbursed").length}</strong><span>In workflow</span></div>
+          <div><strong>{pageRows.filter(application => application.status === "Pending Verification" || application.status === "Pending Approval" || application.status === "Pending Disbursement").length}</strong><span>Needs action</span></div>
+        </div>
+      </header>
       {applicationsQuery.error && (
         <div className="loan-application-load-error" role="alert">
           <span>
@@ -415,7 +384,7 @@ export default function LoanApplicationsModule({
             onClick={() => {
               proofRequestId.current += 1;
               setPage(1);
-              setStatus("");
+              setQuery("");
               setSelected(null);
               setProofState(null);
               setDetailLoadingId(null);
@@ -433,7 +402,7 @@ export default function LoanApplicationsModule({
         </div>
       )}
 
-      <section className="loan-application-list">
+      {!selected && <section className="loan-application-list">
         <header className="loan-application-list__heading">
           <div>
             <h2>{views.find((view) => view.key === selectedView)?.label}</h2>
@@ -453,77 +422,7 @@ export default function LoanApplicationsModule({
                 setQuery(event.target.value);
                 setPage(1);
               }}
-              placeholder="Search application ID, applicant, member or group"
-            />
-          </label>
-          <label>
-            <span>Branch</span>
-            <input
-              value={branch}
-              onChange={(event) => {
-                setBranch(event.target.value);
-                setPage(1);
-              }}
-              placeholder="All branches"
-            />
-          </label>
-          <label>
-            <span>Status</span>
-            <select
-              value={viewStatus || status}
-              disabled={Boolean(viewStatus)}
-              onChange={(event) => {
-                setStatus(event.target.value);
-                setPage(1);
-              }}
-            >
-              <option value="">All statuses</option>
-              {[
-                "Draft",
-                "Pending Verification",
-                "Pending Approval",
-                "Approved",
-                "Pending Disbursement",
-                "Disbursed",
-                "Disbursement Rejected",
-                "Rejected",
-                "Returned for Correction",
-              ].map((option) => (
-                <option key={option}>{option}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            <span>Employee</span>
-            <input
-              value={employee}
-              onChange={(event) => {
-                setEmployee(event.target.value);
-                setPage(1);
-              }}
-              placeholder="All employees"
-            />
-          </label>
-          <label>
-            <span>From</span>
-            <input
-              type="date"
-              value={dateFrom}
-              onChange={(event) => {
-                setDateFrom(event.target.value);
-                setPage(1);
-              }}
-            />
-          </label>
-          <label>
-            <span>To</span>
-            <input
-              type="date"
-              value={dateTo}
-              onChange={(event) => {
-                setDateTo(event.target.value);
-                setPage(1);
-              }}
+              placeholder="Search applicant or member"
             />
           </label>
         </div>
@@ -531,14 +430,8 @@ export default function LoanApplicationsModule({
           <table className="loan-application-table">
             {selectedView === "personal" ? (
               <PersonalTableHead />
-            ) : selectedView === "group" ? (
-              <GroupTableHead />
-            ) : selectedView === "verification" ? (
-              <VerificationTableHead />
-            ) : selectedView === "approval" ? (
-              <ApprovalTableHead />
             ) : (
-              <DisbursementTableHead />
+              <GroupTableHead />
             )}
             <tbody>
               {pageRows.map((application) => (
@@ -548,18 +441,6 @@ export default function LoanApplicationsModule({
                   view={selectedView}
                   onView={() => openApplicationDetails(application)}
                   isLoading={detailLoadingId === application.id}
-                  onApprove={
-                    selectedView === "disbursement" &&
-                    application.loanType === "Personal" &&
-                    application.disbursementProofStatus === "Uploaded"
-                      ? () => void disburseApplication(application)
-                      : undefined
-                  }
-                  onReject={
-                    selectedView === "disbursement"
-                      ? () => openApplicationDetails(application)
-                      : undefined
-                  }
                 />
               ))}
             </tbody>
@@ -577,7 +458,9 @@ export default function LoanApplicationsModule({
                 <span>
                   {total
                     ? "Try adjusting your search or filters."
-                    : "Submit a personal loan application from New Loan Application to see it here."}
+                    : selectedView === "personal"
+                      ? "Submit a personal loan application from New Loan Application to see it here."
+                      : "Submit a group loan application to see it here."}
                 </span>
               </div>
             )}
@@ -607,13 +490,11 @@ export default function LoanApplicationsModule({
             </button>
           </div>
         </footer>
-      </section>
+      </section>}
       {selected && (
         <ApplicationDetails
           application={selected}
-          allowDisbursementDecision={selectedView === "disbursement"}
           showDisbursementProof={
-            selectedView === "disbursement" &&
             selected.loanType === "Personal" &&
             selected.status === "Pending Disbursement"
           }
@@ -632,9 +513,6 @@ export default function LoanApplicationsModule({
           onEditApplication={onEditApplication}
           workflowError={workflowError}
           workflowPending={workflowPending}
-          disbursedAccountNo={
-            selected ? (disbursedAccounts[selected.id] ?? null) : null
-          }
         />
       )}
     </div>
@@ -644,17 +522,11 @@ export default function LoanApplicationsModule({
     return (
       <thead>
         <tr>
-          <th>Application ID</th>
           <th>Applicant / Member</th>
-          <th>Member ID</th>
           <th>Mobile</th>
-          <th>Branch</th>
           <th>Requested amount</th>
-          <th>Purpose</th>
-          <th>Application date</th>
-          <th>Assigned employee</th>
           <th>Status</th>
-          <th />
+          <th>View</th>
         </tr>
       </thead>
     );
@@ -679,60 +551,6 @@ export default function LoanApplicationsModule({
       </thead>
     );
   }
-
-  function VerificationTableHead() {
-    return (
-      <thead>
-        <tr>
-          <th>Application ID</th>
-          <th>Applicant / Group</th>
-          <th>Loan type</th>
-          <th>Branch</th>
-          <th>Verification officer</th>
-          <th>Submission date</th>
-          <th>Verification status</th>
-          <th>Action</th>
-        </tr>
-      </thead>
-    );
-  }
-
-  function ApprovalTableHead() {
-    return (
-      <thead>
-        <tr>
-          <th>Application ID</th>
-          <th>Applicant / Group</th>
-          <th>Loan type</th>
-          <th>Requested amount</th>
-          <th>Branch</th>
-          <th>Verification result</th>
-          <th>Approval level</th>
-          <th>Approver</th>
-          <th>Application date</th>
-          <th>Action</th>
-        </tr>
-      </thead>
-    );
-  }
-
-  function DisbursementTableHead() {
-    return (
-      <thead>
-        <tr>
-          <th>Application ID</th>
-          <th>Applicant / Member ID</th>
-          <th>Requested amount</th>
-          <th>Branch</th>
-          <th>Accepted by</th>
-          <th>Accepted date</th>
-          <th>Proof</th>
-          <th>Loan details</th>
-          <th>Decision</th>
-        </tr>
-      </thead>
-    );
-  }
 }
 
 function ApplicationRow({
@@ -740,15 +558,11 @@ function ApplicationRow({
   view,
   onView,
   isLoading,
-  onApprove,
-  onReject,
 }: {
   application: LoanApplicationListItem;
   view: ViewKey;
   onView: () => void;
   isLoading: boolean;
-  onApprove?: () => void;
-  onReject?: () => void;
 }) {
   const viewButton = (
     <button
@@ -765,16 +579,11 @@ function ApplicationRow({
     return (
       <tr>
         <td>
-          <strong>{application.id}</strong>
+          <strong>{application.applicantName}</strong>
+          <small className="loan-application-member-id">{application.memberId}</small>
         </td>
-        <td>{application.applicantName}</td>
-        <td>{application.memberId}</td>
         <td>{application.mobileNumber}</td>
-        <td>{application.branch}</td>
         <td>{formatLoanCurrency(application.requestedAmount)}</td>
-        <td>{application.purpose}</td>
-        <td>{application.applicationDate}</td>
-        <td>{application.assignedEmployee}</td>
         <td>
           <LoanStatusBadge status={application.status} />
         </td>
@@ -803,94 +612,6 @@ function ApplicationRow({
       </tr>
     );
   }
-  if (
-    view === "verification" &&
-    application.status === "Pending Verification"
-  ) {
-    return (
-      <tr>
-        <td>
-          <strong>{application.id}</strong>
-        </td>
-        <td>{applicationName(application)}</td>
-        <td>{application.loanType} Loan</td>
-        <td>{application.branch}</td>
-        <td>{application.verificationOfficer}</td>
-        <td>{application.submittedAt.slice(0, 10)}</td>
-        <td>{application.verificationStatus}</td>
-        <td>{viewButton}</td>
-      </tr>
-    );
-  }
-  if (view === "approval" && application.status === "Pending Approval") {
-    return (
-      <tr>
-        <td>
-          <strong>{application.id}</strong>
-        </td>
-        <td>{applicationName(application)}</td>
-        <td>{application.loanType} Loan</td>
-        <td>{formatLoanCurrency(application.requestedAmount)}</td>
-        <td>{application.branch}</td>
-        <td>{application.verificationResult}</td>
-        <td>{application.currentApprovalLevel}</td>
-        <td>{application.assignedApprover}</td>
-        <td>{application.applicationDate}</td>
-        <td>{viewButton}</td>
-      </tr>
-    );
-  }
-  if (
-    view === "disbursement" &&
-    application.loanType === "Personal" &&
-    application.status === "Pending Disbursement"
-  ) {
-    return (
-      <tr>
-        <td>
-          <strong>{application.id}</strong>
-        </td>
-        <td>
-          {application.applicantName}
-          <small className="loan-disbursement-member-id">
-            {application.memberId}
-          </small>
-        </td>
-        <td>{formatLoanCurrency(application.requestedAmount)}</td>
-        <td>{application.branch}</td>
-        <td>{application.applicationDecisionByName || "—"}</td>
-        <td>{application.applicationDecisionAt?.slice(0, 10) || "—"}</td>
-        <td>
-          {application.disbursementProofStatus === "Uploaded"
-            ? "Uploaded"
-            : application.disbursementProofStatus === "Pending Upload"
-              ? "Upload pending"
-              : "Not uploaded"}
-        </td>
-        <td>{viewButton}</td>
-        <td>
-          <div className="loan-disbursement-row-actions">
-            <button
-              type="button"
-              className="loan-primary"
-              disabled={!onApprove}
-              title={
-                !onApprove
-                  ? "A completed proof image is required before approval."
-                  : undefined
-              }
-              onClick={onApprove}
-            >
-              Approve
-            </button>
-            <button type="button" className="loan-secondary" onClick={onReject}>
-              Reject
-            </button>
-          </div>
-        </td>
-      </tr>
-    );
-  }
   return null;
 }
 
@@ -902,7 +623,7 @@ function DetailSection({
   children: ReactNode;
 }) {
   return (
-    <section className="loan-detail-section">
+    <section className="loan-detail-section" data-section-title={title}>
       <h3>{title}</h3>
       {children}
     </section>
@@ -924,7 +645,6 @@ function DetailGrid({ values }: { values: Array<[string, string | number]> }) {
 
 function ApplicationDetails({
   application,
-  allowDisbursementDecision,
   showDisbursementProof,
   proofState,
   onClose,
@@ -934,10 +654,8 @@ function ApplicationDetails({
   onEditApplication,
   workflowError,
   workflowPending,
-  disbursedAccountNo,
 }: {
   application: LoanApplication;
-  allowDisbursementDecision: boolean;
   showDisbursementProof: boolean;
   proofState: ProofLoadState | null;
   onClose: () => void;
@@ -952,12 +670,15 @@ function ApplicationDetails({
     application: PersonalLoanApplication,
     note: string,
   ) => Promise<void>;
-  onEditApplication: (application: PersonalLoanApplication) => void;
+  onEditApplication: (application: LoanApplication) => void;
   workflowError: string | null;
   workflowPending: boolean;
-  disbursedAccountNo: string | null;
 }) {
   const isPersonal = application.loanType === "Personal";
+  const canDecidePersonalApplication =
+    isPersonal &&
+    (application.status === "Pending Verification" ||
+      application.status === "Pending Approval");
   const statusDateLabel =
     application.status === "Draft" ? "Created" : "Submitted";
   const [reviewNote, setReviewNote] = useState("");
@@ -978,58 +699,73 @@ function ApplicationDetails({
   }
 
   return (
-    <div
-      className="loan-application-detail-backdrop"
-      role="presentation"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
-      <aside
-        className="loan-application-detail"
-        aria-label="Loan application details"
-      >
+    <section className="loan-application-detail" aria-label="Loan application details">
         <header className="loan-application-detail__header">
           <div>
+            <button className="loan-application-detail__back" type="button" onClick={onClose}>
+              <ArrowLeft size={16} /> Back to applications
+            </button>
             <span>
               {application.id} · {application.loanType} Loan
             </span>
             <h2>{applicationName(application)}</h2>
             <p>
-              {application.branch} · {statusDateLabel}{" "}
+              <LoanStatusBadge status={application.status} /> · {application.branch} · {statusDateLabel}{" "}
               {application.submittedAt.slice(0, 10)}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close application details"
-          >
-            <X size={18} />
-          </button>
+          {canDecidePersonalApplication && (
+            <div className="loan-application-detail__decision-actions">
+              <button
+                type="button"
+                className="loan-primary"
+                disabled={workflowPending}
+                onClick={() =>
+                  changeStatus("Pending Disbursement", "Application accepted")
+                }
+              >
+                Accept
+              </button>
+              <button
+                type="button"
+                className="loan-secondary"
+                disabled={workflowPending}
+                onClick={() =>
+                  changeStatus("Rejected", "Application rejected", true)
+                }
+              >
+                Reject
+              </button>
+            </div>
+          )}
         </header>
-        <div className="loan-application-detail__scroll">
-          <DetailSection title="Application overview">
-            <DetailGrid
-              values={[
-                ["Application ID", application.id],
-                ["Loan type", `${application.loanType} Loan`],
-                ["Status", application.status],
-                ["Application date", application.applicationDate],
-                [
-                  `${statusDateLabel} date`,
-                  application.submittedAt.slice(0, 10),
-                ],
-                ["Assigned employee", application.assignedEmployee],
-              ]}
+        {canDecidePersonalApplication && (
+          <label className="loan-detail-decision-note">
+            Rejection note (required when rejecting)
+            <textarea
+              value={reviewNote}
+              onChange={(event) => {
+                setReviewNote(event.target.value);
+                setReviewNoteError("");
+              }}
+              maxLength={2000}
             />
-          </DetailSection>
+            {reviewNoteError && <span role="alert">{reviewNoteError}</span>}
+          </label>
+        )}
+        <div className="loan-application-detail__scroll">
           {isPersonal ? (
             <PersonalDetails application={application} />
           ) : (
             <GroupDetails application={application} />
           )}
-          <DetailSection title="Verification details">
+          <DetailSection
+            title={
+              !isPersonal && application.status === "Pending Verification"
+                ? "Application review"
+                : "Verification details"
+            }
+          >
             <DetailGrid
               values={[
                 ["Verification status", application.verificationStatus],
@@ -1040,11 +776,9 @@ function ApplicationDetails({
                 ],
               ]}
             />
-            {application.status === "Pending Verification" && (
+            {application.status === "Pending Verification" && !isPersonal && (
               <label className="loan-review-note">
-                {isPersonal
-                  ? "Decision note (required when rejecting)"
-                  : "Review note"}
+                Review note
                 <textarea
                   value={reviewNote}
                   onChange={(event) => {
@@ -1054,30 +788,6 @@ function ApplicationDetails({
                   maxLength={2000}
                 />
               </label>
-            )}
-            {application.status === "Pending Verification" && isPersonal && (
-              <div className="loan-workflow-actions">
-                <button
-                  type="button"
-                  className="loan-primary"
-                  disabled={workflowPending}
-                  onClick={() =>
-                    changeStatus("Pending Disbursement", "Application accepted")
-                  }
-                >
-                  Accept
-                </button>
-                <button
-                  type="button"
-                  className="loan-secondary"
-                  disabled={workflowPending}
-                  onClick={() =>
-                    changeStatus("Rejected", "Application rejected", true)
-                  }
-                >
-                  Reject
-                </button>
-              </div>
             )}
             {application.status === "Pending Verification" && !isPersonal && (
               <div className="loan-workflow-actions">
@@ -1124,7 +834,16 @@ function ApplicationDetails({
               ]}
             />
           </DetailSection>
-          <DetailSection title="Approval history">
+          <DetailSection
+            title={
+              isPersonal &&
+              (application.status === "Pending Disbursement" ||
+                application.status === "Disbursed" ||
+                application.status === "Disbursement Rejected")
+                ? "Loan disbursement"
+                : "Application decision"
+            }
+          >
             <DetailGrid
               values={[
                 ["Current status", application.status],
@@ -1158,43 +877,6 @@ function ApplicationDetails({
                 ]}
               />
             )}
-            {application.status === "Pending Approval" && isPersonal && (
-              <label className="loan-review-note">
-                Decision note (required when rejecting)
-                <textarea
-                  value={reviewNote}
-                  onChange={(event) => {
-                    setReviewNote(event.target.value);
-                    setReviewNoteError("");
-                  }}
-                  maxLength={2000}
-                />
-              </label>
-            )}
-            {application.status === "Pending Approval" && isPersonal && (
-              <div className="loan-workflow-actions">
-                <button
-                  type="button"
-                  className="loan-primary"
-                  disabled={workflowPending}
-                  onClick={() =>
-                    changeStatus("Pending Disbursement", "Application accepted")
-                  }
-                >
-                  Accept
-                </button>
-                <button
-                  type="button"
-                  className="loan-secondary"
-                  disabled={workflowPending}
-                  onClick={() =>
-                    changeStatus("Rejected", "Application rejected", true)
-                  }
-                >
-                  Reject
-                </button>
-              </div>
-            )}
             {application.status === "Pending Approval" && !isPersonal && (
               <div className="loan-workflow-actions">
                 <button
@@ -1220,7 +902,6 @@ function ApplicationDetails({
               </div>
             )}
             {isPersonal &&
-              allowDisbursementDecision &&
               application.status === "Pending Disbursement" && (
                 <>
                   <label className="loan-review-note">
@@ -1285,11 +966,16 @@ function ApplicationDetails({
                 </button>
               </div>
             )}
-            {isPersonal && application.status === "Disbursed" && (
-              <p className="loan-detail-success" role="status">
-                Loan disbursed and account created successfully
-                {disbursedAccountNo ? ` (${disbursedAccountNo})` : ""}.
-              </p>
+            {!isPersonal && application.status === "Draft" && (
+              <div className="loan-workflow-actions">
+                <button
+                  type="button"
+                  className="loan-primary"
+                  onClick={() => onEditApplication(application)}
+                >
+                  Edit draft
+                </button>
+              </div>
             )}
             {isPersonal &&
               (application.status === "Disbursed" ||
@@ -1394,8 +1080,7 @@ function ApplicationDetails({
             </ol>
           </DetailSection>
         </div>
-      </aside>
-    </div>
+    </section>
   );
 }
 
@@ -1412,14 +1097,6 @@ function PersonalDetails({
             ["Member name", application.applicantName],
             ["Member ID", application.memberId],
             ["Mobile number", application.mobileNumber],
-            ["Branch", application.branch],
-            ["Registration date", application.member.registrationDate],
-            ["KYC status", application.member.kycStatus],
-            [
-              "Existing active loans",
-              application.member.existingActiveLoans ?? "Not assessed",
-            ],
-            ["Address", application.member.address],
           ]}
         />
       </DetailSection>
@@ -1436,7 +1113,6 @@ function PersonalDetails({
               "Loan duration",
               `${application.loan.duration} ${application.loan.durationUnit.toLowerCase()}`,
             ],
-            ["Application remarks", application.loan.remarks],
           ]}
         />
       </DetailSection>
@@ -1529,38 +1205,16 @@ function GroupDetails({ application }: { application: GroupLoanApplication }) {
         <DetailGrid
           values={[
             ["Group name", application.group.name],
-            ["Group ID", application.group.id],
             ["Group leader", application.group.leaderName],
             ["Number of members", application.group.memberCount],
-            ["Branch", application.branch],
-            ["Meeting day", application.group.meetingDay],
-            ["Group formation date", application.group.formedOn],
             ["Mobile number", application.mobileNumber],
           ]}
         />
-        <div className="loan-detail-members">
-          {application.group.members.map((member) => (
-            <article key={member.id}>
-              <strong>{member.name}</strong>
-              <span>
-                {member.id} · KYC {member.kycStatus}
-              </span>
-              <b>
-                Savings{" "}
-                {member.savingsBalance === null ||
-                member.savingsBalance === undefined
-                  ? "Not tracked"
-                  : formatLoanCurrency(member.savingsBalance)}
-              </b>
-            </article>
-          ))}
-        </div>
       </DetailSection>
       <DetailSection title="Group loan details">
         <DetailGrid
           values={[
             ["Product", application.loan.product],
-            ["Remarks", application.loan.remarks],
             ["Purpose", application.purpose],
             [
               "Requested group amount",
@@ -1573,8 +1227,6 @@ function GroupDetails({ application }: { application: GroupLoanApplication }) {
                 ? `${application.loan.tenure} ${application.loan.tenure === 1 ? application.loan.tenureType.slice(0, -1).toLowerCase() : application.loan.tenureType.toLowerCase()}`
                 : `${application.loan.tenureMonths} months`,
             ],
-            ["Application date", application.applicationDate],
-            ["Assigned employee", application.assignedEmployee],
           ]}
         />
       </DetailSection>

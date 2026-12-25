@@ -2,10 +2,11 @@ import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
 import { ArrowLeft, ArrowRight, CalendarDays, Check, CircleAlert, FileText, HandCoins, Pencil, ShieldCheck, Split, UsersRound, Wallet } from 'lucide-react'
 import { formatLoanCurrency, formatLoanCurrencyDetailed } from '../../personal/utils/loanFormatting'
 import { calculateLoan, type InterestMethod, type RepaymentFrequency } from '../../personal/utils/loanCalculations'
+import { notifyError, notifySuccess } from '../../../../services/notifications'
 import type { LoanGroup } from '../data/groupLoanTypes'
 import memberService from '../../../members/services/memberService'
 import type { MemberRecord } from '../../../members/types'
-import type { GroupLoanApplicationDraft, GroupLoanMemberDocument, LoanApplicationStatus } from '../../applications/types'
+import type { GroupLoanApplication, GroupLoanApplicationDraft, GroupLoanMemberDocument, LoanApplicationStatus } from '../../applications/types'
 import '../styles/group-loans.css'
 
 const steps = ['Group & members', 'Loan details', 'Pricing & schedule', 'Review application']
@@ -30,10 +31,7 @@ async function loadGroupMemberRecord(memberId: string, signal: AbortSignal): Pro
 function getMemberDocumentReferences(member: MemberRecord, groupMemberId: string, memberName: string): GroupLoanMemberDocument[] {
   const references = [
     ...(member.photographReference ? [{ name: 'Photograph', fileReference: member.photographReference }] : []),
-    ...(member.signatureReference ? [{ name: 'Signature', fileReference: member.signatureReference }] : []),
-    ...(member.addressProofFileReference ? [{ name: 'Address proof', fileReference: member.addressProofFileReference }] : []),
     ...(member.idProofReference ? [{ name: 'ID proof', fileReference: member.idProofReference }] : []),
-    ...(member.bankDocumentReference ? [{ name: 'Bank document', fileReference: member.bankDocumentReference }] : []),
     ...(member.kycDocumentReferences ?? []).map((fileReference, index) => ({
       name: `Additional KYC document ${index + 1}`,
       fileReference,
@@ -92,6 +90,7 @@ function formatScheduleDate(value?: string) {
 
 type Props = {
   groups?: LoanGroup[]
+  initialApplication?: GroupLoanApplication
   onCreateApplication: (
     draft: GroupLoanApplicationDraft,
     status: Extract<LoanApplicationStatus, 'Draft' | 'Pending Verification'>,
@@ -99,38 +98,49 @@ type Props = {
   ) => Promise<string>
 }
 
-export default function NewGroupLoanApplication({ groups = [], onCreateApplication }: Props) {
+export default function NewGroupLoanApplication({ groups = [], initialApplication, onCreateApplication }: Props) {
   const [step, setStep] = useState(0)
-  const [groupId, setGroupId] = useState(groups[0]?.id ?? '')
-  const [selectedMemberIds, setSelectedMemberIds] = useState(groups[0]?.members.map(member => member.id) ?? [])
-  const [leaderId, setLeaderId] = useState(groups[0]?.leaderId ?? groups[0]?.members[0]?.id ?? '')
-  const [amount, setAmount] = useState('0')
-  const [purpose, setPurpose] = useState('Small business')
-  const [tenure, setTenure] = useState('0')
-  const [tenureType, setTenureType] = useState<TenureType>('Months')
-  const [frequency, setFrequency] = useState<RepaymentFrequency>('Monthly')
-  const [customIntervalDays, setCustomIntervalDays] = useState('0')
-  const [method, setMethod] = useState<InterestMethod>('Reducing Balance')
-  const [rate, setRate] = useState('0')
-  const [processingFee, setProcessingFee] = useState('0')
-  const [processingFeeEdited, setProcessingFeeEdited] = useState(false)
-  const [insurance, setInsurance] = useState('0')
-  const [penaltyAmount, setPenaltyAmount] = useState('0')
-  const [gracePeriodDays, setGracePeriodDays] = useState('0')
-  const [memberAmounts, setMemberAmounts] = useState<Record<string, string>>({})
+  const [groupId, setGroupId] = useState(initialApplication?.group.id ?? groups[0]?.id ?? '')
+  const [selectedMemberIds, setSelectedMemberIds] = useState(
+    initialApplication?.group.members.map(member => member.id) ?? groups[0]?.members.map(member => member.id) ?? [],
+  )
+  const [leaderId, setLeaderId] = useState(
+    initialApplication?.group.leaderId ?? groups[0]?.leaderId ?? groups[0]?.members[0]?.id ?? '',
+  )
+  const [amount, setAmount] = useState(String(initialApplication?.requestedAmount ?? 0))
+  const [purpose, setPurpose] = useState(initialApplication?.purpose ?? 'Small business')
+  const [tenure, setTenure] = useState(String(initialApplication?.loan.tenure ?? initialApplication?.loan.tenureMonths ?? 0))
+  const [tenureType, setTenureType] = useState<TenureType>(initialApplication?.loan.tenureType ?? 'Months')
+  const [frequency, setFrequency] = useState<RepaymentFrequency>(initialApplication?.terms.frequency ?? 'Monthly')
+  const [customIntervalDays, setCustomIntervalDays] = useState(String(initialApplication?.terms.customIntervalDays ?? 0))
+  const [method, setMethod] = useState<InterestMethod>(initialApplication?.terms.interestMethod ?? 'Reducing Balance')
+  const [rate, setRate] = useState(String(initialApplication?.terms.annualRate ?? 0))
+  const [processingFee, setProcessingFee] = useState(String(initialApplication?.terms.processingFee ?? 0))
+  const [processingFeeEdited, setProcessingFeeEdited] = useState(Boolean(initialApplication))
+  const [insurance, setInsurance] = useState(String(initialApplication?.terms.insuranceCharge ?? 0))
+  const [penaltyAmount, setPenaltyAmount] = useState(String(initialApplication?.terms.penaltyAmount ?? 0))
+  const [gracePeriodDays, setGracePeriodDays] = useState(String(initialApplication?.terms.gracePeriodDays ?? 0))
+  const [memberAmounts, setMemberAmounts] = useState<Record<string, string>>(() => Object.fromEntries(
+    initialApplication?.terms.memberAllocations.map(allocation => [allocation.memberId, String(allocation.amount)]) ?? [],
+  ))
   const [allocationMode, setAllocationMode] = useState<'split' | 'custom'>('custom')
-  const [firstRepayment, setFirstRepayment] = useState('2027-01-08')
-  const [applicationDate, setApplicationDate] = useState(getLocalDateInputValue)
-  const [message, setMessage] = useState('')
+  const [firstRepayment, setFirstRepayment] = useState(initialApplication?.terms.firstRepaymentDate ?? '2027-01-08')
+  const [applicationDate, setApplicationDate] = useState(initialApplication?.applicationDate ?? getLocalDateInputValue())
   const [errors, setErrors] = useState<string[]>([])
-  const [formValues, setFormValues] = useState<Record<string, string>>({})
+  const [formValues, setFormValues] = useState<Record<string, string>>(() => ({
+    ...(initialApplication ? {
+      loan_product: initialApplication.loan.product,
+      loan_officer: initialApplication.assignedEmployee,
+      remarks: initialApplication.loan.remarks,
+    } : {}),
+  }))
   const [memberDocumentLoadState, setMemberDocumentLoadState] = useState<MemberDocumentLoadState | null>(null)
   const [memberDocumentLoadAttempt, setMemberDocumentLoadAttempt] = useState(0)
-  const [draftApplicationId, setDraftApplicationId] = useState<string | undefined>()
+  const [draftApplicationId, setDraftApplicationId] = useState<string | undefined>(initialApplication?.id)
   const [submissionComplete, setSubmissionComplete] = useState(false)
   const [showAllMemberSchedules, setShowAllMemberSchedules] = useState<Record<string, boolean>>({})
 
-  const group = groups.find(item => item.id === groupId) ?? groups[0]
+  const group = groups.find(item => item.id === groupId) ?? (initialApplication ? undefined : groups[0])
   const selectedMembers = group?.members.filter(member => selectedMemberIds.includes(member.id)) ?? []
   const selectedMemberKey = selectedMembers.map(member => member.id).join('|')
   const memberDocumentLoadKey = `${selectedMemberKey}:${memberDocumentLoadAttempt}`
@@ -235,7 +245,16 @@ export default function NewGroupLoanApplication({ groups = [], onCreateApplicati
     }
   }, [group, memberDocumentLoadKey, selectedMemberKey, step])
 
-  if (!group) return <p className="group-loan-empty-state">Create a group before starting a group loan application.</p>
+  if (!group) {
+    return (
+      <p className="group-loan-empty-state" role="alert">
+        {initialApplication
+          ? `The group for draft ${initialApplication.id} is no longer available.`
+          : 'Create a group before starting a group loan application.'}
+      </p>
+    )
+  }
+  const selectedGroup = group
 
   function chooseGroup(nextGroupId: string) {
     const nextGroup = groups.find(item => item.id === nextGroupId)
@@ -243,6 +262,7 @@ export default function NewGroupLoanApplication({ groups = [], onCreateApplicati
     setGroupId(nextGroup.id)
     setSelectedMemberIds(nextGroup.members.map(member => member.id))
     setLeaderId(nextGroup.leaderId ?? nextGroup.members[0]?.id ?? '')
+    setMemberAmounts({})
     setErrors([])
   }
 
@@ -258,7 +278,7 @@ export default function NewGroupLoanApplication({ groups = [], onCreateApplicati
   function continueToNextStep() {
     const nextErrors: string[] = []
     if (step === 0) {
-      if (group.status !== 'Eligible') nextErrors.push('This group needs an eligibility review before an application can proceed.')
+      if (selectedGroup.status !== 'Eligible') nextErrors.push('This group needs an eligibility review before an application can proceed.')
       if (selectedMembers.length < 2) nextErrors.push('Select at least two participating group members.')
       if (selectedMembers.some(member => member.kycStatus !== 'Verified')) nextErrors.push('All participating members must have verified KYC.')
     }
@@ -279,14 +299,12 @@ export default function NewGroupLoanApplication({ groups = [], onCreateApplicati
     }
 
     setErrors(nextErrors)
-    setMessage('')
     if (!nextErrors.length) setStep(current => Math.min(steps.length - 1, current + 1))
   }
 
   function goToStep(index: number) {
     if (index <= step) {
       setErrors([])
-      setMessage('')
       setStep(index)
     }
   }
@@ -337,22 +355,22 @@ export default function NewGroupLoanApplication({ groups = [], onCreateApplicati
     const submittedLeader = selectedMembers.find(member => member.id === formValue('group_leader', groupLeader?.id ?? '')) ?? groupLeader
     const draft: GroupLoanApplicationDraft = {
       loanType: 'Group',
-      applicantName: group.name,
-      memberId: group.id,
+      applicantName: selectedGroup.name,
+      memberId: selectedGroup.id,
       mobileNumber: '',
-      branch: group.branch,
+      branch: selectedGroup.branch,
       requestedAmount: submittedAmount,
       purpose: formValue('loan_purpose', purpose),
       applicationDate: formValue('application_date', applicationDate),
       assignedEmployee: formValue('loan_officer', 'Priya Sen'),
       group: {
-        id: group.id,
-        name: group.name,
+        id: selectedGroup.id,
+        name: selectedGroup.name,
         leaderId: submittedLeader?.id,
         leaderName: submittedLeader?.name ?? 'Not selected',
         memberCount: selectedMembers.length,
-        meetingDay: group.meetingDay ?? 'Not scheduled',
-        formedOn: group.formedOn,
+        meetingDay: selectedGroup.meetingDay ?? 'Not scheduled',
+        formedOn: selectedGroup.formedOn,
         members: selectedMembers.map(member => ({ ...member })),
       },
       loan: {
@@ -397,9 +415,13 @@ export default function NewGroupLoanApplication({ groups = [], onCreateApplicati
       const applicationId = await onCreateApplication(draft, status, draftApplicationId)
       if (status === 'Draft') setDraftApplicationId(applicationId)
       else setSubmissionComplete(true)
-      setMessage(status === 'Draft' ? `Draft ${applicationId} saved.` : `Group loan application ${applicationId} submitted for verification.`)
+      notifySuccess(status === 'Draft'
+        ? `Draft ${applicationId} saved.`
+        : `Group loan application ${applicationId} submitted for verification.`)
     } catch (reason) {
-      setErrors([reason instanceof Error ? reason.message : 'Could not save the group loan application.'])
+      const message = reason instanceof Error ? reason.message : 'Could not save the group loan application.'
+      setErrors([message])
+      notifyError(message)
     }
   }
 
@@ -413,8 +435,10 @@ export default function NewGroupLoanApplication({ groups = [], onCreateApplicati
       <header className="group-dashboard-hero">
         <div>
           <span>GROUP LENDING</span>
-          <h1>New group loan application</h1>
-          <p>Select an eligible group, confirm participating members and set shared loan terms.</p>
+          <h1>{initialApplication ? 'Edit group loan application' : 'New group loan application'}</h1>
+          <p>{initialApplication
+            ? `Update draft ${initialApplication.id}, then save it or submit it for verification.`
+            : 'Select an eligible group, confirm participating members and set shared loan terms.'}</p>
         </div>
         <span className="group-dashboard-hero__scope">
           <HandCoins size={15} aria-hidden="true" /> Application workflow
@@ -425,7 +449,7 @@ export default function NewGroupLoanApplication({ groups = [], onCreateApplicati
         <div className="group-loan-wizard__intro">
           <div className="group-loan-wizard__icon"><UsersRound size={20} /></div>
           <div><strong>Group application</strong><span>Application details are saved and submitted through the server.</span></div>
-          <span className="group-loan-reference">NEW APPLICATION</span>
+          <span className="group-loan-reference">{initialApplication?.id ?? 'NEW APPLICATION'}</span>
         </div>
         <nav className="group-loan-stepper" aria-label="Group loan application progress">
           {steps.map((label, index) => (
@@ -448,7 +472,6 @@ export default function NewGroupLoanApplication({ groups = [], onCreateApplicati
               <div>{errors.map(error => <span key={error}>{error}</span>)}</div>
             </div>
           )}
-          {message && <div className="group-loan-success" role="status">{message}</div>}
 
           {step === 0 && (
             <div className="group-loan-step-content">
@@ -458,8 +481,8 @@ export default function NewGroupLoanApplication({ groups = [], onCreateApplicati
                     {groups.map(item => <option key={item.id} value={item.id}>{item.name} · {item.id}</option>)}
                   </select>
                 </label>
-                <span className={`group-loan-eligibility${group.status === 'Eligible' ? ' is-eligible' : ' needs-review'}`}>
-                  {group.status === 'Eligible' ? <Check size={14} /> : <CircleAlert size={14} />}{group.status}
+                <span className={`group-loan-eligibility${selectedGroup.status === 'Eligible' ? ' is-eligible' : ' needs-review'}`}>
+                  {selectedGroup.status === 'Eligible' ? <Check size={14} /> : <CircleAlert size={14} />}{selectedGroup.status}
                 </span>
               </div>
               <label className="group-loan-leader">Group leader
@@ -471,11 +494,11 @@ export default function NewGroupLoanApplication({ groups = [], onCreateApplicati
               <div className="group-loan-profile">
                 <div className="group-loan-profile__main">
                   <span className="group-loan-profile__avatar"><UsersRound size={21} /></span>
-                  <div><small>GROUP ID · {group.id}</small><h3>{group.name}</h3><span>{group.branch} <i /> {group.meetingDay ? `Weekly meeting: ${group.meetingDay}` : 'Meeting schedule not set'}</span></div>
+                  <div><small>GROUP ID · {selectedGroup.id}</small><h3>{selectedGroup.name}</h3><span>{selectedGroup.branch} <i /> {selectedGroup.meetingDay ? `Weekly meeting: ${selectedGroup.meetingDay}` : 'Meeting schedule not set'}</span></div>
                 </div>
                 <div className="group-loan-profile__stats">
-                  <div><span>Members</span><strong>{group.members.length}</strong></div>
-                  <div><span>Formed</span><strong>{new Date(`${group.formedOn}T00:00:00`).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })}</strong></div>
+                  <div><span>Members</span><strong>{selectedGroup.members.length}</strong></div>
+                  <div><span>Formed</span><strong>{new Date(`${selectedGroup.formedOn}T00:00:00`).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })}</strong></div>
                   <div><span>Selected</span><strong>{selectedMembers.length}</strong></div>
                 </div>
               </div>
@@ -485,7 +508,7 @@ export default function NewGroupLoanApplication({ groups = [], onCreateApplicati
                 <div className="group-loan-members__table-wrap">
                   <table>
                     <thead><tr><th>Include</th><th>Member</th><th>Member ID</th><th>Joined group</th><th>KYC</th></tr></thead>
-                    <tbody>{group.members.map(member => (
+                    <tbody>{selectedGroup.members.map(member => (
                       <tr key={member.id}>
                         <td><input aria-label={`Include ${member.name}`} type="checkbox" checked={selectedMemberIds.includes(member.id)} onChange={() => toggleMember(member.id)} /></td>
                         <td><strong>{member.name}</strong></td>
@@ -591,7 +614,7 @@ export default function NewGroupLoanApplication({ groups = [], onCreateApplicati
             <div className="group-loan-review">
               <section className="group-loan-review__identity">
                 <span className="group-loan-profile__avatar"><UsersRound size={21} /></span>
-                <div><small>{group.id} · {group.branch}</small><h3>{group.name}</h3><span>{selectedMembers.length} participating members · {group.meetingDay ? `meets ${group.meetingDay}` : 'meeting schedule not set'}</span></div>
+                <div><small>{selectedGroup.id} · {selectedGroup.branch}</small><h3>{selectedGroup.name}</h3><span>{selectedMembers.length} participating members · {selectedGroup.meetingDay ? `meets ${selectedGroup.meetingDay}` : 'meeting schedule not set'}</span></div>
                 <button type="button" onClick={() => goToStep(0)}>Edit group</button>
               </section>
               <div className="group-loan-review__grid">
@@ -715,11 +738,11 @@ export default function NewGroupLoanApplication({ groups = [], onCreateApplicati
           )}
 
           <footer className="group-loan-footer">
-            <button type="button" className="loan-secondary" disabled={step === 0} onClick={() => { setErrors([]); setMessage(''); setStep(current => Math.max(0, current - 1)) }}><ArrowLeft size={15} /> Previous</button>
+            <button type="button" className="loan-secondary" disabled={step === 0} onClick={() => { setErrors([]); setStep(current => Math.max(0, current - 1)) }}><ArrowLeft size={15} /> Previous</button>
             {step < steps.length - 1 ? (
               <button type="button" className="loan-primary" onClick={continueToNextStep}>Continue <ArrowRight size={15} /></button>
             ) : (
-              <div><button type="button" className="loan-secondary" onClick={() => void completeApplication('Draft')}>Save as draft</button><button type="submit" className="loan-primary" disabled={submissionComplete}>Submit application <ArrowRight size={15} /></button></div>
+              <div><button type="button" className="loan-secondary" onClick={() => void completeApplication('Draft')}>{initialApplication ? 'Update draft' : 'Save as draft'}</button><button type="submit" className="loan-primary" disabled={submissionComplete}>{initialApplication ? 'Submit for verification' : 'Submit application'} <ArrowRight size={15} /></button></div>
             )}
           </footer>
         </div>

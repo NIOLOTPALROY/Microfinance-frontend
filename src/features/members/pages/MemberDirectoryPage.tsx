@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowLeft, Eye, LayoutGrid, List, Pencil, Search, Trash2, Users, X } from 'lucide-react'
+import { ArrowLeft, Eye, LayoutGrid, List, Pencil, Search, Trash2, Users } from 'lucide-react'
 import memberService, { type MemberSearchResult } from '../services/memberService'
 import type { MemberRecord } from '../types'
+import { notifyError, notifySuccess } from '../../../services/notifications'
 import '../styles/member-directory.css'
 
 type MemberDirectoryPageProps = {
@@ -9,13 +10,11 @@ type MemberDirectoryPageProps = {
   totalMembers: number
   currentPage: number
   totalPages: number
-  feedback: string | null
   error: string | null
   isLoading: boolean
   canEdit: boolean
   canRegister: boolean
   canDelete: boolean
-  onClearFeedback: () => void
   onEdit: (memberId: string) => void
   onDelete: (memberId: string) => Promise<void>
   onPageChange: (page: number) => void
@@ -35,13 +34,11 @@ function MemberDirectoryPage({
   totalMembers,
   currentPage,
   totalPages,
-  feedback,
   error,
   isLoading,
   canEdit,
   canRegister,
   canDelete,
-  onClearFeedback,
   onEdit,
   onDelete,
   onPageChange,
@@ -57,7 +54,6 @@ function MemberDirectoryPage({
   const [memberToDelete, setMemberToDelete] = useState<MemberSearchResult | null>(null)
   const [photograph, setPhotograph] = useState<{ memberId: string; url: string } | null>(null)
   const [photographError, setPhotographError] = useState<{ memberId: string; message: string } | null>(null)
-  const [deleteError, setDeleteError] = useState<string | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
 
   const filteredMembers = useMemo(() => {
@@ -82,7 +78,6 @@ function MemberDirectoryPage({
 
   async function confirmDelete() {
     if (!memberToDelete) return
-    setDeleteError(null)
     setIsDeleting(true)
     try {
       await onDelete(memberToDelete.id)
@@ -91,8 +86,9 @@ function MemberDirectoryPage({
         setSelectedMember(null)
       }
       setMemberToDelete(null)
+      notifySuccess('Member and unshared uploaded files permanently deleted.')
     } catch (error) {
-      setDeleteError(error instanceof Error ? error.message : 'Could not permanently delete this member.')
+      notifyError(error instanceof Error ? error.message : 'Could not permanently delete this member.')
     } finally {
       setIsDeleting(false)
     }
@@ -150,12 +146,6 @@ function MemberDirectoryPage({
 
   return (
     <main className="member-directory">
-      {feedback && (
-        <div className="member-directory__feedback" role="status">
-          <span>{feedback}</span>
-          <button type="button" onClick={onClearFeedback} aria-label="Dismiss message"><X size={16} /></button>
-        </div>
-      )}
       {error && <div className="member-directory__error" role="alert">{error}</div>}
 
       {isLoading ? (
@@ -224,12 +214,8 @@ function MemberDirectoryPage({
               <div><span>Father / husband name</span><strong>{selectedMember.guardianName || '—'}</strong></div>
               <div><span>Date of birth</span><strong>{formatDate(selectedMember.dateOfBirth)}</strong></div>
               <div><span>Gender</span><strong>{selectedMember.gender || '—'}</strong></div>
+              <div><span>Marital status</span><strong>{selectedMember.maritalStatus || '—'}</strong></div>
               <div><span>Branch</span><strong>{selectedMember.branchName || '—'}</strong></div>
-              <div><span>Village / town</span><strong>{selectedMember.villageTown || '—'}</strong></div>
-              <div><span>Post office</span><strong>{selectedMember.postOffice || '—'}</strong></div>
-              <div><span>District</span><strong>{selectedMember.district || '—'}</strong></div>
-              <div><span>State</span><strong>{selectedMember.state || '—'}</strong></div>
-              <div><span>PIN code</span><strong>{selectedMember.pinCode || '—'}</strong></div>
               <div className="member-profile__detail--wide"><span>Present address</span><strong>{selectedMember.presentAddress || '—'}</strong></div>
               <div><span>Registration date</span><strong>{formatDate(selectedMember.registrationDate)}</strong></div>
             </div>
@@ -419,7 +405,6 @@ function MemberDirectoryPage({
             <span className="member-delete-dialog__icon"><Trash2 size={20} /></span>
             <h2 id="member-delete-title">Permanently delete member?</h2>
             <p>Delete {memberToDelete.firstName} {memberToDelete.lastName} ({memberToDelete.memberNumber}), their registration records, credit-bureau checks, and unshared uploaded files? This cannot be undone.</p>
-            {deleteError && <p className="member-directory__error" role="alert">{deleteError}</p>}
             <div>
               <button type="button" className="member-directory__secondary" disabled={isDeleting} onClick={() => setMemberToDelete(null)}>Cancel</button>
               <button type="button" className="member-directory__danger" disabled={isDeleting} onClick={() => void confirmDelete()}>

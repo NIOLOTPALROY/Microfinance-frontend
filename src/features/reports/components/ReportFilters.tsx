@@ -11,25 +11,28 @@ type Props = {
 }
 
 export default function ReportFiltersBar({ filters, config, options = {}, onChange }: Props) {
-  const [searchInput, setSearchInput] = useState(filters.search)
+  const [searchState, setSearchState] = useState(() => ({
+    source: filters.search,
+    value: filters.search,
+  }))
   const onChangeRef = useRef(onChange)
   const searchTimer = useRef<number | null>(null)
   const isVisible = (key: keyof ReportFilterConfig) => config[key] === true
 
+  if (searchState.source !== filters.search) {
+    setSearchState({ source: filters.search, value: filters.search })
+  }
+
   useEffect(() => {
     onChangeRef.current = onChange
   }, [onChange])
-
-  useEffect(() => {
-    setSearchInput(filters.search)
-  }, [filters.search])
 
   useEffect(() => () => {
     if (searchTimer.current !== null) window.clearTimeout(searchTimer.current)
   }, [])
 
   function updateSearch(value: string) {
-    setSearchInput(value)
+    setSearchState(current => ({ ...current, value }))
     if (searchTimer.current !== null) window.clearTimeout(searchTimer.current)
     searchTimer.current = window.setTimeout(() => {
       onChangeRef.current({ search: value, page: 1 })
@@ -78,12 +81,12 @@ export default function ReportFiltersBar({ filters, config, options = {}, onChan
       </label>}
       <label className="reports-filters__search">
         <span>Search report rows</span>
-        <span className="reports-search-input"><Search size={15} aria-hidden="true" /><input type="search" value={searchInput} placeholder="Search..." onChange={event => updateSearch(event.target.value)} /></span>
+        <span className="reports-search-input"><Search size={15} aria-hidden="true" /><input type="search" value={searchState.value} placeholder="Search..." onChange={event => updateSearch(event.target.value)} /></span>
       </label>
       <button className="reports-reset-button" type="button" onClick={() => {
         if (searchTimer.current !== null) window.clearTimeout(searchTimer.current)
         searchTimer.current = null
-        setSearchInput('')
+        setSearchState({ source: filters.search, value: '' })
         onChange({
           from: '',
           to: '',

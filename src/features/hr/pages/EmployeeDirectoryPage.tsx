@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Download, Eye, Plus, Search, Users } from 'lucide-react'
 import type { EmployeeDirectoryFilters, EmployeeDirectoryRecord } from '../types'
+import { notifyError, notifySuccess } from '../../../services/notifications'
 
 type Props = {
   employees: EmployeeDirectoryRecord[]
@@ -84,8 +85,11 @@ export default function EmployeeDirectoryPage({
     setSavingEmployeeId(employee.id)
     try {
       await onSetStatus(employee, status)
+      notifySuccess(`Employee ${status === 'active' ? 'reactivated' : 'deactivated'}.`)
     } catch (requestError) {
-      setStatusError(requestError instanceof Error ? requestError.message : `Could not ${action.toLowerCase()} this employee.`)
+      const message = requestError instanceof Error ? requestError.message : `Could not ${action.toLowerCase()} this employee.`
+      setStatusError(message)
+      notifyError(message)
     } finally {
       setSavingEmployeeId(null)
     }
@@ -94,7 +98,9 @@ export default function EmployeeDirectoryPage({
   async function downloadDocument(employee: EmployeeDirectoryRecord, type: 'offer' | 'joining') {
     const popup = window.open('', '_blank')
     if (!popup) {
-      setDocumentError('Allow pop-ups to open employee letters.')
+      const message = 'Allow pop-ups to open employee letters.'
+      setDocumentError(message)
+      notifyError(message)
       return
     }
 
@@ -106,7 +112,9 @@ export default function EmployeeDirectoryPage({
       popup.location.href = await onDownloadDocument(employee.id, type)
     } catch (requestError) {
       popup.close()
-      setDocumentError(requestError instanceof Error ? requestError.message : 'Could not open this employee letter.')
+      const message = requestError instanceof Error ? requestError.message : 'Could not open this employee letter.'
+      setDocumentError(message)
+      notifyError(message)
     } finally {
       setDownloadingDocument(null)
     }

@@ -1,15 +1,17 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
-import { AlertCircle, ArrowRight, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Clock3, Download, HandCoins, LoaderCircle, Search, Wallet } from 'lucide-react'
+import { AlertCircle, ArrowRight, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Clock3, Download, HandCoins, LoaderCircle, Printer, Search, Wallet } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import personalLoanAccountService, {
   type CollectionInstallmentPage,
   type LoanAccount,
   type RepaymentFilters,
   type RepaymentInput,
+  type RepaymentLedgerItem,
   type RepaymentLedgerPage,
 } from '../../loans/personal/services/personalLoanAccountService'
 import { exportLoanCsv, formatLoanCurrency } from '../../loans/personal/utils/loanFormatting'
 import EmiPaymentEntry from './EmiPaymentEntry'
+import { notifyError, notifySuccess } from '../../../services/notifications'
 
 type View = 'dashboard' | 'collection' | 'history' | 'entry'
 type CollectionStatus = 'all' | 'unpaid' | 'overdue' | 'paid'
@@ -57,6 +59,94 @@ function statusLabel(status: CollectionStatus) {
   }[status]
 }
 
+function escapeHtml(value: string) {
+  return value.replace(/[&<>"']/g, character => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;',
+  })[character] ?? character)
+}
+
+function printRepaymentReceipt(payment: RepaymentLedgerItem) {
+  const printWindow = window.open('', '_blank', 'popup,width=800,height=700')
+  if (!printWindow) {
+    notifyError('Allow pop-ups for this site to print payment receipts.')
+    return
+  }
+
+  const paymentDate = new Date(payment.date)
+  const dateLabel = Number.isNaN(paymentDate.getTime())
+    ? payment.date
+    : dateTimeFormatter.format(paymentDate)
+  const details: Array<[string, string]> = [
+    ['Receipt / transaction ID', payment.id],
+    ['Payment date', dateLabel],
+    ['Member', payment.customerName],
+    ['Member ID', payment.memberId],
+    ['Loan account', payment.accountNo],
+    ['Branch', payment.branch],
+    ['Amount received', formatLoanCurrency(payment.amount)],
+    ['Payment method', payment.paymentMethod],
+    ['Reference', payment.reference || '—'],
+    ['Received by', payment.receivedBy],
+  ]
+  const detailRows = details.map(([label, value]) => (
+    `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`
+  )).join('')
+
+  printWindow.opener = null
+  printWindow.onafterprint = () => printWindow.close()
+  printWindow.document.open()
+  printWindow.document.write(`<!doctype html>
+    <html lang="en">
+      <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Payment receipt ${escapeHtml(payment.id)}</title>
+        <style>
+          @page { margin: 14mm; }
+          * { box-sizing: border-box; }
+          body { margin: 0; padding: 24px; color: #17385f; font: 14px/1.5 Arial, sans-serif; }
+          main { width: min(100%, 720px); margin: 0 auto; padding: 28px; border: 1px solid #d6e2ef; border-radius: 12px; }
+          header { padding-bottom: 18px; border-bottom: 2px solid #118f84; }
+          header span { color: #118f84; font-size: 11px; font-weight: 700; letter-spacing: .12em; }
+          h1 { margin: 6px 0; font-size: 25px; }
+          header p { margin: 0; color: #647d98; }
+          dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 20px 0 0; }
+          dl > div { min-width: 0; padding: 11px; border: 1px solid #dce7f3; border-radius: 8px; }
+          dl > div:first-child { grid-column: 1 / -1; }
+          dt { margin-bottom: 4px; color: #647d98; font-size: 11px; }
+          dd { overflow-wrap: anywhere; margin: 0; font-weight: 700; }
+          @media print {
+            body { padding: 0; }
+            main { width: 100%; padding: 0; border: 0; }
+          }
+          @media (max-width: 520px) {
+            body { padding: 12px; }
+            main { padding: 18px; }
+            dl { grid-template-columns: 1fr; }
+            dl > div:first-child { grid-column: auto; }
+          }
+        </style>
+      </head>
+      <body>
+        <main>
+          <header>
+            <span>PERSONAL LOAN COLLECTION</span>
+            <h1>Payment receipt</h1>
+            <p>Payment recorded successfully</p>
+          </header>
+          <dl>${detailRows}</dl>
+        </main>
+      </body>
+    </html>`)
+  printWindow.document.close()
+  printWindow.focus()
+  printWindow.print()
+}
+
 export default function EmiCollectionWorkspace({ view }: { view: View }) {
   const location = useLocation()
   const navigate = useNavigate()
@@ -77,7 +167,6 @@ export default function EmiCollectionWorkspace({ view }: { view: View }) {
   const [selectedInstallment, setSelectedInstallment] = useState<string | null>(null)
   const [paymentError, setPaymentError] = useState('')
   const [paymentPending, setPaymentPending] = useState(false)
-  const [notice, setNotice] = useState('')
 
   const collectionFilters = useMemo(() => view === 'dashboard'
     ? { fromDate: today, toDate: today, status: 'all' as const, page: 1, limit: 5 }
@@ -189,10 +278,12 @@ export default function EmiCollectionWorkspace({ view }: { view: View }) {
       })
       setSelectedInstallment(null)
       setSelectedAccount(null)
-      setNotice('Repayment recorded successfully.')
+      notifySuccess('Repayment recorded successfully.')
       setReloadKey(value => value + 1)
     } catch (error) {
-      setPaymentError(error instanceof Error ? error.message : 'Could not record this repayment.')
+      const message = error instanceof Error ? error.message : 'Could not record this repayment.'
+      setPaymentError(message)
+      notifyError(message)
     } finally {
       setPaymentPending(false)
     }
@@ -213,7 +304,7 @@ export default function EmiCollectionWorkspace({ view }: { view: View }) {
         <div>
           <span>PERSONAL LOANS</span>
           <h1>{view === 'entry' ? 'EMI Payment Entry' : 'EMI Collections'}</h1>
-          <p>{view === 'entry' ? 'Record EMI payments and manage loan repayments.' : 'Track scheduled instalments and record repayments against persisted loan accounts.'}</p>
+          <p>{view === 'entry' ? 'Record EMI payments and manage loan repayments.' : 'Track instalments and record loan repayments.'}</p>
         </div>
         <span className="emi-workspace__scope"><Wallet size={15} /> Personal loans only</span>
       </header>
@@ -224,7 +315,6 @@ export default function EmiCollectionWorkspace({ view }: { view: View }) {
         </div>
       )}
 
-      {notice && <div className="emi-workspace__success" role="status"><CheckCircle2 size={16} />{notice}<button type="button" onClick={() => setNotice('')}>Dismiss</button></div>}
       {currentLoadError && <div className="emi-workspace__error" role="alert"><AlertCircle size={16} />{currentLoadError}<button type="button" onClick={() => setReloadKey(value => value + 1)}>Retry</button></div>}
 
       {view === 'entry' && <EmiPaymentEntry />}
@@ -254,7 +344,7 @@ export default function EmiCollectionWorkspace({ view }: { view: View }) {
               <option value="overdue">{statusLabel('overdue')}</option>
               <option value="paid">{statusLabel('paid')}</option>
             </select></label>
-            <label className="emi-workspace__search"><Search size={16} /><input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Search account or member" /></label>
+            <label className="emi-workspace__search"><Search size={16} /><input type="search" value={search} onChange={event => changeFilter(() => setSearch(event.target.value))} placeholder="Search account or member" /></label>
             <button type="button" className="emi-workspace__secondary" disabled={!visibleInstallments.length} onClick={() => exportLoanCsv('personal-loan-collection.csv', visibleInstallments.map(item => ({
               Account: item.accountNo,
               Member: item.customerName,
@@ -269,7 +359,7 @@ export default function EmiCollectionWorkspace({ view }: { view: View }) {
             })))}><Download size={15} /> Export CSV</button>
           </div>
           <section className="emi-workspace__table-card">
-            <div className="emi-workspace__table-heading"><div><h2>Instalment demand</h2><p>Real schedule rows from personal loan accounts</p></div><span>{collectionResult?.total ?? 0} instalments</span></div>
+            <div className="emi-workspace__table-heading"><div><h2>Instalment demand</h2><p>Scheduled instalments for personal loans</p></div><span>{collectionResult?.total ?? 0} instalments</span></div>
             <div className="emi-workspace__table-scroll"><table>
               <thead><tr><th>Due date</th><th>Member / account</th><th>Branch</th><th>Instalment</th><th>Scheduled</th><th>Paid</th><th>Outstanding</th><th>Status</th><th>Action</th></tr></thead>
               <tbody>
@@ -320,9 +410,9 @@ export default function EmiCollectionWorkspace({ view }: { view: View }) {
           <section className="emi-workspace__table-card">
             <div className="emi-workspace__table-heading"><div><h2>Recorded payments</h2><p>Persisted repayment transactions; transaction IDs are the payment references.</p></div><span>{repaymentResult?.total ?? 0} payments</span></div>
             <div className="emi-workspace__table-scroll"><table>
-              <thead><tr><th>Date / time</th><th>Member / account</th><th>Branch</th><th>Amount</th><th>Method</th><th>Reference</th><th>Received by</th><th>Transaction ID</th></tr></thead>
+              <thead><tr><th>Date / time</th><th>Member / account</th><th>Branch</th><th>Amount</th><th>Method</th><th>Reference</th><th>Received by</th><th>Transaction ID</th><th>Print</th></tr></thead>
               <tbody>
-                {loading && <tr><td colSpan={8} className="emi-workspace__empty"><LoaderCircle className="emi-workspace__spinner" size={18} />Loading payments…</td></tr>}
+                {loading && <tr><td colSpan={9} className="emi-workspace__empty"><LoaderCircle className="emi-workspace__spinner" size={18} />Loading payments…</td></tr>}
                 {!loading && repayments.map(item => (
                   <tr key={item.id}>
                     <td>{dateTimeFormatter.format(new Date(item.date))}</td>
@@ -333,9 +423,10 @@ export default function EmiCollectionWorkspace({ view }: { view: View }) {
                     <td>{item.reference || '—'}</td>
                     <td>{item.receivedBy}</td>
                     <td className="emi-workspace__transaction">{item.id}</td>
+                    <td><button type="button" className="emi-workspace__print" onClick={() => printRepaymentReceipt(item)} aria-label={`Print receipt for transaction ${item.id}`}><Printer size={14} /> Print</button></td>
                   </tr>
                 ))}
-                {!loading && !repayments.length && <tr><td colSpan={8} className="emi-workspace__empty">No repayments found for these dates.</td></tr>}
+                {!loading && !repayments.length && <tr><td colSpan={9} className="emi-workspace__empty">No repayments found for these dates.</td></tr>}
               </tbody>
             </table></div>
             <Pagination page={page} pageCount={pageCount} total={repaymentResult?.total ?? 0} onChange={setPage} />

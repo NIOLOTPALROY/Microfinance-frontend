@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { BadgeCheck, Download, HandCoins, Search, Users } from 'lucide-react'
 import { LoanPageHeader } from '../components/LoanPageHeader'
 import personalLoanAccountService, {
@@ -40,20 +40,23 @@ export default function AllLoanAccounts() {
   const [detailLoading, setDetailLoading] = useState(false)
   const [detailError, setDetailError] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
+  const latestDebouncedQuery = useRef(debouncedQuery)
 
   useEffect(() => {
-    const timeout = window.setTimeout(() => setDebouncedQuery(query.trim()), 350)
+    const timeout = window.setTimeout(() => {
+      const nextQuery = query.trim()
+      if (nextQuery === latestDebouncedQuery.current) return
+      latestDebouncedQuery.current = nextQuery
+      setPage(1)
+      setLoading(true)
+      setError(null)
+      setDebouncedQuery(nextQuery)
+    }, 350)
     return () => window.clearTimeout(timeout)
   }, [query])
 
   useEffect(() => {
-    setPage(1)
-  }, [debouncedQuery, status])
-
-  useEffect(() => {
     const controller = new AbortController()
-    setLoading(true)
-    setError(null)
     personalLoanAccountService.listPage({
       search: debouncedQuery || undefined,
       status: status === 'All accounts' ? undefined : status,
@@ -110,6 +113,8 @@ export default function AllLoanAccounts() {
     if (!selectedAccount) return
     const updatedAccount = await personalLoanAccountService.recordRepayment(selectedAccount.accountNo, input)
     setSelectedAccount(updatedAccount)
+    setLoading(true)
+    setError(null)
     setReloadKey(current => current + 1)
   }
 
@@ -221,7 +226,12 @@ export default function AllLoanAccounts() {
               value={status}
               onChange={event => {
                 const value = event.target.value
-                if (value === 'All accounts' || value === 'Active' || value === 'Closed') setStatus(value)
+                 if (value === 'All accounts' || value === 'Active' || value === 'Closed') {
+                   setStatus(value)
+                   setPage(1)
+                   setLoading(true)
+                   setError(null)
+                 }
               }}
             >
               <option>All accounts</option>
@@ -286,8 +296,8 @@ export default function AllLoanAccounts() {
         <nav className="loan-member-list-pagination" aria-label="Loan account pages">
           <span>Page {page} of {Math.max(1, Math.ceil(total / pageSize))}</span>
           <div>
-            <button type="button" disabled={loading || page <= 1} onClick={() => setPage(current => current - 1)}>Previous</button>
-            <button type="button" disabled={loading || page >= Math.ceil(total / pageSize)} onClick={() => setPage(current => current + 1)}>Next</button>
+            <button type="button" disabled={loading || page <= 1} onClick={() => { setLoading(true); setError(null); setPage(current => current - 1) }}>Previous</button>
+            <button type="button" disabled={loading || page >= Math.ceil(total / pageSize)} onClick={() => { setLoading(true); setError(null); setPage(current => current + 1) }}>Next</button>
           </div>
         </nav>
       </section>

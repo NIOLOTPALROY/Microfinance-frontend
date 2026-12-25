@@ -3,10 +3,10 @@
 :root {
   --app-page-gutter: 24px;
   --app-text-body: 13px;
-  --app-text-label: 12px;
+  --app-text-label: 13px;
   --app-text-supporting: 11px;
   --app-text-table-heading: 11px;
-  --app-text-page-title: 28px;
+  --app-text-page-title: clamp(23px, 2.1vw, 29px);
   --app-text-section-title: 16px;
   --app-text-subsection-title: 14px;
 }

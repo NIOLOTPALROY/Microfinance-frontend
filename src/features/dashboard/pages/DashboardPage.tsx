@@ -24,18 +24,19 @@ import { companyManagementNavigation } from '../../company-management/data/compa
 import { expenseNavigation } from '../../expenses/data/expenseNavigation'
 import type {
   GroupLoanApplicationDraft,
+  GroupLoanApplication,
+  LoanApplication,
   LoanApplicationStatus,
-  PersonalLoanApplication,
   PersonalLoanApplicationDraft,
+  PersonalLoanApplication,
 } from '../../loans/applications/types'
 import personalLoanApplicationService from '../../loans/applications/services/personalLoanApplicationService'
 import BranchPerformance from '../components/BranchPerformance'
 import DashboardDialog from '../components/DashboardDialog'
 import DashboardFooter from '../components/DashboardFooter'
-import FinancialOverview from '../components/FinancialOverview'
+import DashboardUtilityPage from '../components/DashboardUtilityPage'
 import Header from '../components/Header'
 import LoanDistribution from '../components/LoanDistribution'
-import MissionCard from '../components/MissionCard'
 import QuickActions from '../components/QuickActions'
 import RecentActivities from '../components/RecentActivities'
 import Sidebar from '../components/Sidebar'
@@ -45,7 +46,10 @@ import { dashboardNavigation } from '../data/demoDashboardData'
 import getDashboardSummary, { type DashboardSummary } from '../services/dashboardService'
 import type { DashboardNotice, DashboardTheme } from '../types'
 import '../styles/dashboard.css'
+import '../styles/overview.css'
+import '../styles/workspaces.css'
 
+const FinancialOverview = lazy(() => import('../components/FinancialOverview'))
 const ReportsRoutes = lazy(() => import('../../reports/routes'))
 const CompanyManagementRoutes = lazy(() => import('../../company-management/routes'))
 const ExpensesRoutes = lazy(() => import('../../expenses/routes'))
@@ -94,9 +98,6 @@ const termDepositItems = new Set([
 const loanApplicationItems = new Set([
   'Personal Loan Applications',
   'Group Loan Applications',
-  'Pending Verification',
-  'Loan Approval Queue',
-  'Loan Disbursement',
 ])
 const employeeManagementItems = new Set([
   'HR Dashboard',
@@ -131,10 +132,15 @@ const persistedDashboardItems = new Set([
   ...reportCategories.map(({ title }) => title),
 ])
 const activeDashboardItemStorageKey = 'doortodoor.active-dashboard-item'
+const dashboardThemeStorageKey = 'doortodoor.dashboard-theme'
 
 function getInitialDashboardItem() {
   const savedItem = window.sessionStorage.getItem(activeDashboardItemStorageKey)
   return savedItem && persistedDashboardItems.has(savedItem) ? savedItem : 'Dashboard'
+}
+
+function getInitialDashboardTheme(): DashboardTheme {
+  return window.localStorage.getItem(dashboardThemeStorageKey) === 'dark' ? 'dark' : 'light'
 }
 
 function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPageProps) {
@@ -149,7 +155,7 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
   const [dashboardLoading, setDashboardLoading] = useState(true)
   const [dashboardError, setDashboardError] = useState<string | null>(null)
   const [dashboardReloadKey, setDashboardReloadKey] = useState(0)
-  const [theme, setTheme] = useState<DashboardTheme>('light')
+  const [theme, setTheme] = useState<DashboardTheme>(getInitialDashboardTheme)
   const [notice, setNotice] = useState<DashboardNotice | null>(null)
   const [members, setMembers] = useState<MemberSearchResult[]>([])
   const [membersLoaded, setMembersLoaded] = useState(false)
@@ -166,8 +172,8 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
   )
   const [registrationAgentsError, setRegistrationAgentsError] = useState<string | null>(null)
   const [memberBeingEdited, setMemberBeingEdited] = useState<MemberRecord | null>(null)
-  const [memberFeedback, setMemberFeedback] = useState<string | null>(null)
   const [applicationBeingCorrected, setApplicationBeingCorrected] = useState<PersonalLoanApplication | null>(null)
+  const [groupApplicationBeingEdited, setGroupApplicationBeingEdited] = useState<GroupLoanApplication | null>(null)
   const canListBranches = currentUser.roles.includes('admin')
     || currentUser.permissions.includes('branches.read')
   const isMemberModuleActive = activeItem === 'View Member'
@@ -194,6 +200,7 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
   }, [])
   const selectDashboardItem = useCallback((item: string) => {
     setActiveItem(item)
+    if (item !== 'Group Loan Application') setGroupApplicationBeingEdited(null)
     window.sessionStorage.setItem(activeDashboardItemStorageKey, item)
   }, [])
   const activeReport = allReports.find(report => report.path === location.pathname)
@@ -233,6 +240,10 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
     currentUser.permissions,
     isAdmin,
   )
+
+  useEffect(() => {
+    window.localStorage.setItem(dashboardThemeStorageKey, theme)
+  }, [theme])
 
   useEffect(() => {
     if (!isMemberModuleActive) return
@@ -371,7 +382,6 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
 
     if (label === 'Register Member' || label === 'View Member') {
       setMemberBeingEdited(null)
-      setMemberFeedback(null)
       setNotice(null)
       return
     }
@@ -383,7 +393,10 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
       loanApplicationItems.has(label) ||
       employeeManagementItems.has(label) ||
       templateEngineItems.has(label) ||
-      branchManagementItems.has(label)
+      branchManagementItems.has(label) ||
+      label === 'Preferences' ||
+      label === 'Account settings' ||
+      label === 'Help & Support'
     ) {
       setNotice(null)
       return
@@ -410,7 +423,7 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
   function showActivities() {
     setNotice({
       title: 'Recent Activities',
-      description: 'Latest persisted loan and repayment activity:',
+      description: 'Latest loan and repayment activity',
       items: dashboardSummary?.recentActivities.map(({ title, detail }) => `${title} · ${detail}`) ?? ['No recent activity available.'],
     })
   }
@@ -418,7 +431,7 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
   function showBranchDetails() {
     setNotice({
       title: 'Branch Performance',
-      description: 'Persisted personal and group loan disbursement totals by branch:',
+      description: 'Personal and group loan disbursements by branch',
       items: dashboardSummary?.branchPerformance.map(({ name, amount }) => `${name} — ₹${amount.toLocaleString('en-IN')}`) ?? ['No disbursed loans yet.'],
     })
   }
@@ -438,7 +451,6 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
     const isEditing = Boolean(existingMember)
     setMemberBeingEdited(isEditing ? savedMember : null)
     selectDashboardItem(isEditing ? 'View Member' : 'Register Member')
-    setMemberFeedback(isEditing ? 'Member profile updated.' : 'Member registered successfully.')
     setMembersError(null)
     setNotice(null)
     const pageToRefresh = isEditing ? memberPage : 1
@@ -453,7 +465,6 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
     try {
       const fullMember = await memberService.getMember(memberId)
       setMemberBeingEdited(fullMember)
-      setMemberFeedback(null)
       selectDashboardItem('View Member')
       setNotice(null)
     } catch (error) {
@@ -468,22 +479,11 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
       : memberPage
     if (pageToRefresh !== memberPage) setMemberPage(pageToRefresh)
     await loadMembers(pageToRefresh)
-    setMemberFeedback('Member and unshared uploaded files permanently deleted.')
     setMembersError(null)
   }
 
   async function createLoanApplication(
-    draft: GroupLoanApplicationDraft,
-    status: Extract<LoanApplicationStatus, 'Draft' | 'Pending Verification'>,
-    existingId?: string,
-  ): Promise<string> {
-    const application = await personalLoanApplicationService.save(draft, status, existingId)
-    await queryClient.invalidateQueries({ queryKey: ['loan-applications'] })
-    return application.id
-  }
-
-  async function savePersonalLoanApplication(
-    draft: PersonalLoanApplicationDraft,
+    draft: GroupLoanApplicationDraft | PersonalLoanApplicationDraft,
     status: Extract<LoanApplicationStatus, 'Draft' | 'Pending Verification'>,
     existingId?: string,
   ): Promise<string> {
@@ -495,6 +495,15 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
   function editPersonalLoanApplication(application: PersonalLoanApplication) {
     setApplicationBeingCorrected(application)
     selectDashboardItem('New Loan Application')
+  }
+
+  function editLoanApplication(application: LoanApplication) {
+    if (application.loanType === 'Personal') {
+      editPersonalLoanApplication(application)
+      return
+    }
+    setGroupApplicationBeingEdited(application)
+    selectDashboardItem('Group Loan Application')
   }
 
   function handleSelectBranch(branch: string) {
@@ -516,11 +525,13 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
         onNavigate={navigateTo}
         onToggleCollapsed={() => setCollapsed((value) => !value)}
         onCloseMobile={() => setMobileOpen(false)}
+        onOpenMission={() => { setMobileOpen(false); showMission() }}
       />
       <section className="micro-main">
         <Header
           user={currentUser}
           onAction={setNotice}
+          onNavigate={navigateTo}
           branchOptions={memberBranches.filter((branch) => branch.is_active).map((branch) => branch.name)}
           onMenuClick={() => setMobileOpen(true)}
           onSelectBranch={handleSelectBranch}
@@ -582,20 +593,33 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
             <Suspense fallback={<div className="emi-loading" role="status">Loading loan applications…</div>}>
               <LoanApplicationsModule
                 activeView={activeItem}
-                onEditApplication={editPersonalLoanApplication}
+                onEditApplication={editLoanApplication}
                 onViewChange={(view) => {
                   selectDashboardItem(view)
                 }}
               />
             </Suspense>
           </div>
+        ) : activeItem === 'Preferences' || activeItem === 'Account settings' || activeItem === 'Help & Support' ? (
+          <div className="micro-content" id="dashboard-utility">
+            <DashboardUtilityPage
+              view={activeItem}
+              user={currentUser}
+              theme={theme}
+              onThemeChange={setTheme}
+            />
+          </div>
         ) : groupLoanItems.has(activeItem) ? (
           <div className="micro-content micro-content--group-loans" id="group-loans">
             <Suspense fallback={<div role="status">Loading group loans…</div>}>
               <GroupLoansPage
                 activePage={activeItem}
-                onNavigate={navigateTo}
-                onCreateApplication={(draft, status) => createLoanApplication(draft, status)}
+                onNavigate={(label) => {
+                  if (label !== 'Group Loan Application') setGroupApplicationBeingEdited(null)
+                  navigateTo(label)
+                }}
+                applicationBeingEdited={groupApplicationBeingEdited ?? undefined}
+                onCreateApplication={(draft, status, existingId) => createLoanApplication(draft, status, existingId)}
               />
             </Suspense>
           </div>
@@ -612,7 +636,7 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
                 activePage={activeItem}
                 onNavigate={navigateTo}
                 correctionApplication={applicationBeingCorrected ?? undefined}
-                onCreateApplication={(draft, status, existingId) => savePersonalLoanApplication(draft, status, existingId)}
+                onCreateApplication={createLoanApplication}
               />
             </Suspense>
           </div>
@@ -633,13 +657,11 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
                   totalMembers={memberTotal}
                   currentPage={memberPage}
                   totalPages={memberTotalPages}
-                  feedback={memberFeedback}
                   error={membersError}
                   isLoading={isMembersLoading}
                   canEdit={isAdmin || currentUser.permissions.includes('members.update')}
                   canRegister={canAccessDashboardItem('Register Member', currentUser.permissions, isAdmin)}
                   canDelete={isAdmin || currentUser.permissions.includes('members.deactivate')}
-                  onClearFeedback={() => setMemberFeedback(null)}
                   onEdit={editMember}
                   onDelete={deleteMember}
                   onPageChange={(nextPage) => {
@@ -668,20 +690,21 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
         ) : (
           <div className="micro-content" id="dashboard">
             <WelcomeBanner administratorName={currentUser.displayName} />
-            {dashboardError && <div className="emi-workspace__error" role="alert">{dashboardError}<button type="button" onClick={() => { setDashboardLoading(true); setDashboardError(null); setDashboardReloadKey(value => value + 1) }}>Retry</button></div>}
+            {dashboardError && <div className="dashboard-error" role="alert">{dashboardError}<button type="button" onClick={() => { setDashboardLoading(true); setDashboardError(null); setDashboardReloadKey(value => value + 1) }}>Retry</button></div>}
             <StatisticsCards
               summary={dashboardSummary ?? undefined}
               loading={dashboardLoading}
             />
+            <QuickActions onNavigate={navigateTo} />
             <section className="overview-grid" aria-label="Financial overview">
-              <FinancialOverview data={dashboardSummary?.financialSeries} loading={dashboardLoading} />
-              <LoanDistribution data={dashboardSummary?.loanDistribution} />
-              <QuickActions onNavigate={navigateTo} />
+              <Suspense fallback={<div className="overview-card chart-empty" role="status">Loading chart…</div>}>
+                <FinancialOverview data={dashboardSummary?.financialSeries} loading={dashboardLoading} />
+              </Suspense>
+              <LoanDistribution data={dashboardSummary?.loanDistribution} loading={dashboardLoading} />
             </section>
             <section className="bottom-grid" aria-label="Recent activity and branch performance">
               <RecentActivities onViewAll={showActivities} activities={dashboardSummary?.recentActivities} loading={dashboardLoading} />
               <BranchPerformance onViewDetails={showBranchDetails} branches={dashboardSummary?.branchPerformance} loading={dashboardLoading} />
-              <MissionCard onOpenMission={showMission} />
             </section>
           </div>
         )}

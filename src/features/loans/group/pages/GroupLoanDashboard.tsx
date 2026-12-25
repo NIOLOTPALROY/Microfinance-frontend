@@ -22,8 +22,6 @@ export default function GroupLoanDashboard({ groups, onNavigate }: Props) {
 
   useEffect(() => {
     const controller = new AbortController()
-    setLoading(true)
-    setLoadError(null)
     groupLoanService.listAccounts(false, controller.signal)
       .then(rows => {
         if (!controller.signal.aborted) setLoans(rows)

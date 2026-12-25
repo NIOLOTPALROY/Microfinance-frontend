@@ -3,11 +3,24 @@ import { BarChart3, ClipboardList, Users, Wallet } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { formatLoanCurrency } from '../../loans/personal/utils/loanFormatting'
 
-function Sparkline({ points }: { points: string }) {
+function getSparklinePoints(values: number[]) {
+  if (values.length < 2 || !values.some(value => Number.isFinite(value) && value > 0)) return ''
+  const normalized = values.map(value => Number.isFinite(value) ? Math.max(0, value) : 0)
+  const maximum = Math.max(...normalized)
+  const minimum = Math.min(...normalized)
+  const range = maximum - minimum || 1
+  return normalized
+    .map((value, index) => `${(index / (normalized.length - 1)) * 100},${34 - ((value - minimum) / range) * 26}`)
+    .join(' ')
+}
+
+function Sparkline({ values, label }: { values: number[]; label: string }) {
+  const points = getSparklinePoints(values)
+  if (!points) return null
   return (
-    <svg className="metric-sparkline" viewBox="0 0 100 38" preserveAspectRatio="none" aria-hidden="true">
-      <polyline points={points} fill="none" stroke="rgba(255,255,255,.82)" strokeWidth="2" />
-      <path d={`M ${points.replaceAll(' ', ' L ')} L 100 38 L 0 38 Z`} fill="rgba(255,255,255,.12)" />
+    <svg className="metric-sparkline" viewBox="0 0 100 38" preserveAspectRatio="none" role="img" aria-label={`${label} monthly trend`}>
+      <polyline points={points} fill="none" stroke="currentColor" strokeLinejoin="round" strokeWidth="2" />
+      <path d={`M ${points.replaceAll(' ', ' L ')} L 100 38 L 0 38 Z`} fill="currentColor" fillOpacity=".10" />
     </svg>
   )
 }
@@ -22,6 +35,11 @@ type StatisticsCardsProps = {
     disbursedChange: number
     pendingChange: number
     collectionChange: number
+    financialSeries: Array<{
+      disbursement: number
+      collection: number
+      pending: number
+    }>
   }
   loading?: boolean
 }
@@ -34,26 +52,26 @@ function compactCurrency(value: number) {
 }
 
 function StatisticsCards({ summary, loading }: StatisticsCardsProps) {
-  const metrics: Array<{ title: string; value: string; change: number; icon: LucideIcon; tone: 'blue' | 'green' | 'orange' | 'purple'; sparkline: string }> = [
-    { title: 'Total Members', value: summary ? String(summary.totalMembers) : '—', change: summary?.membersChange ?? 0, icon: Users, tone: 'blue', sparkline: '0,31 18,28 33,33 48,21 64,26 80,12 98,6' },
-    { title: 'Total Disbursed', value: summary ? compactCurrency(summary.totalDisbursed) : '—', change: summary?.disbursedChange ?? 0, icon: Wallet, tone: 'green', sparkline: '0,29 16,27 30,18 45,22 62,14 78,16 98,5' },
-    { title: 'Pending Applications', value: summary ? String(summary.pendingApplications) : '—', change: summary?.pendingChange ?? 0, icon: ClipboardList, tone: 'orange', sparkline: '0,32 17,27 33,28 49,19 62,26 79,11 98,7' },
-    { title: 'Monthly Collection', value: summary ? compactCurrency(summary.monthlyCollection) : '—', change: summary?.collectionChange ?? 0, icon: BarChart3, tone: 'purple', sparkline: '0,31 17,24 33,28 49,13 64,19 81,10 98,4' },
+  const metrics: Array<{ title: string; value: string; change: number | null; icon: LucideIcon; tone: 'blue' | 'green' | 'orange' | 'purple'; trend: number[] }> = [
+    { title: 'Total Members', value: summary ? summary.totalMembers.toLocaleString('en-IN') : '—', change: null, icon: Users, tone: 'blue', trend: [] },
+    { title: 'Total Disbursed', value: summary ? compactCurrency(summary.totalDisbursed) : '—', change: null, icon: Wallet, tone: 'green', trend: summary?.financialSeries.map(item => item.disbursement) ?? [] },
+    { title: 'Pending Applications', value: summary ? summary.pendingApplications.toLocaleString('en-IN') : '—', change: null, icon: ClipboardList, tone: 'orange', trend: summary?.financialSeries.map(item => item.pending) ?? [] },
+    { title: 'Monthly Collection', value: summary ? compactCurrency(summary.monthlyCollection) : '—', change: summary?.collectionChange ?? null, icon: BarChart3, tone: 'purple', trend: summary?.financialSeries.map(item => item.collection) ?? [] },
   ]
   return (
     <section className="micro-metrics" aria-label="Key performance indicators">
-      {metrics.map(({ title, value, change, icon: Icon, tone, sparkline }) => (
+      {metrics.map(({ title, value, change, icon: Icon, tone, trend }) => (
         <article className={`micro-metric micro-metric--${tone}`} key={title}>
-          <span className="micro-metric__icon"><Icon size={34} strokeWidth={2.2} /></span>
-          <div className="micro-metric__content">
-            <strong>{value}</strong>
-            <span>{title}</span>
-          </div>
-          <span className="micro-metric__change">
-            {change >= 0 ? <ArrowUpRight size={15} /> : <ArrowDownRight size={15} />}
-            {loading ? 'Loading' : `${Math.abs(change)}%`}
-          </span>
-          <Sparkline points={sparkline} />
+          <span className="micro-metric__icon"><Icon size={20} /></span>
+          <span className="micro-metric__title">{title}</span>
+          <strong>{loading ? '…' : value}</strong>
+          {change !== null && !loading && (
+            <span className="micro-metric__change" aria-label={`${change}% change`}>
+              {change >= 0 ? <ArrowUpRight size={15} /> : <ArrowDownRight size={15} />}
+              {Math.abs(change)}%
+            </span>
+          )}
+          <Sparkline values={trend} label={title} />
         </article>
       ))}
     </section>

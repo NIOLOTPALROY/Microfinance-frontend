@@ -12,6 +12,7 @@ import {
 import { expensesApi } from '../services/expensesApi'
 import type { ExpenseApprovalRecord, ExpenseApprovalStatus } from '../types'
 import { formatExpenseMoney } from '../utils/formatExpenseMoney'
+import { notifyError, notifySuccess } from '../../../services/notifications'
 
 function approvalTone(status: ExpenseApprovalStatus) {
   if (status === 'Approved') return 'green'
@@ -39,7 +40,6 @@ export default function ExpenseApprovalsPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [isReviewing, setIsReviewing] = useState(false)
   const [error, setError] = useState('')
-  const [success, setSuccess] = useState('')
 
   const loadData = useCallback(async (signal?: AbortSignal) => {
     setError('')
@@ -113,11 +113,11 @@ export default function ExpenseApprovalsPage() {
     setError('')
     try {
       await expensesApi.reviewExpense(selectedApproval.expenseId, { decision, remarks: remarks.trim() })
-      setSuccess(`Expense ${decision.toLowerCase()}.`)
+      notifySuccess(`Expense ${decision.toLowerCase()}.`)
       setSelectedApproval(null)
       await loadData()
     } catch (reviewError) {
-      setError(reviewError instanceof Error ? reviewError.message : 'Unable to record the approval decision.')
+      notifyError(reviewError instanceof Error ? reviewError.message : 'Unable to record the approval decision.')
     } finally {
       setIsReviewing(false)
     }
@@ -129,7 +129,6 @@ export default function ExpenseApprovalsPage() {
       description="Review submitted expenses, secure receipt access and recorded decision history."
     >
       {error && <ExpenseNotice tone="warning">{error} <button type="button" onClick={() => void loadData()}>Retry</button></ExpenseNotice>}
-      {success && <ExpenseNotice>{success}</ExpenseNotice>}
       <ExpenseMetricCards metrics={[
         { label: 'Pending review', value: String(summary.pending), detail: 'Submitted expenses awaiting decision', icon: ShieldCheck, tone: 'amber' },
         { label: 'Approved', value: String(summary.approved), detail: 'Approved expense requests', icon: ShieldCheck, tone: 'green' },

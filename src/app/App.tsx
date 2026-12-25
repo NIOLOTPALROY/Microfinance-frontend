@@ -1,5 +1,7 @@
 import { useEffect } from "react";
-import { CheckCircle2, X } from "lucide-react";
+import { ToastContainer } from "react-toastify";
+import "react-toastify/dist/ReactToastify.css";
+import "./notifications.css";
 import DashboardPage from "../features/dashboard/pages/DashboardPage";
 import LoginPage from "../features/auth/pages/LoginPage";
 import ProtectedRoute from "../features/auth/components/ProtectedRoute";
@@ -19,8 +21,6 @@ function AppContent() {
     isAuthenticated,
     isRestoringSession,
     logout,
-    successMessage,
-    clearSuccessMessage,
   } = useAuth();
 
   useEffect(() => {
@@ -44,19 +44,19 @@ function AppContent() {
           />
         )}
       </ProtectedRoute>
-      {successMessage && (
-        <div className="auth-toast" role="status">
-          <CheckCircle2 size={17} aria-hidden="true" />
-          <span>{successMessage}</span>
-          <button
-            type="button"
-            onClick={clearSuccessMessage}
-            aria-label="Dismiss notification"
-          >
-            <X size={15} />
-          </button>
-        </div>
-      )}
+      <ToastContainer
+        className="app-notification-container"
+        toastClassName="app-notification"
+        position="top-center"
+        autoClose={3000}
+        closeOnClick
+        hideProgressBar
+        newestOnTop
+        pauseOnFocusLoss={false}
+        pauseOnHover={false}
+        draggable={false}
+        limit={3}
+      />
     </>
   );
 }

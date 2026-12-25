@@ -16,6 +16,8 @@ import {
   UserRound,
   Users,
 } from 'lucide-react'
+import { dashboardNavigation } from '../data/demoDashboardData'
+import { canAccessDashboardItem } from '../../auth/dashboardPermissions'
 import type { AuthUser } from '../../auth/types'
 import type { DashboardAction, DashboardTheme } from '../types'
 import type { DashboardActivity } from '../services/dashboardService'
@@ -23,6 +25,7 @@ import type { DashboardActivity } from '../services/dashboardService'
 type HeaderProps = {
   user: AuthUser
   onAction: DashboardAction
+  onNavigate: (label: string) => void
   branchOptions: string[]
   onMenuClick: () => void
   onSelectBranch: (branch: string) => void
@@ -63,6 +66,7 @@ function getNotificationIcon(tag: string, title: string) {
 function Header({
   user,
   onAction,
+  onNavigate,
   branchOptions,
   onMenuClick,
   onSelectBranch,
@@ -93,20 +97,16 @@ function Header({
   const searchResults = useMemo(() => {
     const normalizedTerm = searchTerm.trim().toLowerCase()
     if (!normalizedTerm) return []
-    const navigationEntries = [
-      { label: 'View Member', description: 'Member directory', detail: 'Open the member directory.' },
-      { label: 'Register Member', description: 'Member management', detail: 'Open the member registration screen.' },
-      { label: 'Personal Loan Applications', description: 'Loan applications', detail: 'Open personal loan applications.' },
-      { label: 'All Loan Accounts', description: 'Personal loans', detail: 'Open active personal loan accounts.' },
-      { label: 'EMI Collection', description: 'Collections', detail: 'Open the EMI collection workspace.' },
-      { label: 'RD Dashboard', description: 'Term deposits', detail: 'Open the recurring deposit portfolio.' },
-      { label: 'Open RD Account', description: 'Term deposits', detail: 'Create a recurring deposit account.' },
-      { label: 'Loan Reports', description: 'Reports', detail: 'Open loan reports.' },
-    ]
-    return navigationEntries.filter(({ label, description }) =>
+    return dashboardNavigation.flatMap(group =>
+      (group.children ?? [group.label]).map(label => ({
+        label,
+        description: group.children ? group.label : 'Workspace',
+      })),
+    ).filter(({ label, description }) =>
+      canAccessDashboardItem(label, user.permissions, user.roles.includes('admin')) &&
       `${label} ${description}`.toLowerCase().includes(normalizedTerm),
     )
-  }, [searchTerm])
+  }, [searchTerm, user])
 
   useEffect(() => {
     function handleShortcut(event: KeyboardEvent) {
@@ -143,8 +143,9 @@ function Header({
     setSearchTerm('')
   }
 
-  function chooseSearchResult(label: string, detail: string) {
-    onAction({ title: label, description: detail })
+  function chooseSearchResult(label: string) {
+    onNavigate(label)
+    searchInputRef.current?.blur()
     setSearchTerm('')
   }
 
@@ -170,17 +171,20 @@ function Header({
           <input
             ref={searchInputRef}
             type="search"
+            onKeyDown={event => {
+              if (event.key === 'Enter' && searchResults.length) chooseSearchResult(searchResults[0].label)
+            }}
             value={searchTerm}
             onChange={(event) => {
               setSearchTerm(event.target.value)
               setOpenMenu(null)
             }}
-            placeholder="Search members, loans, or transactions..."
-            aria-label="Search members, loans, or transactions"
+            placeholder="Search…"
+            aria-label="Search workspace"
             aria-expanded={searchTerm.trim().length > 0}
             aria-controls="global-search-results"
           />
-          <kbd>Ctrl + K</kbd>
+          <kbd>{navigator.platform.includes('Mac') ? '⌘ K' : 'Ctrl K'}</kbd>
         </label>
         {searchTerm.trim() && (
           <div className="search-results" id="global-search-results" role="listbox" aria-label="Search results">
@@ -190,7 +194,7 @@ function Header({
                 role="option"
                 aria-selected="false"
                 key={result.label}
-                onClick={() => chooseSearchResult(result.label, result.detail)}
+                onClick={() => chooseSearchResult(result.label)}
               >
                 <span className="search-results__icon"><Search size={15} /></span>
                 <span><strong>{result.label}</strong><small>{result.description}</small></span>
@@ -205,6 +209,8 @@ function Header({
           <div className="topbar-menu">
             <button
               className="branch-select"
+              aria-label={`Branch: ${selectedBranch}`}
+              title={selectedBranch}
               type="button"
               onClick={() => toggleMenu('branch')}
               aria-expanded={openMenu === 'branch'}
@@ -370,7 +376,7 @@ function Header({
             <div className="topbar-dropdown profile-dropdown" role="menu" aria-label="User profile">
               <div className="profile-dropdown__identity"><UserRound size={17} /><span><strong>{user.displayName}</strong><small>{profileSubtitle}</small></span></div>
               <button type="button" role="menuitem" onClick={() => {
-                onAction({ title: 'Authenticated profile', description: 'Account profile details are managed by the authenticated session and administrator settings.' })
+                onNavigate('Account settings')
                 setOpenMenu(null)
               }}>
                 <UserRound size={15} /> My profile

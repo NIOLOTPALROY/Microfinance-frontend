@@ -1,182 +1,261 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { AlertCircle, CheckCircle2, CreditCard, Search, X } from 'lucide-react'
-import personalLoanAccountService, {
-  type LoanAccount,
-  type LoanAccountSummary,
-  type ManualUpiPaymentClaim,
-  type RepaymentInput,
+import {
+  ArrowLeft, ArrowRight, Building2, Clock3, CreditCard, FileText, History, LoaderCircle, Phone, Printer, Search, X,
+} from 'lucide-react'
+import { useLocation } from 'react-router-dom'
+import type {
+  LoanAccount,
+  LoanAccountSummary,
+  LoanAccountTransaction,
+  RepaymentInput,
 } from '../../loans/personal/services/personalLoanAccountService'
+import personalLoanAccountService from '../../loans/personal/services/personalLoanAccountService'
 import { formatLoanCurrency } from '../../loans/personal/utils/loanFormatting'
+import { notifyError } from '../../../services/notifications'
+import memberService from '../../members/services/memberService'
 
 const paymentMethods: RepaymentInput['paymentMethod'][] = ['Cash', 'UPI', 'Bank transfer', 'Cheque']
+const accountPageSize = 10
+
+type InstallmentPaymentAllocation = {
+  transactionId: string | null
+  installmentNumber: number
+  amount: number
+}
+
+function MemberAvatar({ name, photo }: { name: string; photo?: string }) {
+  const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase()
+  return photo ? <img src={photo} alt="" /> : <span aria-hidden="true">{initials || '•'}</span>
+}
 
 function formatDate(value: string) {
   if (!value) return '—'
-  const date = new Date(`${value.slice(0, 10)}T00:00:00`)
+  const dateValue = value.includes('T') ? value : `${value.slice(0, 10)}T00:00:00`
+  const date = new Date(dateValue)
   return Number.isNaN(date.getTime())
     ? value
     : date.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
 }
 
-function localToday() {
-  const now = new Date()
-  return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10)
-}
+function createInitialAllocations(account: LoanAccount): InstallmentPaymentAllocation[] {
+  const allocations: InstallmentPaymentAllocation[] = []
+  const allocatedByInstallment = new Map<number, number>()
+  const installments = [...account.schedule].sort((left, right) => left.dueDate.localeCompare(right.dueDate))
 
-function installmentLabel(installment: LoanAccount['schedule'][number], today: string) {
-  if (installment.status === 'Paid') return 'Paid'
-  if (installment.dueDate < today) return 'Overdue'
-  return installment.status === 'Partial' ? 'Partially paid' : 'Pending'
+  for (const transaction of [...account.transactions].sort((left, right) => left.date.localeCompare(right.date))) {
+    let remainingAmount = transaction.amount
+    for (const installment of installments) {
+      if (remainingAmount <= 0) break
+      const allocatedAmount = allocatedByInstallment.get(installment.installmentNumber) ?? 0
+      const capacity = Math.max(0, installment.paidAmount - allocatedAmount)
+      const amount = Math.min(remainingAmount, capacity)
+      if (!amount) continue
+      allocations.push({ transactionId: transaction.id, installmentNumber: installment.installmentNumber, amount })
+      allocatedByInstallment.set(installment.installmentNumber, allocatedAmount + amount)
+      remainingAmount -= amount
+    }
+  }
+
+  for (const installment of installments) {
+    const allocatedAmount = allocatedByInstallment.get(installment.installmentNumber) ?? 0
+    const unlinkedPaidAmount = Math.max(0, installment.paidAmount - allocatedAmount)
+    if (unlinkedPaidAmount > 0) {
+      allocations.push({
+        transactionId: null,
+        installmentNumber: installment.installmentNumber,
+        amount: unlinkedPaidAmount,
+      })
+    }
+  }
+
+  return allocations
 }
 
 export default function EmiPaymentEntry() {
+  const location = useLocation()
+  const navigationState = location.state as { loanAccount?: LoanAccountSummary } | null
+  const initialAccount = navigationState?.loanAccount ?? null
   const [accounts, setAccounts] = useState<LoanAccountSummary[]>([])
-  const [accountsLoading, setAccountsLoading] = useState(true)
-  const [accountsError, setAccountsError] = useState<string | null>(null)
-  const [accountsRetry, setAccountsRetry] = useState(0)
+  const [accountTotal, setAccountTotal] = useState(0)
+  const [accountsLoading, setAccountsLoading] = useState(!initialAccount)
+  const [accountsError, setAccountsError] = useState('')
+  const [listReloadKey, setListReloadKey] = useState(0)
   const [query, setQuery] = useState('')
   const [debouncedQuery, setDebouncedQuery] = useState('')
-  const [selectedAccountNo, setSelectedAccountNo] = useState<string | null>(null)
+  const [accountPage, setAccountPage] = useState(1)
+  const [selectedAccountNo, setSelectedAccountNo] = useState(initialAccount?.accountNo ?? null)
   const [account, setAccount] = useState<LoanAccount | null>(null)
-  const [accountLoading, setAccountLoading] = useState(false)
-  const [accountError, setAccountError] = useState<string | null>(null)
-  const [accountRetry, setAccountRetry] = useState(0)
+  const [accountLoading, setAccountLoading] = useState(Boolean(initialAccount))
+  const [accountLoadError, setAccountLoadError] = useState('')
+  const [accountReloadKey, setAccountReloadKey] = useState(0)
   const [amount, setAmount] = useState('')
   const [paymentMethod, setPaymentMethod] = useState<RepaymentInput['paymentMethod']>('Cash')
   const [reference, setReference] = useState('')
   const [notes, setNotes] = useState('')
   const [formError, setFormError] = useState<string | null>(null)
-  const [refreshError, setRefreshError] = useState<string | null>(null)
-  const [success, setSuccess] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
-  const [submitting, setSubmitting] = useState(false)
-  const [upiClaims, setUpiClaims] = useState<ManualUpiPaymentClaim[]>([])
-  const [upiClaimsLoading, setUpiClaimsLoading] = useState(true)
-  const [upiClaimsError, setUpiClaimsError] = useState<string | null>(null)
-  const [upiActionError, setUpiActionError] = useState<string | null>(null)
-  const submissionInProgress = useRef(false)
-  const today = localToday()
+  const [saving, setSaving] = useState(false)
+  const [historyTab, setHistoryTab] = useState<'installments' | 'collections'>('installments')
+  const [visibleInstallmentRows, setVisibleInstallmentRows] = useState(10)
+  const [visibleTransactions, setVisibleTransactions] = useState(10)
+  const [accountPhotos, setAccountPhotos] = useState<Record<string, string>>({})
+  const [receipt, setReceipt] = useState<{
+    account: LoanAccount
+    transaction: LoanAccountTransaction | null
+  } | null>(null)
+  const latestQuery = useRef('')
+  const accountListRequest = useRef<AbortController | null>(null)
   const numericAmount = Number(amount)
+  const accountTotalPages = Math.max(1, Math.ceil(accountTotal / accountPageSize))
 
   useEffect(() => {
-    if (!debouncedQuery) {
-      setAccounts([])
-      setAccountsLoading(false)
-      setAccountsError(null)
-      return
-    }
-    const controller = new AbortController()
-    setAccountsLoading(true)
-    setAccountsError(null)
-    personalLoanAccountService.listPage({ search: debouncedQuery, page: 1, limit: 25 }, controller.signal)
-      .then(result => {
-        if (!controller.signal.aborted) setAccounts(result.data)
-      })
-      .catch((error: unknown) => {
-        if (!controller.signal.aborted) {
-          setAccountsError(error instanceof Error ? error.message : 'Could not load loan accounts.')
-        }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setAccountsLoading(false)
-      })
-    return () => controller.abort()
-  }, [accountsRetry, debouncedQuery])
-
-  useEffect(() => {
-    const controller = new AbortController()
-    setUpiClaimsLoading(true)
-    setUpiClaimsError(null)
-    personalLoanAccountService.listManualUpiClaims(controller.signal)
-      .then(claims => {
-        if (!controller.signal.aborted) setUpiClaims(claims)
-      })
-      .catch((error: unknown) => {
-        if (!controller.signal.aborted) {
-          setUpiClaimsError(error instanceof Error ? error.message : 'Could not load UPI payment claims.')
-        }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setUpiClaimsLoading(false)
-      })
-    return () => controller.abort()
-  }, [])
-
-  useEffect(() => {
-    const timeout = window.setTimeout(() => setDebouncedQuery(query.trim().toLowerCase()), 250)
+    const timeout = window.setTimeout(() => {
+      const nextQuery = query.trim()
+      if (nextQuery !== debouncedQuery) {
+        setAccountsLoading(true)
+        setAccountsError('')
+        setDebouncedQuery(nextQuery)
+      } else if (!accountListRequest.current) {
+        setAccountsLoading(false)
+      }
+    }, 250)
     return () => window.clearTimeout(timeout)
-  }, [query])
+  }, [debouncedQuery, query])
+
+  useEffect(() => {
+    if (selectedAccountNo) return
+    const controller = new AbortController()
+    accountListRequest.current = controller
+    void personalLoanAccountService.listPage({
+      status: 'Active',
+      page: accountPage,
+      limit: accountPageSize,
+      ...(debouncedQuery ? { search: debouncedQuery } : {}),
+    }, controller.signal)
+      .then(result => {
+        if (latestQuery.current !== debouncedQuery) return
+        setAccounts(result.data)
+        setAccountTotal(result.total)
+        setAccountsError('')
+      })
+      .catch(error => {
+        if (!controller.signal.aborted && latestQuery.current === debouncedQuery) {
+          setAccountsError(error instanceof Error ? error.message : 'Could not load active loan accounts.')
+        }
+      })
+      .finally(() => {
+        if (accountListRequest.current === controller) accountListRequest.current = null
+        if (!controller.signal.aborted && latestQuery.current === debouncedQuery) setAccountsLoading(false)
+      })
+    return () => {
+      controller.abort()
+      if (accountListRequest.current === controller) accountListRequest.current = null
+    }
+  }, [accountPage, debouncedQuery, listReloadKey, selectedAccountNo])
 
   useEffect(() => {
     if (!selectedAccountNo) return
     const controller = new AbortController()
-    personalLoanAccountService.get(selectedAccountNo, controller.signal)
-      .then(value => {
-        if (!controller.signal.aborted) setAccount(value)
+    void personalLoanAccountService.get(selectedAccountNo, controller.signal)
+      .then(result => {
+        setAccount(result)
+        setAccountLoadError('')
       })
-      .catch((error: unknown) => {
+      .catch(error => {
         if (!controller.signal.aborted) {
-          setAccountError(error instanceof Error ? error.message : 'Could not load this loan account.')
+          setAccountLoadError(error instanceof Error ? error.message : 'Could not load this loan account.')
         }
       })
       .finally(() => {
         if (!controller.signal.aborted) setAccountLoading(false)
       })
     return () => controller.abort()
-  }, [selectedAccountNo, accountRetry])
+  }, [accountReloadKey, selectedAccountNo])
 
-  const matchingAccounts = accounts
+  useEffect(() => {
+    if (!accounts.length) {
+      const clearPhotos = window.setTimeout(() => setAccountPhotos({}), 0)
+      return () => window.clearTimeout(clearPhotos)
+    }
+    const controller = new AbortController()
+    void (async () => {
+      const entries = await Promise.all(accounts.map(async accountSummary => {
+        try {
+          const member = await memberService.getMember(accountSummary.memberRecordId, controller.signal)
+          if (!member.photographReference) return [accountSummary.accountNo, ''] as const
+          const url = await memberService.getMemberFileUrl(accountSummary.memberRecordId, member.photographReference)
+          return [accountSummary.accountNo, url] as const
+        } catch {
+          return [accountSummary.accountNo, ''] as const
+        }
+      }))
+      if (!controller.signal.aborted) {
+        setAccountPhotos(Object.fromEntries(entries.filter(([, url]) => Boolean(url))))
+      }
+    })()
+    return () => controller.abort()
+  }, [accounts])
 
-  const nextInstallment = useMemo(() => {
-    if (!account) return null
-    return [...account.schedule]
-      .filter(item => item.status !== 'Paid' && item.amount > item.paidAmount)
-      .sort((left, right) => left.dueDate.localeCompare(right.dueDate))[0] ?? null
+  const installmentPaymentRows = useMemo(() => {
+    if (!account) return []
+    const allocations = createInitialAllocations(account)
+    const installments = [...account.schedule].sort((left, right) => left.dueDate.localeCompare(right.dueDate))
+
+    return installments.flatMap(installment => {
+      const payments = allocations.filter(item => item.installmentNumber === installment.installmentNumber)
+      const rows = payments.length ? payments : [null]
+      return rows.map((allocation, index) => ({
+        key: `${installment.installmentNumber}-${allocation?.transactionId ?? 'unpaid'}-${index}`,
+        installment,
+        allocation,
+        transaction: allocation?.transactionId
+          ? account.transactions.find(item => item.id === allocation.transactionId) ?? null
+          : null,
+      }))
+    })
   }, [account])
 
-  const recentInstallments = useMemo(() => (
-    account ? [
-      ...[...account.schedule]
-        .filter(item => item.dueDate <= today)
-        .sort((left, right) => right.dueDate.localeCompare(left.dueDate))
-        .slice(0, 5),
-      ...[...account.schedule]
-        .filter(item => item.dueDate > today)
-        .sort((left, right) => left.dueDate.localeCompare(right.dueDate))
-        .slice(0, 3),
-    ].sort((left, right) => left.dueDate.localeCompare(right.dueDate)) : []
-  ), [account, today])
-
-  const latestPaymentDate = useMemo(() => {
-    if (!account?.transactions.length) return '—'
-    return formatDate(account.transactions.reduce((latest, transaction) => (
-      transaction.date > latest ? transaction.date : latest
-    ), account.transactions[0].date))
-  }, [account])
-
-  function chooseAccount(accountNo: string) {
-    setSelectedAccountNo(accountNo)
-    setAccountRetry(value => value + 1)
-    setAccount(null)
-    setAccountError(null)
-    setAccountLoading(true)
+  function resetPaymentForm() {
     setAmount('')
+    setPaymentMethod('Cash')
     setReference('')
     setNotes('')
     setFormError(null)
-    setRefreshError(null)
-    setSuccess(null)
+    setConfirming(false)
   }
 
-  function setQuickAmount(value: number) {
-    setAmount(value > 0 ? value.toFixed(2) : '')
-    setFormError(null)
+  function chooseAccount(accountNo: string) {
+    setSelectedAccountNo(accountNo)
+    setAccount(null)
+    setAccountLoading(true)
+    setAccountLoadError('')
+    setReceipt(null)
+    setHistoryTab('installments')
+    setVisibleInstallmentRows(10)
+    setVisibleTransactions(10)
+    resetPaymentForm()
   }
 
-  function updateAccountSummary(value: LoanAccount) {
-    setAccounts(current => current.map(item => item.accountNo === value.accountNo
-      ? { ...item, payment: value.payment, due: value.due, status: value.status }
-      : item))
+  function returnToLoanList() {
+    setSelectedAccountNo(null)
+    setAccount(null)
+    setAccountLoading(false)
+    setAccountLoadError('')
+    setReceipt(null)
+    setQuery('')
+    setDebouncedQuery('')
+    latestQuery.current = ''
+    setAccountPage(1)
+    setAccountsLoading(true)
+    setAccountsError('')
+    setListReloadKey(value => value + 1)
+    resetPaymentForm()
+  }
+
+  function retryAccounts() {
+    setAccountsLoading(true)
+    setAccountsError('')
+    setListReloadKey(value => value + 1)
   }
 
   function requestConfirmation(event: FormEvent<HTMLFormElement>) {
@@ -202,280 +281,325 @@ export default function EmiPaymentEntry() {
   }
 
   async function confirmPayment() {
-    if (!account || submissionInProgress.current) return
-    submissionInProgress.current = true
-    setSubmitting(true)
+    if (!account) return
+    setSaving(true)
     setFormError(null)
-    setRefreshError(null)
     try {
-      const savedAccount = await personalLoanAccountService.recordRepayment(account.accountNo, {
+      const updatedAccount = await personalLoanAccountService.recordRepayment(account.accountNo, {
         amount: numericAmount,
         paymentMethod,
-        reference: reference.trim() || undefined,
-        notes: notes.trim() || undefined,
+        ...(reference.trim() ? { reference: reference.trim() } : {}),
+        ...(notes.trim() ? { notes: notes.trim() } : {}),
       })
-      setAccount(savedAccount)
-      updateAccountSummary(savedAccount)
-      setSuccess('Payment recorded successfully. The repayment service confirmed the transaction.')
+      setAccount(updatedAccount)
+      setReceipt({
+        account: updatedAccount,
+        transaction: updatedAccount.transactions[0] ?? null,
+      })
       setConfirming(false)
-      setAmount('')
-      setReference('')
-      setNotes('')
-
-      try {
-        const refreshedAccount = await personalLoanAccountService.get(savedAccount.accountNo)
-        setAccount(refreshedAccount)
-        updateAccountSummary(refreshedAccount)
-      } catch (error) {
-        setRefreshError(error instanceof Error
-          ? `Payment was recorded, but the account refresh failed: ${error.message}`
-          : 'Payment was recorded, but the account refresh failed.')
-      }
+      resetPaymentForm()
     } catch (error) {
-      setFormError(error instanceof Error ? error.message : 'Could not record this payment.')
+      const message = error instanceof Error ? error.message : 'Could not record this repayment.'
+      setFormError(message)
+      notifyError(message)
     } finally {
-      submissionInProgress.current = false
-      setSubmitting(false)
+      setSaving(false)
     }
   }
 
-  async function reloadUpiClaims() {
-    setUpiClaimsLoading(true)
-    setUpiClaimsError(null)
-    setUpiActionError(null)
-    try {
-      setUpiClaims(await personalLoanAccountService.listManualUpiClaims())
-    } catch (error) {
-      setUpiClaimsError(error instanceof Error ? error.message : 'Could not load UPI payment claims.')
-    } finally {
-      setUpiClaimsLoading(false)
+  function printPaymentHistory() {
+    const printClass = 'emi-payment-printing'
+    const cleanup = () => {
+      document.body.classList.remove(printClass)
+      window.removeEventListener('afterprint', cleanup)
     }
+    document.body.classList.add(printClass)
+    window.addEventListener('afterprint', cleanup, { once: true })
+    window.print()
   }
 
-  async function verifyUpiClaim(claimId: string) {
-    setUpiActionError(null)
-    try {
-      await personalLoanAccountService.verifyManualUpiClaim(claimId)
-      await reloadUpiClaims()
-    } catch (error) {
-      setUpiActionError(error instanceof Error ? error.message : 'Could not verify UPI payment.')
+  function printReceipt() {
+    const printClass = 'emi-payment-receipt-printing'
+    const cleanup = () => {
+      document.body.classList.remove(printClass)
+      window.removeEventListener('afterprint', cleanup)
     }
-  }
-
-  async function rejectUpiClaim(claimId: string) {
-    const reason = window.prompt('Reason for rejecting this UTR payment')
-    if (!reason?.trim()) return
-    setUpiActionError(null)
-    try {
-      await personalLoanAccountService.rejectManualUpiClaim(claimId, reason.trim())
-      await reloadUpiClaims()
-    } catch (error) {
-      setUpiActionError(error instanceof Error ? error.message : 'Could not reject UPI payment.')
-    }
+    document.body.classList.add(printClass)
+    window.addEventListener('afterprint', cleanup, { once: true })
+    window.print()
   }
 
   return (
     <div className="emi-payment-entry">
-      {accountsError && (
-        <div className="emi-payment-entry__error" role="alert">
-          <AlertCircle size={16} /><span>Could not load accounts: {accountsError}</span>
-          <button type="button" onClick={() => {
-            setAccountsError(null)
-            setAccountsLoading(true)
-            setAccountsRetry(value => value + 1)
-          }}>Retry</button>
-        </div>
-      )}
-      {success && <div className="emi-payment-entry__success" role="status"><CheckCircle2 size={17} />{success}</div>}
-      {refreshError && <div className="emi-payment-entry__error" role="alert"><AlertCircle size={16} />{refreshError}</div>}
-
-      <section className="emi-payment-entry__search-card" aria-labelledby="upi-verification-title">
-        <div className="emi-payment-entry__section-heading">
-          <div><span>UPI</span><h3 id="upi-verification-title">Pending member payment claims</h3></div>
-          <button type="button" onClick={() => void reloadUpiClaims()} disabled={upiClaimsLoading}>Refresh</button>
-        </div>
-        {upiClaimsLoading && <p className="emi-payment-entry__hint" role="status">Loading UPI payment claims…</p>}
-        {upiClaimsError && <div className="emi-payment-entry__error" role="alert"><AlertCircle size={16} />{upiClaimsError}</div>}
-        {upiActionError && <div className="emi-payment-entry__error" role="alert"><AlertCircle size={16} />{upiActionError}</div>}
-        {!upiClaimsLoading && !upiClaims.length && <p className="emi-payment-entry__hint">No pending UPI payment claims.</p>}
-        {!upiClaimsLoading && upiClaims.map(claim => (
-          <div className="emi-payment-entry__result-primary" key={claim.id} style={{ display: 'grid', gap: 6, padding: '12px 0', borderTop: '1px solid #e5e7eb' }}>
-            <strong>{claim.memberName || claim.memberNumber} · {formatLoanCurrency(claim.amount)}</strong>
-            <small>{claim.accountNumber} · UTR: {claim.utr}</small>
-            {claim.selectedInstallmentNumber !== null && <small>Selected installment: #{claim.selectedInstallmentNumber}</small>}
-            {claim.payerUpiId && <small>Payer UPI: {claim.payerUpiId}</small>}
-            {claim.memberNote && <small>Member note: {claim.memberNote}</small>}
-            <div style={{ display: 'flex', gap: 8 }}>
-              <button type="button" onClick={() => void verifyUpiClaim(claim.id)}>Verify payment</button>
-              <button type="button" onClick={() => void rejectUpiClaim(claim.id)}>Reject</button>
+      {!selectedAccountNo && (
+        <section className="emi-payment-entry__search-card" aria-labelledby="emi-payment-search-title">
+          <div className="emi-payment-entry__section-heading">
+            <div><span>LIVE LOAN LEDGER</span><h3 id="emi-payment-search-title">Active loan accounts</h3></div>
+            <small>Search by account number, member name, or mobile</small>
+          </div>
+          <label className="emi-payment-entry__search">
+            <Search size={18} />
+            <input
+              type="search"
+              value={query}
+              onChange={event => {
+                const nextQuery = event.target.value
+                latestQuery.current = nextQuery.trim()
+                setQuery(nextQuery)
+                setAccountPage(1)
+                setAccountsLoading(true)
+                setAccountsError('')
+              }}
+              placeholder="Search account number, member name, or mobile"
+              aria-label="Search loan accounts"
+              aria-controls="emi-payment-account-results"
+            />
+            {query && <button type="button" onClick={() => {
+              latestQuery.current = ''
+              setQuery('')
+              setAccountPage(1)
+              setAccountsLoading(true)
+              setAccountsError('')
+            }} aria-label="Clear account search"><X size={16} /></button>}
+          </label>
+          <p className="emi-payment-entry__hint" aria-live="polite">
+            {accountsLoading
+              ? 'Loading active loan accounts…'
+              : `Showing ${accountTotal ? (accountPage - 1) * accountPageSize + 1 : 0}-${Math.min(accountPage * accountPageSize, accountTotal)} of ${accountTotal} active loan accounts.`}
+          </p>
+          {accountsError && <p className="emi-payment-entry__error" role="alert">{accountsError}<button type="button" onClick={retryAccounts}>Retry</button></p>}
+          <div className="emi-payment-entry__results emi-payment-entry__account-table-wrap" id="emi-payment-account-results" aria-label="Active loan accounts">
+            {accountsLoading && <p className="emi-payment-entry__loading" role="status"><LoaderCircle size={17} className="emi-workspace__spinner" />Loading loan accounts…</p>}
+            {!accountsLoading && !accountsError && accounts.length > 0 && (
+              <table className="emi-payment-entry__account-table">
+                <thead>
+                  <tr>
+                    <th>Member</th>
+                    <th>Account No.</th>
+                    <th>Mobile</th>
+                    <th>Loan</th>
+                    <th>Branch</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {accounts.map(item => {
+                    return (
+                      <tr
+                        key={item.accountNo}
+                        tabIndex={0}
+                        onClick={() => chooseAccount(item.accountNo)}
+                        onKeyDown={event => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault()
+                            chooseAccount(item.accountNo)
+                          }
+                        }}
+                      >
+                        <td>
+                          <div className="emi-payment-entry__member-cell">
+                            <MemberAvatar name={item.customerName} photo={accountPhotos[item.accountNo]} />
+                            <strong>{item.customerName}</strong>
+                          </div>
+                        </td>
+                        <td><strong>{item.accountNo}</strong></td>
+                        <td>{item.mobileNumber || '—'}</td>
+                        <td>{item.product || 'Personal loan'}</td>
+                        <td>{item.branch || '—'}</td>
+                        <td><span className="emi-payment-entry__account-status is-active">{item.status}</span></td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            )}
+            {!accountsLoading && !accountsError && !accounts.length && (
+              <p className="emi-payment-entry__hint">{query ? 'No active accounts match your search.' : 'No active loan accounts are available.'}</p>
+            )}
+          </div>
+          {accountTotalPages > 1 && (
+            <div className="emi-payment-entry__pagination" aria-label="Loan account list pages">
+              <button type="button" disabled={accountPage <= 1 || accountsLoading} onClick={() => {
+                setAccountsLoading(true)
+                setAccountPage(page => page - 1)
+              }}>Previous</button>
+              <span>Page {accountPage} of {accountTotalPages}</span>
+              <button type="button" disabled={accountPage >= accountTotalPages || accountsLoading} onClick={() => {
+                setAccountsLoading(true)
+                setAccountPage(page => page + 1)
+              }}>Next</button>
             </div>
-          </div>
-        ))}
-      </section>
-
-      <section className="emi-payment-entry__search-card" aria-labelledby="emi-payment-search-title">
-        <div className="emi-payment-entry__section-heading">
-          <div><span>STEP 1</span><h3 id="emi-payment-search-title">Find a loan account</h3></div>
-          <small>Search by account number, member name, or mobile</small>
-        </div>
-        <label className="emi-payment-entry__search">
-          <Search size={18} />
-          <input
-            type="search"
-            value={query}
-            onChange={event => setQuery(event.target.value)}
-            placeholder="Search account number, member name, or mobile"
-            aria-label="Search loan accounts"
-            aria-controls="emi-payment-account-results"
-          />
-          {query && <button type="button" onClick={() => setQuery('')} aria-label="Clear account search"><X size={16} /></button>}
-        </label>
-        {accountsLoading && <p className="emi-payment-entry__hint" role="status">Loading accounts from the server…</p>}
-        {!accountsLoading && debouncedQuery && (
-          <div className="emi-payment-entry__results" id="emi-payment-account-results" role="listbox" aria-label="Matching loan accounts">
-            {matchingAccounts.map(item => (
-              <button
-                type="button"
-                role="option"
-                aria-selected={selectedAccountNo === item.accountNo}
-                key={item.accountNo}
-                onClick={() => chooseAccount(item.accountNo)}
-              >
-                <span className="emi-payment-entry__result-primary">
-                  <strong>{item.customerName}</strong>
-                  <small>{item.accountNo} · {item.mobileNumber || 'No mobile listed'}</small>
-                </span>
-                <span><small>{item.product || 'Personal loan'}</small><small>{item.branch || 'Branch unavailable'}</small></span>
-                <span className={`emi-payment-entry__account-status ${item.status === 'Active' ? 'is-active' : ''}`}>{item.status}</span>
-              </button>
-            ))}
-            {!matchingAccounts.length && <p className="emi-payment-entry__hint">No matching server-loaded accounts.</p>}
-          </div>
-        )}
-        {!query && !accountsLoading && <p className="emi-payment-entry__hint">Enter a search term to choose the exact account. A member with multiple accounts must select the correct one.</p>}
-      </section>
+          )}
+          <p className="emi-payment-entry__hint">Select an account to view its balance, instalments and payment history.</p>
+        </section>
+      )}
 
       {selectedAccountNo && (
-        accountLoading ? (
-          <div className="emi-payment-entry__loading" role="status">Loading loan account details…</div>
-        ) : accountError ? (
-          <div className="emi-payment-entry__error" role="alert">
-            <AlertCircle size={16} /><span>{accountError}</span>
-            <button type="button" onClick={() => {
-              setAccountError(null)
-              setAccountLoading(true)
-              setAccountRetry(value => value + 1)
-            }}>Retry</button>
-          </div>
-        ) : account ? (
-          <>
-            <section className="emi-payment-entry__account-card" aria-labelledby="emi-payment-account-title">
-              <div className="emi-payment-entry__section-heading">
-                <div><span>SELECTED ACCOUNT</span><h3 id="emi-payment-account-title">Loan summary</h3></div>
-                <span className={`emi-payment-entry__account-status ${account.status === 'Active' ? 'is-active' : ''}`}>{account.status}</span>
-              </div>
-              <div className="emi-payment-entry__summary-grid">
-                <article><span>Member</span><strong>{account.customerName}</strong></article>
-                <article><span>Member ID</span><strong>{account.memberId}</strong></article>
-                <article><span>Account number</span><strong>{account.accountNo}</strong></article>
-                <article><span>Mobile</span><strong>{account.mobileNumber || '—'}</strong></article>
-                <article><span>Branch</span><strong>{account.branch || '—'}</strong></article>
-                <article><span>Product</span><strong>{account.product || 'Personal loan'}</strong></article>
-                <article><span>Loan amount</span><strong>{formatLoanCurrency(account.amount)}</strong></article>
-                <article><span>Total payable</span><strong>{formatLoanCurrency(account.payable)}</strong></article>
-                <article><span>Paid to date</span><strong>{formatLoanCurrency(account.payment)}</strong></article>
-                <article><span>Outstanding balance</span><strong>{formatLoanCurrency(account.due)}</strong></article>
-                <article><span>Disbursement date</span><strong>{formatDate(account.loanDate)}</strong></article>
-                <article><span>Last payment date</span><strong>{latestPaymentDate}</strong></article>
-                {account.purpose && <article className="is-wide"><span>Purpose</span><strong>{account.purpose}</strong></article>}
-              </div>
-              <p className="emi-payment-entry__hint">Only fields returned by the existing account API are shown. Interest terms, installment frequency, and loan start/end dates are not exposed by its current response.</p>
-            </section>
-
-            <section className="emi-payment-entry__payment-card" aria-labelledby="emi-payment-form-title">
-              <div className="emi-payment-entry__section-heading">
-                <div><span>STEP 2</span><h3 id="emi-payment-form-title">Enter payment</h3></div>
-                <small>Final validation and allocation remain server-side.</small>
-              </div>
-              {account.status !== 'Active' && <p className="emi-payment-entry__error" role="alert">This account is not active; the payment form is unavailable.</p>}
-              <form onSubmit={requestConfirmation}>
-                <div className="emi-payment-entry__quick-amounts" aria-label="Amount shortcuts">
-                  <button type="button" disabled={!nextInstallment || account.status !== 'Active'} onClick={() => setQuickAmount(nextInstallment ? Math.max(0, nextInstallment.amount - nextInstallment.paidAmount) : 0)}>
-                    Full next instalment
-                    <strong>{nextInstallment ? formatLoanCurrency(Math.max(0, nextInstallment.amount - nextInstallment.paidAmount)) : 'Unavailable'}</strong>
+        <div className="emi-payment-entry__detail">
+          {accountLoading && <p className="emi-payment-entry__loading" role="status"><LoaderCircle size={17} className="emi-workspace__spinner" />Loading loan account…</p>}
+          {!accountLoading && accountLoadError && (
+            <p className="emi-payment-entry__error" role="alert">
+              {accountLoadError}
+              <button type="button" onClick={() => {
+                setAccountLoading(true)
+                setAccountLoadError('')
+                setAccountReloadKey(value => value + 1)
+              }}>Retry</button>
+              <button type="button" onClick={returnToLoanList}>Back to accounts</button>
+            </p>
+          )}
+          {!accountLoading && account && (
+            <>
+              <section className="emi-payment-entry__account-card" aria-label="Selected loan account">
+                <div className="emi-payment-entry__account-actions">
+                  <button className="emi-payment-entry__back-button" type="button" onClick={returnToLoanList}>
+                    <ArrowLeft size={16} /> All active loans
                   </button>
-                  <button type="button" disabled={!nextInstallment || account.status !== 'Active'} onClick={() => setQuickAmount(nextInstallment ? Math.max(0, nextInstallment.amount - nextInstallment.paidAmount) / 2 : 0)}>
-                    Half instalment
-                    <strong>{nextInstallment ? formatLoanCurrency(Math.max(0, nextInstallment.amount - nextInstallment.paidAmount) / 2) : 'Unavailable'}</strong>
-                  </button>
-                  <button type="button" disabled={account.status !== 'Active'} onClick={() => setQuickAmount(0)}>
-                    Custom amount
-                    <strong>Enter below</strong>
+                  <span className={`emi-payment-entry__account-status ${account.status === 'Active' ? 'is-active' : ''}`}>{account.status}</span>
+                </div>
+                <div className="emi-payment-entry__member-cell">
+                  <MemberAvatar name={account.customerName} photo={accountPhotos[account.accountNo]} />
+                  <div>
+                    <h2>{account.customerName}</h2>
+                    <span>Member ID · {account.memberId}</span>
+                  </div>
+                </div>
+                <dl className="emi-payment-entry__details">
+                  <div><dt><FileText size={15} />Loan account</dt><dd>{account.accountNo}</dd></div>
+                  <div><dt><Phone size={15} />Mobile</dt><dd>{account.mobileNumber || '—'}</dd></div>
+                  <div><dt><Building2 size={15} />Branch</dt><dd>{account.branch || '—'}</dd></div>
+                </dl>
+                <div className="emi-payment-entry__balance">
+                  Outstanding balance
+                  <strong>{formatLoanCurrency(account.due)}</strong>
+                  <progress aria-label="Loan repayment progress" value={account.payment} max={account.payable || 1} />
+                  <span>{formatLoanCurrency(account.payment)} paid of {formatLoanCurrency(account.payable)}</span>
+                </div>
+              </section>
+              <section className="emi-payment-entry__payment-card" aria-labelledby="emi-payment-form-title">
+                <div className="emi-payment-entry__ledger-heading">
+                  <h2 id="emi-payment-form-title"><CreditCard size={19} />Enter payment</h2>
+                  <span>{account.product || 'Personal loan'}</span>
+                </div>
+                {account.status !== 'Active' && <p className="emi-payment-entry__error" role="alert">This account is not active; the payment form is unavailable.</p>}
+                <form onSubmit={requestConfirmation}>
+                  <div className="emi-payment-entry__form-grid">
+                    <label className="emi-payment-entry__amount-field">
+                      <span>Payment amount</span>
+                      <div><span aria-hidden="true">₹</span><input type="number" placeholder="0.00" inputMode="decimal" min="0.01" max={account.due} step="0.01" value={amount} onChange={event => { setAmount(event.target.value); setFormError(null) }} required disabled={account.status !== 'Active' || account.due <= 0} /></div>
+                      <small>Maximum payment {formatLoanCurrency(account.due)}</small>
+                    </label>
+                    <label>
+                      <span>Payment mode</span>
+                      <select value={paymentMethod} onChange={event => { setPaymentMethod(event.target.value as RepaymentInput['paymentMethod']); setFormError(null) }} disabled={account.status !== 'Active' || account.due <= 0}>
+                        {paymentMethods.map(method => <option key={method}>{method}</option>)}
+                      </select>
+                    </label>
+                    <label>
+                      <span>Transaction reference {paymentMethod !== 'Cash' ? <b>Required</b> : <small>Optional</small>}</span>
+                      <input value={reference} onChange={event => { setReference(event.target.value); setFormError(null) }} maxLength={200} required={paymentMethod !== 'Cash'} disabled={account.status !== 'Active' || account.due <= 0} placeholder="Enter reference number" />
+                    </label>
+                    <label>
+                      <span>Remarks <small>Optional</small></span>
+                      <input value={notes} onChange={event => setNotes(event.target.value)} maxLength={2000} disabled={account.status !== 'Active' || account.due <= 0} placeholder="Add a note" />
+                    </label>
+                  </div>
+                  {formError && <p className="emi-payment-entry__error" role="alert">{formError}</p>}
+                  <div className="emi-payment-entry__form-footer">
+                    <p className="emi-payment-entry__api-note"><Clock3 size={16} />Payment time and collector are recorded automatically.</p>
+                    <button className="emi-payment-entry__submit" type="submit" disabled={account.status !== 'Active' || account.due <= 0}>
+                      Review payment <ArrowRight size={16} />
+                    </button>
+                  </div>
+                </form>
+              </section>
+              <section className="emi-payment-entry__payment-history" aria-labelledby="emi-payment-history-title">
+                <div className="emi-payment-entry__ledger-heading">
+                  <h2 id="emi-payment-history-title"><History size={19} />Payment history</h2>
+                  <div className="emi-payment-entry__history-tabs" role="tablist" aria-label="Payment history views">
+                    <button type="button" role="tab" aria-selected={historyTab === 'installments'} onClick={() => setHistoryTab('installments')}>
+                      Installments <span>{installmentPaymentRows.length}</span>
+                    </button>
+                    <button type="button" role="tab" aria-selected={historyTab === 'collections'} onClick={() => setHistoryTab('collections')}>
+                      Collections <span>{account.transactions.length}</span>
+                    </button>
+                  </div>
+                  <button className="emi-payment-entry__print-button" type="button" onClick={printPaymentHistory}>
+                    <Printer size={16} /> Print ledger
                   </button>
                 </div>
-                <div className="emi-payment-entry__form-grid">
-                  <label className="emi-payment-entry__amount-field">
-                    <span>Payment amount</span>
-                    <div><span>₹</span><input type="number" min="0.01" max={account.due} step="0.01" value={amount} onChange={event => { setAmount(event.target.value); setFormError(null) }} required disabled={account.status !== 'Active'} /></div>
-                    <small>Maximum currently supported: {formatLoanCurrency(account.due)} outstanding.</small>
-                  </label>
-                  <label>
-                    <span>Payment mode</span>
-                    <select value={paymentMethod} onChange={event => setPaymentMethod(event.target.value as RepaymentInput['paymentMethod'])} disabled={account.status !== 'Active'}>
-                      {paymentMethods.map(method => <option key={method}>{method}</option>)}
-                    </select>
-                  </label>
-                  <label>
-                    <span>Transaction reference {paymentMethod !== 'Cash' && <b>· required</b>}</span>
-                    <input value={reference} onChange={event => setReference(event.target.value)} maxLength={200} required={paymentMethod !== 'Cash'} disabled={account.status !== 'Active'} placeholder={paymentMethod === 'Cash' ? 'Optional' : 'Enter payment reference'} />
-                  </label>
-                  <label>
-                    <span>Remarks <small>Optional</small></span>
-                    <input value={notes} onChange={event => setNotes(event.target.value)} maxLength={2000} disabled={account.status !== 'Active'} placeholder="Add a note for the repayment record" />
-                  </label>
+                <div className="emi-payment-entry__print-area">
+                  <div className="emi-payment-entry__print-member">
+                    <h3>Payment Ledger</h3>
+                    <p><strong>Name:</strong> {account.customerName}</p>
+                    <p><strong>Branch:</strong> {account.branch || '—'}</p>
+                    <p><strong>Loan account:</strong> {account.accountNo}</p>
+                  </div>
+                  {historyTab === 'installments' ? (
+                    <div className="emi-payment-entry__history-table-block" role="tabpanel" aria-label="Installments">
+                      <h5>Installment payment history · {Math.min(visibleInstallmentRows, installmentPaymentRows.length)} of {installmentPaymentRows.length} entries</h5>
+                      <div className="emi-payment-entry__table-scroll">
+                        <table className="emi-payment-entry__ledger-table">
+                          <thead><tr><th scope="col">No.</th><th scope="col">Due date</th><th scope="col">Amount due</th><th scope="col">Payment date</th><th scope="col">Amount paid</th><th scope="col">EMI status</th></tr></thead>
+                          <tbody>
+                            {installmentPaymentRows.length ? installmentPaymentRows.slice(0, visibleInstallmentRows).map((row, index) => (
+                              <tr key={row.key}>
+                                <td>{index + 1}</td>
+                                <td data-label="Due date">{formatDate(row.installment.dueDate)}</td>
+                                <td data-label="Amount due">{formatLoanCurrency(row.installment.amount)}</td>
+                                <td data-label="Payment date">{row.transaction ? formatDate(row.transaction.date) : '—'}</td>
+                                <td data-label="Amount paid">{row.allocation ? formatLoanCurrency(row.allocation.amount) : '—'}</td>
+                                <td><span className={`emi-payment-entry__status is-${row.installment.status.toLowerCase()}`}>{row.installment.status}</span></td>
+                              </tr>
+                            )) : <tr><td colSpan={6}>No installments are scheduled for this account.</td></tr>}
+                          </tbody>
+                        </table>
+                      </div>
+                      {visibleInstallmentRows < installmentPaymentRows.length && (
+                        <button className="emi-payment-entry__load-more" type="button" onClick={() => setVisibleInstallmentRows(count => count + 10)}>
+                          Load more ({installmentPaymentRows.length - visibleInstallmentRows} remaining)
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="emi-payment-entry__history-table-block" role="tabpanel" aria-label="Collections">
+                      <h5>Collection details · {Math.min(visibleTransactions, account.transactions.length)} of {account.transactions.length} entries</h5>
+                      <div className="emi-payment-entry__table-scroll">
+                        <table className="emi-payment-entry__collections-table">
+                          <thead><tr><th>Payment date</th><th>Amount</th><th>Collected by</th><th>Payment mode</th><th>Reference</th><th>Transaction ID</th><th>Receipt</th></tr></thead>
+                          <tbody>
+                            {account.transactions.length ? account.transactions.slice(0, visibleTransactions).map(transaction => (
+                              <tr key={transaction.id}>
+                                <td data-label="Payment date">{formatDate(transaction.date)}</td>
+                                <td data-label="Amount">{formatLoanCurrency(transaction.amount)}</td>
+                                <td data-label="Collected by">{transaction.receivedBy}</td>
+                                <td data-label="Payment mode">{transaction.paymentMethod}</td>
+                                <td data-label="Reference">{transaction.reference || '—'}</td>
+                                <td data-label="Transaction ID">{transaction.id}</td>
+                                <td><button className="emi-payment-entry__print-button" type="button" onClick={() => setReceipt({ account, transaction })} aria-label={`View receipt for transaction ${transaction.id}`}>View / print</button></td>
+                              </tr>
+                            )) : <tr><td colSpan={7}>No collections have been recorded for this account yet.</td></tr>}
+                          </tbody>
+                        </table>
+                      </div>
+                      {visibleTransactions < account.transactions.length && (
+                        <button className="emi-payment-entry__load-more" type="button" onClick={() => setVisibleTransactions(count => count + 10)}>
+                          Load more ({account.transactions.length - visibleTransactions} remaining)
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
-                <p className="emi-payment-entry__api-note">Payment date is assigned by the server. The current API supports Cash, UPI, Bank transfer, and Cheque, and does not accept a client-supplied payment date.</p>
-                {formError && <p className="emi-payment-entry__error" role="alert">{formError}</p>}
-                <button className="emi-payment-entry__submit" type="submit" disabled={account.status !== 'Active' || !account.due}>
-                  <CreditCard size={17} /> Review payment
-                </button>
-              </form>
-            </section>
-
-            <section className="emi-payment-entry__history-card" aria-labelledby="emi-payment-history-title">
-              <div className="emi-payment-entry__section-heading">
-                <div><span>ACCOUNT SCHEDULE</span><h3 id="emi-payment-history-title">Recent instalments</h3></div>
-                <small>{account.schedule.length} instalments returned</small>
-              </div>
-              {recentInstallments.length ? (
-                <div className="emi-payment-entry__table-scroll">
-                  <table>
-                    <thead><tr><th>Installment</th><th>Due date</th><th>EMI amount</th><th>Previously paid</th><th>Outstanding</th><th>Status</th></tr></thead>
-                    <tbody>{recentInstallments.map(installment => {
-                      const outstanding = Math.max(0, installment.amount - installment.paidAmount)
-                      const label = installmentLabel(installment, today)
-                      return <tr key={`${installment.installmentNumber}-${installment.dueDate}`}>
-                        <td>#{installment.installmentNumber}</td>
-                        <td>{formatDate(installment.dueDate)}</td>
-                        <td>{formatLoanCurrency(installment.amount)}</td>
-                        <td>{formatLoanCurrency(installment.paidAmount)}</td>
-                        <td>{formatLoanCurrency(outstanding)}</td>
-                        <td><span className={`emi-payment-entry__installment-status ${label === 'Paid' ? 'is-paid' : label === 'Overdue' ? 'is-overdue' : ''}`}>{label}</span></td>
-                      </tr>
-                    })}</tbody>
-                  </table>
-                </div>
-              ) : <p className="emi-payment-entry__hint">No installment schedule was returned for this account.</p>}
-              <p className="emi-payment-entry__hint">The current API does not expose a payment receipt or a separate full-history route here.</p>
-            </section>
-          </>
-        ) : null
+              </section>
+            </>
+          )}
+        </div>
       )}
 
       {confirming && account && (
         <div className="emi-payment-entry__backdrop" role="presentation">
           <section className="emi-payment-entry__dialog" role="alertdialog" aria-modal="true" aria-labelledby="emi-payment-confirm-title">
-            <header><span>CONFIRM REPAYMENT</span><h3 id="emi-payment-confirm-title">Review before submitting</h3></header>
+            <header><span>CONFIRM REPAYMENT</span><h3 id="emi-payment-confirm-title">Review payment details</h3></header>
             <dl>
               <div><dt>Member</dt><dd>{account.customerName}</dd></div>
               <div><dt>Account</dt><dd>{account.accountNo}</dd></div>
@@ -484,13 +608,51 @@ export default function EmiPaymentEntry() {
               <div><dt>Payment mode</dt><dd>{paymentMethod}</dd></div>
               <div><dt>Transaction reference</dt><dd>{reference.trim() || '—'}</dd></div>
               <div><dt>Current account outstanding</dt><dd>{formatLoanCurrency(account.due)}</dd></div>
-              <div className="is-wide"><dt>Allocation</dt><dd>Determined and validated by the server; no allocation preview is available.</dd></div>
-              <div className="is-wide"><dt>Payment date / receipt</dt><dd>Server-assigned date; receipt generation is not exposed by the current API.</dd></div>
+              <div className="is-wide"><dt>Allocation</dt><dd>Payment is applied to the oldest outstanding installments first.</dd></div>
+              <div className="is-wide"><dt>Audit</dt><dd>Payment time and collector are recorded by the server.</dd></div>
             </dl>
+            {formError && <p className="emi-payment-entry__error" role="alert">{formError}</p>}
             <footer>
-              <button type="button" onClick={() => setConfirming(false)} disabled={submitting}>Cancel</button>
-              <button type="button" onClick={() => void confirmPayment()} disabled={submitting}>
-                {submitting ? 'Submitting…' : 'Confirm payment'}
+              <button type="button" onClick={() => setConfirming(false)} disabled={saving}>Cancel</button>
+              <button type="button" onClick={() => void confirmPayment()} disabled={saving}>
+                {saving ? 'Saving…' : 'Record payment'}
+              </button>
+            </footer>
+          </section>
+        </div>
+      )}
+
+      {receipt && (
+        <div className="emi-payment-entry__backdrop" role="presentation">
+          <section className="emi-payment-entry__dialog emi-payment-entry__receipt-dialog" role="dialog" aria-modal="true" aria-labelledby="emi-payment-receipt-title">
+            <div className="emi-payment-entry__receipt-print">
+              <header>
+                <span>PERSONAL LOAN COLLECTION</span>
+                <h3 id="emi-payment-receipt-title">Payment receipt</h3>
+                <p>{receipt.transaction ? 'Payment recorded successfully' : 'Payment was saved; receipt details are unavailable.'}</p>
+              </header>
+              {receipt.transaction ? (
+                <dl>
+                  <div className="is-wide"><dt>Transaction / receipt ID</dt><dd>{receipt.transaction.id}</dd></div>
+                  <div><dt>Payment date</dt><dd>{formatDate(receipt.transaction.date)}</dd></div>
+                  <div><dt>Payment amount</dt><dd>{formatLoanCurrency(receipt.transaction.amount)}</dd></div>
+                  <div><dt>Member</dt><dd>{receipt.account.customerName}</dd></div>
+                  <div><dt>Member ID</dt><dd>{receipt.account.memberId}</dd></div>
+                  <div><dt>Loan account</dt><dd>{receipt.account.accountNo}</dd></div>
+                  <div><dt>Payment mode</dt><dd>{receipt.transaction.paymentMethod}</dd></div>
+                  <div><dt>Reference</dt><dd>{receipt.transaction.reference || '—'}</dd></div>
+                  <div><dt>Received by</dt><dd>{receipt.transaction.receivedBy}</dd></div>
+                </dl>
+              ) : (
+                <p className="emi-payment-entry__error" role="alert">
+                  The repayment is saved, but the server did not return its transaction details. Check the payment history before printing.
+                </p>
+              )}
+            </div>
+            <footer className="emi-payment-entry__receipt-actions">
+              <button type="button" onClick={() => setReceipt(null)}>Close</button>
+              <button type="button" onClick={printReceipt} disabled={!receipt.transaction}>
+                <Printer size={16} /> Print receipt
               </button>
             </footer>
           </section>

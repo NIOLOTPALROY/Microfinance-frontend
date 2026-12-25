@@ -20,34 +20,10 @@ export type MemberRecord = {
   registeredByEmployeeNumber?: string
   createdBy?: string
   createdAt?: string
-  villageTown?: string
-  postOffice?: string
-  policeStation?: string
-  localBody?: string
-  district?: string
-  state?: string
-  pinCode?: string
-  residenceType?: string
-  yearsAtAddress?: string
   presentAddress?: string
   identityProofType?: string
   identityProofNumberMasked?: string
-  nrlmIdMasked?: string
   panMasked?: string
-  voterIdMasked?: string
   kycDocumentReferences?: string[]
-  signatureReference?: string | null
-  addressProofFileReference?: string | null
   idProofReference?: string | null
-  nomineeName?: string
-  nomineeMobile?: string
-  nomineeAddress?: string
-  accountHolder?: string
-  bankName?: string
-  bankAccountNumberMasked?: string
-  ifscCode?: string
-  accountType?: string
-  bankDocumentReference?: string
-  bankVerification?: string
-  internalRemarks?: string
 }

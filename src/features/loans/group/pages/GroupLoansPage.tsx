@@ -8,7 +8,7 @@ import GroupLoanCalculator from './GroupLoanCalculator'
 import GroupLoanDashboard from './GroupLoanDashboard'
 import '../../personal/styles/personal-loans.css'
 import '../styles/group-loans.css'
-import type { GroupLoanApplicationDraft, LoanApplicationStatus } from '../../applications/types'
+import type { GroupLoanApplication, GroupLoanApplicationDraft, LoanApplicationStatus } from '../../applications/types'
 import groupLoanService from '../services/groupLoanService'
 
 const groupLoanNavigation = [
@@ -24,6 +24,7 @@ const groupLoanNavigation = [
 type Props = {
   activePage: string
   onNavigate: (label: string) => void
+  applicationBeingEdited?: GroupLoanApplication
   onCreateApplication: (
     draft: GroupLoanApplicationDraft,
     status: Extract<LoanApplicationStatus, 'Draft' | 'Pending Verification'>,
@@ -31,7 +32,7 @@ type Props = {
   ) => Promise<string>
 }
 
-export default function GroupLoansPage({ activePage, onNavigate, onCreateApplication }: Props) {
+export default function GroupLoansPage({ activePage, onNavigate, applicationBeingEdited, onCreateApplication }: Props) {
   const [groups, setGroups] = useState<LoanGroup[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -39,8 +40,6 @@ export default function GroupLoansPage({ activePage, onNavigate, onCreateApplica
 
   useEffect(() => {
     const controller = new AbortController()
-    setLoading(true)
-    setLoadError(null)
     groupLoanService.listGroups(controller.signal)
       .then(loaded => {
         if (!controller.signal.aborted) setGroups(loaded)
@@ -70,7 +69,11 @@ export default function GroupLoansPage({ activePage, onNavigate, onCreateApplica
       case 'View Group':
         return <ViewGroup groups={groups} />
       case 'Group Loan Application':
-        return <NewGroupLoanApplication groups={groups} onCreateApplication={onCreateApplication} />
+        return <NewGroupLoanApplication
+          groups={groups}
+          initialApplication={applicationBeingEdited}
+          onCreateApplication={onCreateApplication}
+        />
       case 'Overdue Group Loans':
         return <AllGroupLoans overdueOnly />
       case 'Group Loan Calculator':

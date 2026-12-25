@@ -13,6 +13,7 @@ import {
 import { companyManagementApi } from '../services/companyManagementApi'
 import type { CapitalContribution, CapitalContributionInput, CompanyDirector, VerificationStatus } from '../types'
 import { formatCompanyMoney } from '../utils/formatCompanyMoney'
+import { notifyError, notifySuccess } from '../../../services/notifications'
 
 const emptyDraft: CapitalContributionInput = {
   directorId: '',
@@ -44,7 +45,6 @@ export default function CapitalContributionsPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
   const [error, setError] = useState('')
-  const [message, setMessage] = useState('')
 
   const loadData = useCallback(async (signal?: AbortSignal) => {
     setError('')
@@ -115,10 +115,12 @@ export default function CapitalContributionsPage() {
       })
       setIsAdding(false)
       setDraft(emptyDraft)
-      setMessage('Contribution recorded and submitted for verification.')
+      notifySuccess('Contribution recorded and submitted for verification.')
       await loadData()
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : 'Unable to record the contribution.')
+      const message = saveError instanceof Error ? saveError.message : 'Unable to record the contribution.'
+      setError(message)
+      notifyError(message)
     } finally {
       setIsSaving(false)
     }
@@ -135,10 +137,12 @@ export default function CapitalContributionsPage() {
         remarks: reviewRemarks.trim(),
       })
       setReviewTarget(null)
-      setMessage(`Contribution ${reviewStatus.toLowerCase()}.`)
+      notifySuccess(`Contribution ${reviewStatus.toLowerCase()}.`)
       await loadData()
     } catch (reviewError) {
-      setError(reviewError instanceof Error ? reviewError.message : 'Unable to review the contribution.')
+      const message = reviewError instanceof Error ? reviewError.message : 'Unable to review the contribution.'
+      setError(message)
+      notifyError(message)
     } finally {
       setIsSaving(false)
     }
@@ -156,7 +160,6 @@ export default function CapitalContributionsPage() {
       }}><Plus size={16} /> Record contribution</button>}
     >
       {error && <CompanyNotice tone="warning">{error} <button type="button" onClick={() => void loadData()}>Retry</button></CompanyNotice>}
-      {message && <CompanyNotice>{message}</CompanyNotice>}
       <CompanyMetricCards metrics={[
         { label: 'Verified contributions', value: formatCompanyMoney(verifiedTotal), detail: `${verified.length} verified records`, icon: Banknote, tone: 'green' },
         { label: 'Pending verification', value: String(pendingCount), detail: 'Awaiting administrator review', icon: ShieldCheck, tone: 'amber' },

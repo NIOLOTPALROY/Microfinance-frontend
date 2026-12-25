@@ -102,11 +102,12 @@ async function save(
       ? '/group-loan-applications'
       : '/personal-loan-applications';
     if (application.loanType === 'Group') {
-      if (existingId) throw new Error('Editing saved group applications is not available yet.')
-      const response = await apiClient.post<{ application: GroupLoanApplication }>(
-        endpoint,
-        body,
-      )
+      const response = existingId
+        ? await apiClient.patch<{ application: GroupLoanApplication }>(
+            `${endpoint}/${encodeURIComponent(existingId)}`,
+            body,
+          )
+        : await apiClient.post<{ application: GroupLoanApplication }>(endpoint, body)
       return response.data.application as unknown as PersonalLoanApplication
     }
     const response = existingId

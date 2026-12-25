@@ -6,6 +6,7 @@ import type { LoanGroup } from '../data/groupLoanTypes'
 import branchService from '../../../branches/services/branchService'
 import groupLoanService from '../services/groupLoanService'
 import type { BranchRecord } from '../../../branches/services/branchService'
+import { notifyError, notifySuccess, notifyWarning } from '../../../../services/notifications'
 
 const centers = ['Center 1', 'Center 2', 'Center 3', 'Center 4']
 const groupDraftStorageKey = 'doortodoor.group-loans.create-draft'
@@ -76,7 +77,6 @@ export default function GroupCreation({ onCreate }: { onCreate: (group: LoanGrou
   const [agentsError, setAgentsError] = useState('')
   const [agentReloadKey, setAgentReloadKey] = useState(0)
   const [error, setError] = useState('')
-  const [success, setSuccess] = useState('')
   const [availableMembers, setAvailableMembers] = useState<Array<{
     id: string
     name: string
@@ -176,10 +176,11 @@ export default function GroupCreation({ onCreate }: { onCreate: (group: LoanGrou
     try {
       window.sessionStorage.setItem(groupDraftStorageKey, JSON.stringify(currentDraft))
       setError('')
-      setSuccess('Draft saved for this browser session.')
+      notifySuccess('Draft saved for this browser session.')
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : 'Unable to save the group draft.')
-      setSuccess('')
+      const message = saveError instanceof Error ? saveError.message : 'Unable to save the group draft.'
+      setError(message)
+      notifyError(message)
     }
   }
 
@@ -202,7 +203,6 @@ export default function GroupCreation({ onCreate }: { onCreate: (group: LoanGrou
     setLeaderId(nextLeaderId)
     setTreasurerId(nextTreasurerId)
     setError('')
-    setSuccess('')
   }
 
   function chooseAgent(agent: MemberRegistrationAgent) {
@@ -212,7 +212,6 @@ export default function GroupCreation({ onCreate }: { onCreate: (group: LoanGrou
     setAgentOptionsOpen(false)
     setActiveAgentIndex(-1)
     setError('')
-    setSuccess('')
   }
 
   function handleAgentSearchKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
@@ -284,17 +283,18 @@ export default function GroupCreation({ onCreate }: { onCreate: (group: LoanGrou
         assignedAgentId: assignedAgent?.id,
         assignedAgentName,
       })
-      setSuccess(`${createdGroup.name} was created successfully.`)
+      notifySuccess(`${createdGroup.name} was created successfully.`)
     } catch (createError) {
-      setError(createError instanceof Error ? createError.message : 'Could not create the group.')
-      setSuccess('')
+      const message = createError instanceof Error ? createError.message : 'Could not create the group.'
+      setError(message)
+      notifyError(message)
       return
     }
     try {
       window.sessionStorage.removeItem(groupDraftStorageKey)
     } catch (storageError) {
       console.error('Unable to clear the saved group creation draft.', storageError)
-      setSuccess(`${createdGroup.name} was created, but the saved draft could not be cleared.`)
+      notifyWarning(`${createdGroup.name} was created, but the saved draft could not be cleared.`)
     }
     setName('')
     setGroupCode(generateGroupCode())
@@ -514,11 +514,7 @@ export default function GroupCreation({ onCreate }: { onCreate: (group: LoanGrou
                 {pendingKycCount} selected member{pendingKycCount === 1 ? ' has' : 's have'} pending KYC. This group will need an eligibility review before a loan application.
               </p>
             )}
-            {(error || success) && (
-              <div className={error ? 'group-loan-alert' : 'group-loan-success'} role={error ? 'alert' : 'status'}>
-                {error || success}
-              </div>
-            )}
+            {error && <div className="group-loan-alert" role="alert">{error}</div>}
             <div className="group-create-summary__actions">
               <button type="submit" className="loan-primary" disabled={agentsLoading || (!assignedAgentId && !manualAgentName.trim())}>
                 <UsersRound size={15} aria-hidden="true" /> Create group

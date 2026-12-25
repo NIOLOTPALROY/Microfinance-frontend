@@ -3,6 +3,7 @@ import { ArrowLeft, Eye, EyeOff, Info, LockKeyhole, Save, UserPlus } from 'lucid
 import type { MemberBranch } from '../../members/services/memberService'
 import { allEmployeePermissions, employeePermissionGroups } from '../data/employeePermissionGroups'
 import type { EmployeeRecord, EmployeeWriteInput } from '../types'
+import { notifyError, notifySuccess } from '../../../services/notifications'
 
 type Props = {
   branches: MemberBranch[]
@@ -105,8 +106,11 @@ export default function AddEmployeePage({
 
     try {
       await onSave(input)
+      notifySuccess(initialEmployee ? 'Employee details updated.' : 'Employee registered successfully.')
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : 'Could not save this employee.')
+      const message = saveError instanceof Error ? saveError.message : 'Could not save this employee.'
+      setError(message)
+      notifyError(message)
       setSaving(false)
     }
   }

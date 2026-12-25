@@ -314,6 +314,7 @@
 }
 
 .expense-dashboard-date-actions .expense-date-filter {
+  color: var(--expense-text);
   border-color: rgb(255 255 255 / 54%);
   background: rgb(255 255 255 / 96%);
 }
@@ -507,6 +508,7 @@
 }
 
 .expense-metric > strong {
+  overflow-wrap: anywhere;
   display: block;
   margin: 12px 0 4px;
   color: var(--expense-text);

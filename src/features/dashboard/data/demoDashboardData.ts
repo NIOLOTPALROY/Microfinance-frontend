@@ -96,7 +96,6 @@ export const dashboardNavigation: DashboardNavigationItem[] = [
     ],
   },
   { label: 'Loan Applications', icon: ClipboardList, children: ['Personal Loan Applications', 'Group Loan Applications'] },
-  { label: 'Loan Disbursement', icon: CircleDollarSign },
   {
     label: 'EMI Collection',
     icon: Wallet,
@@ -107,7 +106,7 @@ export const dashboardNavigation: DashboardNavigationItem[] = [
       'Member Collection History',
     ],
   },
-  { label: 'Expenses Management', icon: CircleDollarSign, children: ['Expense Dashboard', 'Add Expense', 'All Expenses', 'Pending Approval', 'Categories & Budgets', 'Recurring Expenses', 'Expense Reports'] },
+  { label: 'Expenses Management', icon: CircleDollarSign, children: ['Expense Dashboard', 'Add Expenses', 'All Expenses'] },
   { label: 'Branch Management', icon: Building2, children: ['All branches', 'Branch performance'] },
   {
     label: 'Employee Management',

@@ -27,6 +27,7 @@ import { companyManagementApi } from '../services/companyManagementApi'
 import type { CompanyDashboard, CompanyDirector, DirectorDesignation } from '../types'
 import { formatCompanyMoney } from '../utils/formatCompanyMoney'
 import '../styles/company-dashboard.css'
+import { notifyError, notifySuccess } from '../../../services/notifications'
 
 type DirectorDraft = {
   id?: string
@@ -176,9 +177,12 @@ export default function ConnectedCompanyDashboardPage() {
         })
       }
       setEditor(null)
+      notifySuccess(editor.id ? 'Director details updated.' : 'Director added.')
       await loadDashboard()
     } catch (saveError) {
-      setEditorError(saveError instanceof Error ? saveError.message : 'Unable to save the director.')
+      const message = saveError instanceof Error ? saveError.message : 'Unable to save the director.'
+      setEditorError(message)
+      notifyError(message)
     } finally {
       setIsSaving(false)
     }
@@ -190,10 +194,13 @@ export default function ConnectedCompanyDashboardPage() {
     setError('')
     try {
       await companyManagementApi.updateDirector(deleteTarget.id, { isActive: false })
+      notifySuccess(`${deleteTarget.name} deactivated.`)
       setDeleteTarget(null)
       await loadDashboard()
     } catch (deleteError) {
-      setError(deleteError instanceof Error ? deleteError.message : 'Unable to deactivate this director.')
+      const message = deleteError instanceof Error ? deleteError.message : 'Unable to deactivate this director.'
+      setError(message)
+      notifyError(message)
     } finally {
       setIsSaving(false)
     }
@@ -210,7 +217,7 @@ export default function ConnectedCompanyDashboardPage() {
     {
       label: 'Active directors',
       value: dashboard.metrics.activeDirectors.toLocaleString('en-IN'),
-      detail: 'Persisted director records',
+      detail: 'Current directors',
       icon: Users,
       tone: 'green' as const,
     },

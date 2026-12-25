@@ -1,21 +1,12 @@
-import { ArrowRight, Leaf } from 'lucide-react'
+import { ArrowUpRight, Sprout } from 'lucide-react'
 
-type MissionCardProps = {
-  onOpenMission: () => void
-}
-
-function MissionCard({ onOpenMission }: MissionCardProps) {
+function MissionCard({ onOpenMission }: { onOpenMission: () => void }) {
   return (
-    <article className="mission-card">
-      <div className="mission-card__sun" />
-      <div className="mission-card__leaves" aria-hidden="true"><Leaf size={52} /><Leaf size={34} /></div>
-      <div className="mission-card__coins" aria-hidden="true"><span /><span /><span /><span /></div>
-      <div className="mission-card__copy">
-        <strong>Grow Together</strong>
-        <strong>Prosper Together</strong>
-        <button type="button" onClick={onOpenMission}>Our Mission <ArrowRight size={15} /></button>
-      </div>
-    </article>
+    <button className="mission-card" type="button" onClick={onOpenMission} title="Our mission">
+      <Sprout size={20} />
+      <span>Our mission</span>
+      <ArrowUpRight size={16} />
+    </button>
   )
 }
 
