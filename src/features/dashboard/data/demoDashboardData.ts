@@ -115,9 +115,13 @@ export const dashboardNavigation: DashboardNavigationItem[] = [
       'HR Dashboard',
       'All Employees',
       'Add Employee',
+      'Offer Letters',
+      'Joining Letters',
       'Attendance',
+      'Leave Management',
       'Salary Management',
       'Salary Slips',
+      'HR Reports',
     ],
   },
   {
