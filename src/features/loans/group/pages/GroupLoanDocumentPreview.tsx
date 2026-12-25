@@ -1,3 +1,4 @@
+import { printSheet } from '@/printing/printSheet'
 import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { Download, X } from 'lucide-react'
@@ -168,7 +169,7 @@ export default function GroupLoanDocumentPreview({
         <header className="loan-account-document-controls">
           <div><span>GROUP ACCOUNT DOCUMENT</span><h2 id="group-loan-document-title">{title}</h2></div>
           <div>
-            <button type="button" className="loan-account-modal-submit" onClick={() => window.print()}><Download size={15} /> Print / Save PDF</button>
+            <button type="button" className="loan-account-modal-submit" onClick={() => void printSheet({ title, reference: loan.id, content: '.loan-account-document-sheet' })}><Download size={15} /> Print / Save PDF</button>
             <button type="button" onClick={onClose} aria-label="Close document preview"><X size={18} /></button>
           </div>
         </header>

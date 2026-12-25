@@ -1,3 +1,4 @@
+import { printSheet } from '@/printing/printSheet'
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import {
   ArrowDownToLine,
@@ -115,7 +116,7 @@ function LetterPreviewDialog({ letter, onClose }: { letter: LetterPreview; onClo
           <p>This letter confirms your position as <strong>{letter.designation || 'Employee'}</strong> at the <strong>{letter.branch || 'assigned branch'}</strong>, with a joining date of <strong>{formatDate(letter.joiningDate)}</strong>.</p>
           <p className="hr-letter-signoff">Regards,<br /><strong>Human Resources</strong><br />AM Door To Door Micro Foundation</p>
         </div>
-        <footer><span>Generated from stored HR records</span><button type="button" className="hr-secondary-button" onClick={() => window.print()}><Printer size={14} /> Print / Save PDF</button></footer>
+        <footer><span>Generated from stored HR records</span><button type="button" className="hr-secondary-button" onClick={() => void printSheet({ title: letter.type, reference: letter.number, date: letter.issueDate, content: '.hr-letter-preview' })}><Printer size={14} /> Print / Save PDF</button></footer>
       </article>
     </div>
   )
@@ -145,7 +146,7 @@ function SalarySlipDialog({ slip, onClose }: { slip: SalarySlip; onClose: () => 
             <div><dt>Net salary</dt><dd>{formatCurrency(slip.net_salary)}</dd></div>
           </dl>
         </section>
-        <footer><span>Generated from stored payroll records</span><button type="button" className="hr-secondary-button" onClick={() => window.print()}><Printer size={14} /> Print / Save PDF</button></footer>
+        <footer><span>Generated from stored payroll records</span><button type="button" className="hr-secondary-button" onClick={() => void printSheet({ title: 'Salary slip', reference: slip.employee_number, content: '.hr-slip-preview' })}><Printer size={14} /> Print / Save PDF</button></footer>
       </article>
     </div>
   )

@@ -1,3 +1,4 @@
+import { printSheet } from '@/printing/printSheet'
 import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { Download, X } from 'lucide-react'
@@ -21,10 +22,12 @@ const dateFormat = new Intl.DateTimeFormat('en-IN', {
   day: '2-digit',
   month: 'long',
   year: 'numeric',
+  timeZone: 'Asia/Kolkata',
 })
 
 function formatAccountDate(date: string) {
-  return dateFormat.format(new Date(`${date}T00:00:00`))
+  const value = new Date(date)
+  return Number.isNaN(value.getTime()) ? '—' : dateFormat.format(value)
 }
 
 function AccountInformation({ account }: { account: LoanAccountSummary }) {
@@ -295,7 +298,7 @@ export default function LoanAccountDocumentPreview({
         <header className="loan-account-document-controls">
           <div><span>ACCOUNT DOCUMENT</span><h2 id="loan-account-document-title">{title}</h2></div>
           <div>
-            <button type="button" className="loan-account-modal-submit" onClick={() => window.print()}><Download size={15} /> Print / Save PDF</button>
+            <button type="button" className="loan-account-modal-submit" onClick={() => void printSheet({ title, reference: account.accountNo, content: '.loan-account-document-sheet' })}><Download size={15} /> Print / Save PDF</button>
             <button type="button" onClick={onClose} aria-label="Close document preview"><X size={18} /></button>
           </div>
         </header>

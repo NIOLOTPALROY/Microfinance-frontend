@@ -1,3 +1,4 @@
+import { printRepaymentReceipt } from '../printRepaymentReceipt'
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { AlertCircle, ArrowRight, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Clock3, Download, HandCoins, LoaderCircle, Printer, Search, Wallet } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
@@ -6,7 +7,6 @@ import personalLoanAccountService, {
   type LoanAccount,
   type RepaymentFilters,
   type RepaymentInput,
-  type RepaymentLedgerItem,
   type RepaymentLedgerPage,
 } from '../../loans/personal/services/personalLoanAccountService'
 import { exportLoanCsv, formatLoanCurrency } from '../../loans/personal/utils/loanFormatting'
@@ -57,94 +57,6 @@ function statusLabel(status: CollectionStatus) {
     overdue: 'Overdue',
     paid: 'Paid',
   }[status]
-}
-
-function escapeHtml(value: string) {
-  return value.replace(/[&<>"']/g, character => ({
-    '&': '&amp;',
-    '<': '&lt;',
-    '>': '&gt;',
-    '"': '&quot;',
-    "'": '&#39;',
-  })[character] ?? character)
-}
-
-function printRepaymentReceipt(payment: RepaymentLedgerItem) {
-  const printWindow = window.open('', '_blank', 'popup,width=800,height=700')
-  if (!printWindow) {
-    notifyError('Allow pop-ups for this site to print payment receipts.')
-    return
-  }
-
-  const paymentDate = new Date(payment.date)
-  const dateLabel = Number.isNaN(paymentDate.getTime())
-    ? payment.date
-    : dateTimeFormatter.format(paymentDate)
-  const details: Array<[string, string]> = [
-    ['Receipt / transaction ID', payment.id],
-    ['Payment date', dateLabel],
-    ['Member', payment.customerName],
-    ['Member ID', payment.memberId],
-    ['Loan account', payment.accountNo],
-    ['Branch', payment.branch],
-    ['Amount received', formatLoanCurrency(payment.amount)],
-    ['Payment method', payment.paymentMethod],
-    ['Reference', payment.reference || '—'],
-    ['Received by', payment.receivedBy],
-  ]
-  const detailRows = details.map(([label, value]) => (
-    `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`
-  )).join('')
-
-  printWindow.opener = null
-  printWindow.onafterprint = () => printWindow.close()
-  printWindow.document.open()
-  printWindow.document.write(`<!doctype html>
-    <html lang="en">
-      <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Payment receipt ${escapeHtml(payment.id)}</title>
-        <style>
-          @page { margin: 14mm; }
-          * { box-sizing: border-box; }
-          body { margin: 0; padding: 24px; color: #17385f; font: 14px/1.5 Arial, sans-serif; }
-          main { width: min(100%, 720px); margin: 0 auto; padding: 28px; border: 1px solid #d6e2ef; border-radius: 12px; }
-          header { padding-bottom: 18px; border-bottom: 2px solid #118f84; }
-          header span { color: #118f84; font-size: 11px; font-weight: 700; letter-spacing: .12em; }
-          h1 { margin: 6px 0; font-size: 25px; }
-          header p { margin: 0; color: #647d98; }
-          dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 20px 0 0; }
-          dl > div { min-width: 0; padding: 11px; border: 1px solid #dce7f3; border-radius: 8px; }
-          dl > div:first-child { grid-column: 1 / -1; }
-          dt { margin-bottom: 4px; color: #647d98; font-size: 11px; }
-          dd { overflow-wrap: anywhere; margin: 0; font-weight: 700; }
-          @media print {
-            body { padding: 0; }
-            main { width: 100%; padding: 0; border: 0; }
-          }
-          @media (max-width: 520px) {
-            body { padding: 12px; }
-            main { padding: 18px; }
-            dl { grid-template-columns: 1fr; }
-            dl > div:first-child { grid-column: auto; }
-          }
-        </style>
-      </head>
-      <body>
-        <main>
-          <header>
-            <span>PERSONAL LOAN COLLECTION</span>
-            <h1>Payment receipt</h1>
-            <p>Payment recorded successfully</p>
-          </header>
-          <dl>${detailRows}</dl>
-        </main>
-      </body>
-    </html>`)
-  printWindow.document.close()
-  printWindow.focus()
-  printWindow.print()
 }
 
 export default function EmiCollectionWorkspace({ view }: { view: View }) {

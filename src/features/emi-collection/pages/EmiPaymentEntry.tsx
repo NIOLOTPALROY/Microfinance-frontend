@@ -1,3 +1,5 @@
+import { printSheet } from '@/printing/printSheet'
+import { printRepaymentReceipt } from '../printRepaymentReceipt'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import {
   ArrowLeft, ArrowRight, Building2, Clock3, CreditCard, FileText, History, LoaderCircle, Phone, Printer, Search, X,
@@ -308,25 +310,24 @@ export default function EmiPaymentEntry() {
   }
 
   function printPaymentHistory() {
-    const printClass = 'emi-payment-printing'
-    const cleanup = () => {
-      document.body.classList.remove(printClass)
-      window.removeEventListener('afterprint', cleanup)
-    }
-    document.body.classList.add(printClass)
-    window.addEventListener('afterprint', cleanup, { once: true })
-    window.print()
+    if (!account) return
+    void printSheet({
+      title: 'Payment ledger ' + account.accountNo,
+      reference: account.accountNo,
+      content: '.emi-payment-entry__print-area',
+    })
   }
 
   function printReceipt() {
-    const printClass = 'emi-payment-receipt-printing'
-    const cleanup = () => {
-      document.body.classList.remove(printClass)
-      window.removeEventListener('afterprint', cleanup)
-    }
-    document.body.classList.add(printClass)
-    window.addEventListener('afterprint', cleanup, { once: true })
-    window.print()
+    if (!receipt?.transaction) return
+    const { account, transaction } = receipt
+    void printRepaymentReceipt({
+      ...transaction,
+      accountNo: account.accountNo,
+      memberId: account.memberId,
+      customerName: account.customerName,
+      branch: account.branch,
+    })
   }
 
   return (

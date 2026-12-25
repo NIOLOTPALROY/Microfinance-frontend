@@ -1,3 +1,4 @@
+import { printSheet } from '@/printing/printSheet'
 import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 import {
   ArrowLeft,
@@ -251,7 +252,7 @@ export default function EmployeeProfilePage({
         </div>
         <div className="employee-profile-actions">
           <button className="hr-secondary-button" type="button" onClick={() => downloadDetails(employee)}><Download size={15} /> Download details</button>
-          <button className="hr-secondary-button" type="button" onClick={() => window.print()}><Printer size={15} /> Print profile</button>
+          <button className="hr-secondary-button" type="button" onClick={() => void printSheet({ title: fullName, reference: employee.employeeId, content: '.employee-profile-page' })}><Printer size={15} /> Print profile</button>
           {canChangeStatus && <button className="hr-secondary-button" type="button" onClick={() => void toggleStatus()} disabled={statusSaving}>
             {statusSaving ? 'Saving…' : status === 'active' ? 'Deactivate' : 'Reactivate'}
           </button>}
