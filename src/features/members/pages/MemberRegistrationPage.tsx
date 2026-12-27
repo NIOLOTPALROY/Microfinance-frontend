@@ -107,7 +107,7 @@ function FormSection({
   errors = {},
 }: FormSectionProps) {
   return (
-    <section className={`member-form-section${documents ? ' member-form-section--kyc' : ''}`}>
+    <section className={`member-form-section${documents ? ' member-form-section--documents' : ''}`}>
       <div className="member-form-section__heading">
         <span>{number}</span>
         <div>
@@ -192,7 +192,7 @@ function FormSection({
                 )}
                 {file.legacy && (
                   <label>
-                    <input type="checkbox" name="removeKycDocument" value={file.key} />
+                    <input type="checkbox" name="removeMemberDocument" value={file.key} />
                     Remove this document
                   </label>
                 )}
@@ -235,8 +235,8 @@ const sections: FormSectionProps[] = [
   },
   {
     number: '02',
-    title: 'KYC & identity verification',
-    description: 'Add PAN and Aadhaar details with their documents, a passport photo, and one ID proof.',
+    title: 'Member documents',
+    description: 'PAN, Aadhaar, a photo and supporting files are optional.',
     fields: [
       { label: 'Aadhaar Number', name: 'aadhaarNumber', placeholder: '12-digit number', inputMode: 'numeric', maxLength: 12, pattern: '[0-9]{12}' },
       { label: 'PAN Number', name: 'panNumber', maxLength: 100, placeholder: 'e.g. ABCDE1234F' },
@@ -304,8 +304,8 @@ function MemberRegistrationPage({
       initialMember.idProofReference
         ? { label: 'ID proof', key: initialMember.idProofReference, category: 'document', target: 'id_proof_reference' }
         : null,
-      ...(initialMember.kycDocumentReferences ?? []).map((key, index) => ({
-        label: `Legacy KYC document ${index + 1}`,
+      ...(initialMember.documentReferences ?? []).map((key, index) => ({
+        label: `Member document ${index + 1}`,
         key,
         category: 'document' as const,
         legacy: true,
@@ -535,8 +535,8 @@ function MemberRegistrationPage({
             ))}
             initialValues={initialValues}
             errors={errors}
-            existingFiles={section.title === 'KYC & identity verification' && initialMember ? existingFiles : undefined}
-            existingFilesLoading={section.title === 'KYC & identity verification' ? existingFilesLoading : undefined}
+            existingFiles={section.documents && initialMember ? existingFiles : undefined}
+            existingFilesLoading={section.documents ? existingFilesLoading : undefined}
           />
         ))}
 

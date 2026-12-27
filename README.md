@@ -66,7 +66,7 @@ Each feature owns its pages, components, styles, and data. `app/App.tsx` compose
 
 ## Members demo
 
-The Members menu includes member registration and a searchable directory with profile viewing, editing, and deletion. Member records are held in memory for the current dashboard session only; refresh clears changes. Registration files and KYC/bank details are not uploaded or retained, and no backend is connected.
+The Members menu supports registration, profile viewing, editing and deletion. Member documents are optional. A registered member can be selected directly when opening an RD account.
 
 ## Recurring deposits frontend preview
 

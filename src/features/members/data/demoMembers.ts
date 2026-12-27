@@ -44,7 +44,7 @@ export const demoMembers: MemberRecord[] = [
     photographReference: null,
     registrationDate: '2026-10-19',
     branchName: 'South Branch',
-    status: 'KYC Pending',
+    status: 'Submitted',
   },
   {
     id: 'DTMF-2026-004',

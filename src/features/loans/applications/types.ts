@@ -80,7 +80,6 @@ export type PersonalLoanApplicationDraft = {
   assignedEmployee: string
   member: {
     registrationDate: string
-    kycStatus: string
     existingActiveLoans?: number
     address: string
   }
@@ -143,7 +142,6 @@ export type GroupLoanApplicationDraft = {
       name: string
       memberSince: string
       savingsBalance: number | null
-      kycStatus: string
     }>
   }
   loan: {

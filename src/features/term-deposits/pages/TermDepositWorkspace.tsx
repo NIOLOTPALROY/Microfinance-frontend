@@ -120,7 +120,7 @@ function RDStatusBadge({ status }: { status: RDStatus }) {
 function PageHeading({ view }: { view: string }) {
   const descriptions: Record<string, string> = {
     'RD Dashboard': 'A clear view of recurring deposits, collections and upcoming maturities.',
-    'Open RD Account': 'Open a recurring deposit for an existing KYC-verified member.',
+    'Open RD Account': 'Open a recurring deposit for a registered member.',
     'RD Accounts': 'Search and review recurring deposit accounts across branches.',
     'RD Collection': 'Record scheduled instalments and review collection progress.',
     'Overdue RD': 'Prioritize missed instalments and follow up on overdue RD accounts.',
@@ -377,8 +377,8 @@ export default function TermDepositWorkspace({
   }
 
   async function createAccount(status: 'Active' | 'Draft') {
-    if (!selectedMember || selectedMember.kycStatus !== 'Verified') {
-      setFormError('Select a KYC-verified member before opening an RD account.')
+    if (!selectedMember) {
+      setFormError('Select a member before opening an RD account.')
       return
     }
     if (!Number.isFinite(amountValue) || amountValue < 100 || amountValue % 100 !== 0) {
@@ -581,12 +581,11 @@ export default function TermDepositWorkspace({
     return (
       <>
         <PageHeading view="Open RD Account" />
-        <p className="rd-intro-note"><BadgeCheck size={17} /> Open a recurring deposit for an existing member. Only KYC-verified members can open an RD.</p>
         {formError && <p className="rd-form-error" role="alert"><CircleAlert size={17} />{formError}</p>}
         <form className="rd-open-layout" onSubmit={handleOpenSubmit}>
           <div className="rd-open-fields">
             <section className="rd-panel rd-member-panel">
-              <header className="rd-panel__heading"><span className="rd-section-icon"><UsersRound /></span><div><h2>Member</h2><p>Choose an eligible member</p></div><span className="rd-step-tag">01</span></header>
+              <header className="rd-panel__heading"><span className="rd-section-icon"><UsersRound /></span><div><h2>Member</h2><p>Choose a registered member</p></div><span className="rd-step-tag">01</span></header>
               <label className="rd-search"><Search size={17} /><input value={memberSearch} onChange={event => setMemberSearch(event.target.value)} placeholder="Search by name, phone or member ID" /></label>
               <div className="rd-member-options">
                 {filteredMembers.map(member => {
@@ -596,7 +595,7 @@ export default function TermDepositWorkspace({
                       className={`rd-member-option${selected ? ' is-selected' : ''}`}
                       type="button"
                       key={member.id}
-                      disabled={member.kycStatus !== 'Verified'}
+                      aria-pressed={selected}
                       onClick={() => {
                         setSelectedMemberId(member.id)
                         setSelectedMemberCache(member)
@@ -604,12 +603,15 @@ export default function TermDepositWorkspace({
                       }}
                     >
                       <span className="rd-member-avatar">{member.name.split(' ').map(part => part[0]).join('').slice(0, 2)}</span>
-                      <span className="rd-member-option__details"><strong>{member.name}</strong><small>{member.id} · {member.mobile} · {member.groupName}</small></span>
-                      <span className={`rd-kyc-badge${member.kycStatus === 'Verified' ? ' is-verified' : ' is-pending'}`}>{member.kycStatus === 'Verified' ? <Check size={13} /> : <CircleAlert size={13} />}{member.kycStatus}</span>
+                      <span className="rd-member-option__details">
+                        <strong>{member.name}</strong>
+                        <small>{[member.memberNumber, member.mobile, member.branch].filter(Boolean).join(' · ')}</small>
+                      </span>
+                      {selected && <Check size={18} aria-hidden="true" />}
                     </button>
                   )
                 })}
-                {!filteredMembers.length && <p className="rd-empty">No eligible members match your search.</p>}
+                {!filteredMembers.length && <p className="rd-empty">No members match your search.</p>}
               </div>
               <p className="rd-member-count">Existing RD accounts: <strong>{selectedMemberAccountCount} active</strong></p>
             </section>

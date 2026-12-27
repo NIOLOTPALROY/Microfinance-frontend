@@ -87,7 +87,6 @@ type MemberPayload = {
   pan?: string
   id_proof_reference?: string | null
   kyc_document_references?: string[]
-  kyc_status?: string
   initial_password?: string
   new_password?: string
 }
@@ -162,7 +161,7 @@ function mapMember(member: MemberApiRecord): MemberRecord {
     identityProofType: member.identity_proof_type ?? '',
     identityProofNumberMasked: member.identity_proof_number_masked ?? '',
     panMasked: member.pan_masked ?? '',
-    kycDocumentReferences: [...new Set(member.kyc_document_references ?? [])],
+    documentReferences: [...new Set(member.kyc_document_references ?? [])],
     idProofReference: member.id_proof_reference ?? null,
   }
 }
@@ -279,15 +278,15 @@ async function buildPayload(
       ? existingMember.photographReference ?? undefined
       : existingMember.idProofReference ?? undefined
   }
-  const replacedKycReferences = new Set<string>()
-  const uploadedKycDocumentReferences: string[] = []
+  const replacedDocumentReferences = new Set<string>()
+  const uploadedDocumentReferences: string[] = []
   for (const fileConfig of files) {
     const file = getFile(formData, fileConfig.field)
     if (!file) continue
 
     const previousKey = previousReference(fileConfig.target)
-    if (previousKey && existingMember?.kycDocumentReferences?.includes(previousKey)) {
-      replacedKycReferences.add(previousKey)
+    if (previousKey && existingMember?.documentReferences?.includes(previousKey)) {
+      replacedDocumentReferences.add(previousKey)
     }
 
     const key = await uploadField(fileConfig.field, file, fileConfig.category)
@@ -295,7 +294,7 @@ async function buildPayload(
   }
   for (const field of ['panCard', 'aadhaarCard']) {
     const file = getFile(formData, field)
-    if (file) uploadedKycDocumentReferences.push(await uploadField(field, file, 'document'))
+    if (file) uploadedDocumentReferences.push(await uploadField(field, file, 'document'))
   }
 
   if (existingMember) {
@@ -312,8 +311,8 @@ async function buildPayload(
       if (!fileConfig || getFile(formData, fileConfig.field)) continue
       const previousKey = previousReference(target)
       if (!previousKey) continue
-      if (existingMember.kycDocumentReferences?.includes(previousKey)) {
-        replacedKycReferences.add(previousKey)
+      if (existingMember.documentReferences?.includes(previousKey)) {
+        replacedDocumentReferences.add(previousKey)
       }
       payload[target] = null
     }
@@ -321,18 +320,18 @@ async function buildPayload(
 
   if (existingMember) {
     const removedLegacyFiles = new Set([
-      ...replacedKycReferences,
+      ...replacedDocumentReferences,
       ...formData
-        .getAll('removeKycDocument')
+        .getAll('removeMemberDocument')
         .filter((value): value is string => typeof value === 'string'),
     ])
-    const retainedReferences = (existingMember.kycDocumentReferences ?? [])
+    const retainedReferences = (existingMember.documentReferences ?? [])
       .filter((key) => !removedLegacyFiles.has(key))
-    if (removedLegacyFiles.size || uploadedKycDocumentReferences.length) {
-      payload.kyc_document_references = [...new Set([...retainedReferences, ...uploadedKycDocumentReferences])]
+    if (removedLegacyFiles.size || uploadedDocumentReferences.length) {
+      payload.kyc_document_references = [...new Set([...retainedReferences, ...uploadedDocumentReferences])]
     }
-  } else if (uploadedKycDocumentReferences.length) {
-    payload.kyc_document_references = uploadedKycDocumentReferences
+  } else if (uploadedDocumentReferences.length) {
+    payload.kyc_document_references = uploadedDocumentReferences
   }
 
   return payload

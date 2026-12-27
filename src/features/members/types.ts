@@ -24,6 +24,6 @@ export type MemberRecord = {
   identityProofType?: string
   identityProofNumberMasked?: string
   panMasked?: string
-  kycDocumentReferences?: string[]
+  documentReferences?: string[]
   idProofReference?: string | null
 }
