@@ -361,7 +361,6 @@ export default function NewLoanApplication({
       assignedEmployee,
       member: {
         registrationDate: member.registrationDate,
-        kycStatus: correctionApplication?.member.kycStatus ?? '',
         ...(correctionApplication?.member.existingActiveLoans === undefined
           ? {}
           : { existingActiveLoans: correctionApplication.member.existingActiveLoans }),

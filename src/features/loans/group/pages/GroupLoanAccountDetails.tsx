@@ -273,7 +273,7 @@ export default function GroupLoanAccountDetails({
         {group?.members.length ? (
           <div className="loan-table-scroll">
             <table className="loan-table loan-account-transaction-table">
-              <thead><tr><th scope="col">No.</th><th scope="col">Member name</th><th scope="col">Member ID</th><th scope="col">KYC status</th><th scope="col">Principal allocation</th><th scope="col">Net disbursement</th></tr></thead>
+              <thead><tr><th scope="col">No.</th><th scope="col">Member name</th><th scope="col">Member ID</th><th scope="col">Principal allocation</th><th scope="col">Net disbursement</th></tr></thead>
               <tbody>{group.members.map((member, index) => {
                 const allocation = loan.memberAllocations?.find(item => item.memberId === member.id)
                 return (
@@ -281,7 +281,6 @@ export default function GroupLoanAccountDetails({
                     <td>{index + 1}</td>
                     <td><strong>{member.name}</strong></td>
                     <td>{member.id}</td>
-                    <td>{member.kycStatus}</td>
                     <td>{allocation ? formatLoanCurrency(allocation.principal) : 'Not recorded'}</td>
                     <td>{allocation ? formatLoanCurrency(allocation.netDisbursement) : 'Not recorded'}</td>
                   </tr>

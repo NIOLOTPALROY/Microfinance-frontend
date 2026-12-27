@@ -1246,21 +1246,6 @@
   accent-color: #75283b;
 }
 
-.group-loan-kyc {
-  display: inline-flex;
-  padding: 4px 7px;
-  border-radius: 10px;
-  background: #edf6ef;
-  color: #497458;
-  font-size: 8px;
-  font-weight: 800;
-}
-
-.group-loan-kyc.pending {
-  background: #fff5dc;
-  color: #927027;
-}
-
 .group-loan-fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1683,8 +1668,7 @@
   font-size: 10px;
 }
 
-.group-create-member-list small,
-.group-create-member-list label > b {
+.group-create-member-list small {
   color: #87909b;
   font-size: 8px;
 }
@@ -2081,19 +2065,6 @@
   font-size: 10px;
 }
 
-.group-create-page .group-create-member-list label > b {
-  padding: 5px 8px;
-  border-radius: 999px;
-  background: #e6f5f3;
-  color: #08756e;
-  font-size: 10px;
-}
-
-.group-create-page .group-create-member-list label > b.is-pending {
-  background: #fff3df;
-  color: #9a6b1c;
-}
-
 .group-create-page .group-create-note {
   border-color: #dce8f3;
   background: linear-gradient(110deg, #f3f8ff, #f0fbf8);
@@ -2358,17 +2329,6 @@
 
 .group-create-summary__checks li.is-valid svg {
   color: #118f84;
-}
-
-.group-create-summary__warning {
-  margin: 0;
-  padding: 10px;
-  border: 1px solid #f0dfc5;
-  border-radius: 8px;
-  background: #fff9f0;
-  color: #806334;
-  font-size: 11px;
-  line-height: 1.45;
 }
 
 .group-create-summary__body > .group-loan-alert,
@@ -2689,8 +2649,7 @@
   font-size: 10px;
 }
 
-.group-detail-members small,
-.group-detail-members article > b {
+.group-detail-members small {
   color: #87909b;
   font-size: 8px;
 }
@@ -3151,20 +3110,6 @@
 .group-detail-members small {
   color: #647d98;
   font-size: 10px;
-}
-
-.group-detail-members article > b {
-  padding: 5px 8px;
-  border-radius: 999px;
-  background: #e6f5f3;
-  color: #08756e;
-  font-size: 10px;
-  white-space: nowrap;
-}
-
-.group-detail-members article > b.is-pending {
-  background: #fff3df;
-  color: #9a6b1c;
 }
 
 .group-loan-portfolio-summary.is-overdue article:first-child {
@@ -3708,17 +3653,6 @@
 
 .group-loan-application-page .group-loan-members input[type="checkbox"] {
   accent-color: #118f84;
-}
-
-.group-loan-application-page .group-loan-kyc {
-  background: #e6f5f3;
-  color: #08756e;
-  font-size: 10px;
-}
-
-.group-loan-application-page .group-loan-kyc.pending {
-  background: #fff3df;
-  color: #9a6b1c;
 }
 
 .group-loan-application-page .group-loan-fields {
@@ -4993,22 +4927,9 @@
   font-size: 14px;
 }
 
-.group-create-page .group-create-member-list small,
-.group-create-page .group-create-member-list label > b {
+.group-create-page .group-create-member-list small {
   color: var(--group-muted);
   font-size: 12px;
-}
-
-.group-create-page .group-create-member-list label > b {
-  padding: 5px 9px;
-  border-radius: 999px;
-  background: #e6f5f3;
-  color: #08756e;
-}
-
-.group-create-page .group-create-member-list label > b.is-pending {
-  background: #fff3df;
-  color: #9a6b1c;
 }
 
 .group-create-page .group-create-summary__body {
@@ -5050,7 +4971,6 @@
   font-size: 13px;
 }
 
-.group-create-summary__warning,
 .group-create-agent-error {
   font-size: 13px;
   line-height: 1.55;
@@ -5223,8 +5143,7 @@
   font-size: 14px;
 }
 
-.group-detail-members small,
-.group-detail-members article > b {
+.group-detail-members small {
   font-size: 12px;
 }
 

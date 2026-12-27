@@ -83,7 +83,6 @@ export default function GroupCreation({ onCreate }: { onCreate: (group: LoanGrou
     memberNumber: string
     memberSince: string
     savingsBalance: number | null
-    kycStatus: 'Verified' | 'Pending'
   }>>([])
   const [branches, setBranches] = useState<BranchRecord[]>([])
   const [meetingDay, setMeetingDay] = useState('Wednesday')
@@ -101,7 +100,6 @@ export default function GroupCreation({ onCreate }: { onCreate: (group: LoanGrou
         memberNumber: member.memberNumber,
         memberSince: 'Registered',
         savingsBalance: null,
-        kycStatus: member.kycStatus,
       })))
       if (branchRows.length) setBranch(branchRows.find(branch => branch.is_default)?.name ?? branchRows[0].name)
       setBranches(branchRows.filter(branch => branch.is_active))
@@ -150,7 +148,6 @@ export default function GroupCreation({ onCreate }: { onCreate: (group: LoanGrou
   const assignedAgentName = assignedAgent
     ? assignedAgentLabel
     : manualAgentName.trim()
-  const pendingKycCount = selectedMembers.filter(member => member.kycStatus !== 'Verified').length
 
   function retryAgentLoad() {
     setAgentsLoading(true)
@@ -466,7 +463,6 @@ export default function GroupCreation({ onCreate }: { onCreate: (group: LoanGrou
                 <input type="checkbox" checked={selectedIds.includes(member.id)} onChange={() => toggleMember(member.id)} />
                 <i aria-hidden="true">{member.name.split(/\s+/).slice(0, 2).map(part => part[0] ?? '').join('').toUpperCase()}</i>
                 <span><strong>{member.name}</strong><small>{member.id}</small></span>
-                <b className={member.kycStatus === 'Verified' ? 'is-verified' : 'is-pending'}>{member.kycStatus}</b>
               </label>
             ))}
             {!filteredMembers.length && <p className="group-create-empty">No members match your search.</p>}
@@ -509,11 +505,6 @@ export default function GroupCreation({ onCreate }: { onCreate: (group: LoanGrou
               {renderValidation(Boolean(treasurer && treasurer.id !== leader?.id), 'Treasurer assigned')}
               {renderValidation(Boolean(assignedAgentName), 'Assigned agent selected')}
             </ul>
-            {pendingKycCount > 0 && (
-              <p className="group-create-summary__warning">
-                {pendingKycCount} selected member{pendingKycCount === 1 ? ' has' : 's have'} pending KYC. This group will need an eligibility review before a loan application.
-              </p>
-            )}
             {error && <div className="group-loan-alert" role="alert">{error}</div>}
             <div className="group-create-summary__actions">
               <button type="submit" className="loan-primary" disabled={agentsLoading || (!assignedAgentId && !manualAgentName.trim())}>

@@ -40,7 +40,7 @@ Yeh document frontend ke member registration/edit form aur member record me dikh
 | Years at current address | Member is address par kitne saal se reh raha hai. |
 | Present address | Member ka poora current address. |
 
-## KYC and identity verification
+## Optional member documents
 
 | Field | Explanation |
 |---|---|
@@ -94,6 +94,6 @@ Yeh fields form me seedhe type nahi kiye jaate; server inhe banata, manage karta
 | Photograph reference | Private storage me member photo ka reference; actual photo signed URL se load hoti hai. |
 | Identity proof type / masked number | Aadhaar, PAN, ya Voter ID type aur uska masked number. |
 | NRLM ID / PAN / Voter ID (masked) | Sensitive IDs ke masked display values. |
-| KYC document references | Uploaded KYC files ke private storage references. |
+| Document references | Uploaded member files ke private storage references. |
 | Bank account number (masked) | Bank account number ka masked display value. |
 | Bank document reference | Uploaded passbook/cancelled cheque file ka private storage reference. |

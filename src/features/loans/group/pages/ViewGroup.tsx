@@ -189,7 +189,6 @@ export default function ViewGroup({ groups }: { groups: LoanGroup[] }) {
                     <strong>{member.name}</strong>
                     <small>{member.id} · Joined {member.memberSince}</small>
                   </span>
-                  <b className={member.kycStatus === 'Verified' ? 'is-verified' : 'is-pending'}>{member.kycStatus}</b>
                 </article>
               ))}
             </div>

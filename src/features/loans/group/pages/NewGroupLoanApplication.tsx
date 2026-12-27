@@ -32,8 +32,8 @@ function getMemberDocumentReferences(member: MemberRecord, groupMemberId: string
   const references = [
     ...(member.photographReference ? [{ name: 'Photograph', fileReference: member.photographReference }] : []),
     ...(member.idProofReference ? [{ name: 'ID proof', fileReference: member.idProofReference }] : []),
-    ...(member.kycDocumentReferences ?? []).map((fileReference, index) => ({
-      name: `Additional KYC document ${index + 1}`,
+    ...(member.documentReferences ?? []).map((fileReference, index) => ({
+      name: `Additional document ${index + 1}`,
       fileReference,
     })),
   ]
@@ -280,7 +280,6 @@ export default function NewGroupLoanApplication({ groups = [], initialApplicatio
     if (step === 0) {
       if (selectedGroup.status !== 'Eligible') nextErrors.push('This group needs an eligibility review before an application can proceed.')
       if (selectedMembers.length < 2) nextErrors.push('Select at least two participating group members.')
-      if (selectedMembers.some(member => member.kycStatus !== 'Verified')) nextErrors.push('All participating members must have verified KYC.')
     }
     if (step === 1 && amountValue < 1000) nextErrors.push('Group loan amount must be at least ₹1,000.')
     if (step === 1 && (!Number.isInteger(tenureValue) || tenureValue <= 0)) nextErrors.push('Loan tenure must be a whole number greater than zero.')
@@ -504,17 +503,16 @@ export default function NewGroupLoanApplication({ groups = [], initialApplicatio
               </div>
 
               <div className="group-loan-members">
-                <div className="group-loan-members__head"><div><h3>Participating members</h3><span>Select at least two KYC-verified members.</span></div><b>{selectedMembers.length} selected</b></div>
+                <div className="group-loan-members__head"><div><h3>Participating members</h3><span>Select at least two group members.</span></div><b>{selectedMembers.length} selected</b></div>
                 <div className="group-loan-members__table-wrap">
                   <table>
-                    <thead><tr><th>Include</th><th>Member</th><th>Member ID</th><th>Joined group</th><th>KYC</th></tr></thead>
+                    <thead><tr><th>Include</th><th>Member</th><th>Member ID</th><th>Joined group</th></tr></thead>
                     <tbody>{selectedGroup.members.map(member => (
                       <tr key={member.id}>
                         <td><input aria-label={`Include ${member.name}`} type="checkbox" checked={selectedMemberIds.includes(member.id)} onChange={() => toggleMember(member.id)} /></td>
                         <td><strong>{member.name}</strong></td>
                         <td>{member.id}</td>
                         <td>{member.memberSince}</td>
-                        <td><span className={`group-loan-kyc${member.kycStatus === 'Verified' ? ' verified' : ' pending'}`}>{member.kycStatus}</span></td>
                       </tr>
                     ))}</tbody>
                   </table>
@@ -590,11 +588,10 @@ export default function NewGroupLoanApplication({ groups = [], initialApplicatio
                 </header>
                 <div className="group-loan-allocation__table-wrap">
                   <table className="group-loan-allocation__table">
-                    <thead><tr><th>Member</th><th>KYC</th><th>Active loan?</th><th>Requested amount</th></tr></thead>
+                    <thead><tr><th>Member</th><th>Active loan?</th><th>Requested amount</th></tr></thead>
                     <tbody>{selectedMembers.map(member => (
                       <tr key={member.id}>
                         <td><strong>{member.name}</strong></td>
-                        <td><span className={`group-loan-kyc${member.kycStatus === 'Verified' ? ' verified' : ' pending'}`}>{member.kycStatus}</span></td>
                         <td>Not tracked</td>
                         <td><input aria-label={`Requested amount for ${member.name}`} name={`member_amount_${member.id}`} type="number" min="0" step="0.01" value={memberAmounts[member.id] ?? '0'} readOnly={allocationMode === 'split'} onChange={event => setMemberAmounts(current => ({ ...current, [member.id]: event.target.value }))} /></td>
                       </tr>

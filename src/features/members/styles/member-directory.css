@@ -328,7 +328,6 @@
 }
 
 .member-status--under-review,
-.member-status--kyc-pending,
 .member-status--submitted {
   background: #fff5e3;
   color: #9a6710;
@@ -1460,10 +1459,6 @@
   white-space: pre-wrap;
 }
 
-.member-kyc-print {
-  display: none;
-}
-
 .micro-dashboard[data-theme="dark"] .member-directory__page-heading h1,
 .micro-dashboard[data-theme="dark"] .member-card__identity-copy strong,
 .micro-dashboard[data-theme="dark"] .member-profile__hero-copy h2,
@@ -1677,142 +1672,5 @@
 
   .member-message-panel__form button {
     width: 100%;
-  }
-}
-
-@media print {
-  @page {
-    size: A4;
-    margin: 14mm;
-  }
-
-  .micro-dashboard,
-  .micro-main,
-  .micro-dashboard .micro-content {
-    display: block !important;
-    width: auto !important;
-    height: auto !important;
-    min-height: 0 !important;
-    overflow: visible !important;
-  }
-
-  body * {
-    visibility: hidden !important;
-  }
-
-  .member-kyc-print,
-  .member-kyc-print * {
-    visibility: visible !important;
-  }
-
-  .member-kyc-print {
-    position: static !important;
-    display: block !important;
-    width: 100%;
-    overflow: visible;
-    padding: 0;
-    background: #fff;
-    color: #142a45;
-    font-family: Arial, sans-serif;
-  }
-
-  .member-kyc-print h1 {
-    margin: 0;
-    color: #183b63;
-    font-size: 24pt;
-  }
-
-  .member-kyc-print > p {
-    margin: 6px 0 20px;
-    color: #65768b;
-    font-size: 10pt;
-  }
-
-  .member-kyc-print__member {
-    margin: -10px 0 14px;
-    color: #52657b;
-    font-size: 10pt;
-  }
-
-  .member-kyc-print h2 {
-    margin: 15px 0 8px;
-    padding-bottom: 5px;
-    border-bottom: 1px solid #cbd6e4;
-    color: #183b63;
-    font-size: 13pt;
-  }
-
-  .member-kyc-print__grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 9px 16px;
-  }
-
-  .member-kyc-print__grid div {
-    display: grid;
-    min-height: 34px;
-    gap: 3px;
-    color: #52657b;
-    font-size: 9pt;
-  }
-
-  .member-kyc-print__grid .member-kyc-print__field--wide {
-    grid-column: 1 / -1;
-  }
-
-  .member-kyc-print__grid i {
-    display: block;
-    min-height: 18px;
-    border-bottom: 1px solid #b8c5d5;
-    color: #182b42;
-    font-size: 10pt;
-    font-style: normal;
-    font-weight: 600;
-    overflow-wrap: anywhere;
-    white-space: pre-wrap;
-  }
-
-  .member-kyc-print__field--wide i {
-    min-height: 34px;
-  }
-
-  .member-kyc-print__documents {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 10px;
-    margin: 10px 0 14px;
-  }
-
-  .member-kyc-print__documents div {
-    display: grid;
-    min-height: 90px;
-    align-items: start;
-    padding: 7px;
-    border: 1px dashed #9cacc0;
-    color: #52657b;
-    font-size: 9pt;
-  }
-
-  .member-kyc-print__documents img {
-    width: 100%;
-    max-height: 105px;
-    margin-top: 6px;
-    object-fit: contain;
-  }
-
-  .member-kyc-print__signatures {
-    display: flex;
-    justify-content: space-between;
-    gap: 28px;
-    margin-top: 28px;
-  }
-
-  .member-kyc-print__signatures span {
-    width: 31%;
-    padding-top: 25px;
-    border-top: 1px solid #8291a4;
-    color: #52657b;
-    font-size: 9pt;
-    text-align: center;
   }
 }

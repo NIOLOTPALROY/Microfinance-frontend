@@ -3,7 +3,6 @@ export type LoanGroupMember = {
   name: string
   memberSince: string
   savingsBalance: number | null
-  kycStatus: 'Verified' | 'Pending'
   isLeader?: boolean
   isTreasurer?: boolean
 }

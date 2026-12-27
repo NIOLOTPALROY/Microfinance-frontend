@@ -581,7 +581,7 @@
   text-align: left;
 }
 
-.rd-member-option:hover:not(:disabled) {
+.rd-member-option:hover {
   border-color: #a9d8d1;
   background: #f6fbfa;
 }
@@ -592,9 +592,9 @@
   box-shadow: inset 0 0 0 1px rgb(17 143 132 / 7%);
 }
 
-.rd-member-option:disabled {
-  cursor: not-allowed;
-  opacity: .68;
+.rd-member-option.is-selected > svg {
+  flex-shrink: 0;
+  color: #08756e;
 }
 
 .rd-member-avatar {
@@ -631,25 +631,6 @@
   font-size: 10px;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.rd-kyc-badge {
-  display: inline-flex;
-  min-height: 25px;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 4px;
-  padding: 0 7px;
-  border-radius: 999px;
-  background: #e6f5f3;
-  color: #08756e;
-  font-size: 10px;
-  font-weight: 750;
-}
-
-.rd-kyc-badge.is-pending {
-  background: #fff3df;
-  color: #94661d;
 }
 
 .rd-member-count {

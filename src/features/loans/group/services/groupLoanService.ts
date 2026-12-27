@@ -23,7 +23,6 @@ async function listMembers(signal?: AbortSignal) {
         name: string
         memberNumber: string
         mobileNumber: string
-        kycStatus: 'Verified' | 'Pending'
       }>
     }>('/group-loan-groups/members', { signal })
     return response.data.data
@@ -72,7 +71,6 @@ async function listGroups(signal?: AbortSignal): Promise<LoanGroup[]> {
         name: member.name,
         memberSince: member.memberSince,
         savingsBalance: member.savingsBalance,
-        kycStatus: member.kycStatus,
         isLeader: member.isLeader,
         isTreasurer: member.isTreasurer,
       })),
@@ -136,7 +134,6 @@ async function createGroup(input: {
         name: member.name,
         memberSince: member.memberSince,
         savingsBalance: member.savingsBalance,
-        kycStatus: member.kycStatus,
         isLeader: member.isLeader,
         isTreasurer: member.isTreasurer,
       })),
