@@ -871,3 +871,32 @@
     flex: 1;
   }
 }
+
+.member-registration__form .member-form-grid,
+.member-registration__form .member-document-repository__grid {
+  align-items: start;
+}
+
+#root .member-registration__form .member-form-field :is(input, select, textarea)[aria-invalid="true"],
+.member-registration__form .member-document-upload input[aria-invalid="true"] ~ .member-document-upload__tile {
+  border-color: var(--member-error-color, #c82e45);
+  box-shadow: 0 0 0 1px var(--member-error-color, #c82e45);
+}
+
+#root .member-registration__form .member-form-field :is(input, select, textarea)[aria-invalid="true"]:focus,
+.member-registration__form .member-document-upload input[aria-invalid="true"]:focus ~ .member-document-upload__tile {
+  outline: 3px solid rgb(216 53 74 / 22%);
+  outline-offset: 2px;
+}
+
+.member-registration__form .member-form-field__error {
+  color: var(--member-error-color, #c82e45);
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.micro-dashboard[data-theme="dark"] .member-registration__form {
+  --member-error-color: #ff95a2;
+}

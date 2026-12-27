@@ -1,8 +1,9 @@
 import { useEffect, useState, type FormEvent, type HTMLInputTypeAttribute, type InputHTMLAttributes } from 'react'
 import { ArrowLeft, FileText, Users } from 'lucide-react'
-import memberService, { type MemberBranch, type MemberRegistrationAgent } from '../services/memberService'
+import memberService, { MemberUploadError, type MemberBranch, type MemberRegistrationAgent } from '../services/memberService'
 import type { MemberRecord } from '../types'
 import { notifyError, notifySuccess } from '../../../services/notifications'
+import { focusField, registrationErrorField, validateRegistration, type FieldErrors } from '../memberRegistrationValidation'
 import '../styles/member-registration.css'
 
 type ExistingMemberFile = {
@@ -46,6 +47,7 @@ type FormSectionProps = {
   documents?: DocumentUploadConfig[]
   existingFiles?: ExistingMemberFile[]
   existingFilesLoading?: boolean
+  errors?: FieldErrors
 }
 
 type DocumentUploadConfig = {
@@ -54,24 +56,22 @@ type DocumentUploadConfig = {
   accept?: string
 }
 
-function isValidDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
-  const [year, month, day] = value.split('-').map(Number)
-  const date = new Date(Date.UTC(year, month - 1, day))
-  return date.getUTCFullYear() === year
-    && date.getUTCMonth() === month - 1
-    && date.getUTCDate() === day
+function errorProps(name: string, errors: FieldErrors) {
+  return errors[name] ? { 'aria-invalid': true, 'aria-describedby': 'member-error-' + name } : {}
 }
 
-function isFutureDate(value: string): boolean {
-  return value > new Date().toISOString().slice(0, 10)
+function fieldError(name: string, errors: FieldErrors) {
+  return errors[name] && (
+    <small className="member-form-field__error" id={'member-error-' + name}>{errors[name]}</small>
+  )
 }
 
 function DocumentUpload({
+  errors,
   label,
   name,
   accept = 'image/jpeg,image/png,application/pdf,.jpg,.jpeg,.png,.pdf',
-}: DocumentUploadConfig) {
+}: DocumentUploadConfig & { errors: FieldErrors }) {
   const [fileName, setFileName] = useState('')
 
   return (
@@ -81,14 +81,16 @@ function DocumentUpload({
         name={name}
         accept={accept}
         aria-label={label}
+        {...errorProps(name, errors)}
         onChange={(event) => setFileName(event.target.files?.[0]?.name ?? '')}
       />
       <span className="member-document-upload__label">{label}</span>
       <span className="member-document-upload__tile">
         <span className="member-document-upload__icon" aria-hidden="true">IMG</span>
         <strong>{fileName || 'Tap to Upload'}</strong>
-        <small>{fileName ? 'File selected' : 'JPG, PNG or PDF allowed'}</small>
+        <small>{fileName ? 'File selected' : name === 'photograph' ? 'JPG, PNG or WebP allowed' : 'JPG, PNG or PDF allowed'}</small>
       </span>
+      {fieldError(name, errors)}
     </label>
   )
 }
@@ -102,6 +104,7 @@ function FormSection({
   documents,
   existingFiles,
   existingFilesLoading,
+  errors = {},
 }: FormSectionProps) {
   return (
     <section className={`member-form-section${documents ? ' member-form-section--kyc' : ''}`}>
@@ -118,15 +121,16 @@ function FormSection({
             <label className={`member-form-field${wide ? ' member-form-field--wide' : ''}`} key={name}>
               <span>{label}{required && <b aria-label="required"> *</b>}</span>
               {options ? (
-                <select name={name} required={required} defaultValue={initialValues[name] ?? ''}>
+                <select name={name} {...errorProps(name, errors)} required={required} defaultValue={initialValues[name] ?? ''}>
                   <option value="" disabled>Select {label.toLowerCase()}</option>
                   {options.map(({ label: optionLabel, value }) => <option key={value} value={value}>{optionLabel}</option>)}
                 </select>
               ) : multiline ? (
-                <textarea name={name} rows={3} placeholder={placeholder} defaultValue={initialValues[name] ?? ''} />
+                <textarea name={name} {...errorProps(name, errors)} maxLength={maxLength} rows={3} placeholder={placeholder} defaultValue={initialValues[name] ?? ''} />
               ) : (
                 <input
                   name={name}
+                  {...errorProps(name, errors)}
                   type={type}
                   required={required}
                   placeholder={placeholder}
@@ -140,6 +144,7 @@ function FormSection({
                   accept={type === 'file' ? accept : undefined}
                 />
               )}
+              {fieldError(name, errors)}
             </label>
           )
         })}
@@ -148,7 +153,7 @@ function FormSection({
         <div className="member-document-repository">
           <h3>Document Repository</h3>
           <div className="member-document-repository__grid">
-            {documents.map((document) => <DocumentUpload key={document.name} {...document} />)}
+            {documents.map((document) => <DocumentUpload key={document.name} {...document} errors={errors} />)}
           </div>
         </div>
       )}
@@ -205,9 +210,9 @@ const sections: FormSectionProps[] = [
     number: '01',
     title: 'Personal information',
     fields: [
-      { label: 'First name', name: 'firstName', required: true },
-      { label: 'Last name', name: 'lastName', required: true },
-      { label: 'Father / husband name', name: 'guardianName', required: true },
+      { label: 'First name', name: 'firstName', maxLength: 100, required: true },
+      { label: 'Last name', name: 'lastName', maxLength: 100, required: true },
+      { label: 'Father / husband name', name: 'guardianName', maxLength: 150, required: true },
       { label: 'Date of birth', name: 'dateOfBirth', type: 'date', required: true },
       { label: 'Gender', name: 'gender', options: [
         { label: 'Female', value: 'female' },
@@ -224,8 +229,8 @@ const sections: FormSectionProps[] = [
       ] },
       { label: 'Mobile number', name: 'mobileNumber', type: 'tel', required: true },
       { label: 'Alternate mobile number', name: 'alternateMobile', type: 'tel' },
-      { label: 'Email address', name: 'email', type: 'email' },
-      { label: 'Address', name: 'presentAddress', multiline: true, wide: true },
+      { label: 'Email address', name: 'email', maxLength: 255, type: 'email' },
+      { label: 'Address', name: 'presentAddress', maxLength: 2000, multiline: true, wide: true },
     ],
   },
   {
@@ -234,7 +239,7 @@ const sections: FormSectionProps[] = [
     description: 'Add PAN and Aadhaar details with their documents, a passport photo, and one ID proof.',
     fields: [
       { label: 'Aadhaar Number', name: 'aadhaarNumber', placeholder: '12-digit number', inputMode: 'numeric', maxLength: 12, pattern: '[0-9]{12}' },
-      { label: 'PAN Number', name: 'panNumber', placeholder: 'e.g. ABCDE1234F' },
+      { label: 'PAN Number', name: 'panNumber', maxLength: 100, placeholder: 'e.g. ABCDE1234F' },
     ],
     documents: [
       { label: 'PAN Card', name: 'panCard' },
@@ -258,13 +263,6 @@ type MemberRegistrationPageProps = {
   onSave: (formData: FormData) => Promise<void>
 }
 
-function getTodayDate() {
-  const date = new Date()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${date.getFullYear()}-${month}-${day}`
-}
-
 function MemberRegistrationPage({
   initialMember,
   branches,
@@ -281,7 +279,7 @@ function MemberRegistrationPage({
   const initialRegistrationAgentId = initialMember?.registeredByEmployeeId
     ?? (!initialMember && currentUserIsEmployee ? currentUserId : '')
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [submitError, setSubmitError] = useState<string | null>(null)
+  const [errors, setErrors] = useState<FieldErrors>({})
   const [existingFiles, setExistingFiles] = useState<ExistingMemberFile[]>([])
   const [existingFilesLoading, setExistingFilesLoading] = useState(Boolean(initialMember))
   const [selectedBranchId, setSelectedBranchId] = useState(initialMember?.branchId ?? '')
@@ -353,35 +351,47 @@ function MemberRegistrationPage({
     mobileNumber: initialMember?.mobileNumber ?? '',
     alternateMobile: initialMember?.alternateMobileNumber ?? '',
     email: initialMember?.email ?? '',
-    registrationDate: initialMember?.registrationDate || (hasSavedNewMember ? '' : getTodayDate()),
     registeredByEmployeeId: initialRegistrationAgentId,
     presentAddress: initialMember?.presentAddress ?? '',
     panNumber: '',
   }
 
+  function clearError(event: FormEvent<HTMLFormElement>) {
+    const field = event.target
+    if (!(field instanceof HTMLInputElement || field instanceof HTMLSelectElement || field instanceof HTMLTextAreaElement)) return
+    const name = field.name
+    const confirmation = event.currentTarget.elements.namedItem('confirmMemberPassword')
+    const matches = name === 'memberPassword' && confirmation instanceof HTMLInputElement
+      && field.value !== '' && field.value === confirmation.value
+    setErrors(current => {
+      if (!current[name] && !(matches && current.confirmMemberPassword)) return current
+      const next = { ...current }
+      delete next[name]
+      if (matches) delete next.confirmMemberPassword
+      return next
+    })
+  }
+
+  function resetForm() {
+    setErrors({})
+    setSelectedBranchId(initialMember?.branchId ?? '')
+    setSelectedRegistrationAgentId(initialRegistrationAgentId)
+    setShowMemberPassword(false)
+    setShowPasswordConfirmation(false)
+    setFormResetVersion(version => version + 1)
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    setSubmitError(null)
-    const formData = new FormData(event.currentTarget)
-    const dateOfBirth = String(formData.get('dateOfBirth') ?? '')
-    if (!isValidDate(dateOfBirth)) {
-      setSubmitError('Enter a valid date of birth.')
+    const form = event.currentTarget
+    const problems = validateRegistration(form)
+    setErrors(problems)
+    const first = Object.keys(problems)[0]
+    if (first) {
+      focusField(form, first)
       return
     }
-    if (isFutureDate(dateOfBirth)) {
-      setSubmitError('Birth dates cannot be in the future.')
-      return
-    }
-    const memberPassword = String(formData.get('memberPassword') ?? '')
-    const passwordConfirmation = String(formData.get('confirmMemberPassword') ?? '')
-    if ((!initialMember || memberPassword) && (memberPassword.length < 4 || memberPassword.length > 8)) {
-      setSubmitError('The member password must contain between 4 and 8 characters.')
-      return
-    }
-    if (memberPassword && memberPassword !== passwordConfirmation) {
-      setSubmitError('The member passwords do not match.')
-      return
-    }
+    const formData = new FormData(form)
     setIsSubmitting(true)
     try {
       await onSave(formData)
@@ -389,13 +399,19 @@ function MemberRegistrationPage({
         ? 'Member profile updated.'
         : 'Member registration completed successfully.')
       if (!initialMember) {
-        setSelectedBranchId('')
-        setSelectedRegistrationAgentId(initialRegistrationAgentId)
         setHasSavedNewMember(true)
-        setFormResetVersion((version) => version + 1)
+        resetForm()
       }
     } catch (error) {
-      notifyError(error instanceof Error ? error.message : 'Could not save this member.')
+      const message = error instanceof Error ? error.message : 'Could not save this member.'
+      const field = error instanceof MemberUploadError ? error.field : registrationErrorField(message)
+      const control = field && form.elements.namedItem(field)
+      if (field && control instanceof HTMLElement && !control.matches(':disabled')) {
+        setErrors({ [field]: message })
+        focusField(form, field)
+      } else {
+        notifyError(message)
+      }
     } finally {
       setIsSubmitting(false)
     }
@@ -421,7 +437,8 @@ function MemberRegistrationPage({
         </div>
       </section>
 
-      <form key={formResetVersion} className="member-registration__form" onSubmit={handleSubmit}>
+      <form key={formResetVersion} className="member-registration__form" noValidate
+        onSubmit={handleSubmit} onChange={clearError} onReset={resetForm}>
         <section className="member-form-section member-form-section--office">
           <div className="member-form-section__heading">
             <span>00</span>
@@ -435,15 +452,12 @@ function MemberRegistrationPage({
               <span>Member ID</span>
               <input value={displayMemberNumber} readOnly />
             </label>
-            <label className="member-form-field">
-              <span>Registration date</span>
-              <input name="registrationDate" type="date" defaultValue={initialValues.registrationDate} />
-            </label>
             {branches.length > 0 ? (
               <label className="member-form-field">
                 <span>Branch</span>
                 <select
                   name="registrationBranch"
+                  {...errorProps('registrationBranch', errors)}
                   value={selectedBranchId || (!hasSavedNewMember ? defaultBranchId ?? '' : '')}
                   onChange={(event) => setSelectedBranchId(event.target.value)}
                 >
@@ -454,6 +468,7 @@ function MemberRegistrationPage({
                     </option>
                   ))}
                 </select>
+                {fieldError('registrationBranch', errors)}
               </label>
             ) : (
               <p className="member-registration__branch-note">
@@ -469,6 +484,7 @@ function MemberRegistrationPage({
               </span>
               <select
                 name="registeredByEmployeeId"
+                {...errorProps('registeredByEmployeeId', errors)}
                 required={!initialMember && !registrationAgentsLoading && registrationAgents.length > 0}
                 disabled={registrationAgentsLoading || (registrationAgents.length === 0 && !initialMember)}
                 value={selectedRegistrationAgentId}
@@ -496,6 +512,7 @@ function MemberRegistrationPage({
                   </option>
                 ))}
               </select>
+              {fieldError('registeredByEmployeeId', errors)}
               {registrationAgentsError ? (
                 <small role="alert">
                   {registrationAgentsError} The signed-in user is recorded as the creator; agent assignment is optional.
@@ -512,13 +529,14 @@ function MemberRegistrationPage({
         {sections.map((section) => (
           <FormSection
             key={section.number}
-              {...section}
-              fields={section.fields.map((field) => (
-                field.name === 'email' ? { ...field, required: !initialMember } : field
-              ))}
+            {...section}
+            fields={section.fields.map((field) => (
+              field.name === 'email' ? { ...field, required: !initialMember } : field
+            ))}
             initialValues={initialValues}
-              existingFiles={section.title === 'KYC & identity verification' && initialMember ? existingFiles : undefined}
-              existingFilesLoading={section.title === 'KYC & identity verification' ? existingFilesLoading : undefined}
+            errors={errors}
+            existingFiles={section.title === 'KYC & identity verification' && initialMember ? existingFiles : undefined}
+            existingFilesLoading={section.title === 'KYC & identity verification' ? existingFilesLoading : undefined}
           />
         ))}
 
@@ -541,6 +559,7 @@ function MemberRegistrationPage({
                 <input
                   id="member-password"
                   name="memberPassword"
+                  {...errorProps('memberPassword', errors)}
                   type={showMemberPassword ? 'text' : 'password'}
                   autoComplete="new-password"
                   minLength={4}
@@ -557,6 +576,7 @@ function MemberRegistrationPage({
                   {showMemberPassword ? 'Hide' : 'Show'}
                 </button>
               </div>
+              {fieldError('memberPassword', errors)}
             </div>
             <div className="member-form-field">
               <label htmlFor="confirm-member-password">Confirm password{!initialMember && <b aria-label="required"> *</b>}</label>
@@ -564,6 +584,7 @@ function MemberRegistrationPage({
                 <input
                   id="confirm-member-password"
                   name="confirmMemberPassword"
+                  {...errorProps('confirmMemberPassword', errors)}
                   type={showPasswordConfirmation ? 'text' : 'password'}
                   autoComplete="new-password"
                   minLength={initialMember ? undefined : 4}
@@ -580,11 +601,10 @@ function MemberRegistrationPage({
                   {showPasswordConfirmation ? 'Hide' : 'Show'}
                 </button>
               </div>
+              {fieldError('confirmMemberPassword', errors)}
             </div>
           </div>
         </section>
-
-        {submitError && <p className="member-registration__error" role="alert">{submitError}</p>}
 
         <div className="member-registration__actions">
           <button type="reset" className="member-registration__reset" disabled={isSubmitting}>Reset form</button>

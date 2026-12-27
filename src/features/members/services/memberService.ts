@@ -77,7 +77,6 @@ type MemberPayload = {
   alternate_mobile_number?: string | null
   email?: string | null
   photograph_reference?: string | null
-  registration_date?: string
   registration_status?: string
   member_status?: string
   registered_by_employee_id?: string | null
@@ -182,6 +181,23 @@ function getFile(formData: FormData, name: string): File | null {
   return value instanceof File && value.size > 0 ? value : null
 }
 
+export class MemberUploadError extends Error {
+  readonly field: string
+
+  constructor(field: string, message: string) {
+    super(message)
+    this.field = field
+  }
+}
+
+async function uploadField(field: string, file: File, category: 'image' | 'document') {
+  try {
+    return await uploadMemberFile(file, category)
+  } catch (error) {
+    throw new MemberUploadError(field, apiError(error).message)
+  }
+}
+
 async function uploadMemberFile(file: File, category: 'image' | 'document'): Promise<string> {
   const { data: upload } = await apiClient.post<MemberFileUploadResponse>('/members/files/upload', {
     category,
@@ -224,8 +240,6 @@ async function buildPayload(
     if (existingMember) payload.new_password = memberPassword
     else payload.initial_password = memberPassword
   }
-  const registrationDate = getValue(formData, 'registrationDate')
-  if (registrationDate) payload.registration_date = registrationDate
 
   const registeredByEmployeeId = getValue(formData, 'registeredByEmployeeId')
   if (!existingMember || registeredByEmployeeId !== (existingMember.registeredByEmployeeId ?? '')) {
@@ -276,12 +290,12 @@ async function buildPayload(
       replacedKycReferences.add(previousKey)
     }
 
-    const key = await uploadMemberFile(file, fileConfig.category)
+    const key = await uploadField(fileConfig.field, file, fileConfig.category)
     payload[fileConfig.target] = key
   }
   for (const field of ['panCard', 'aadhaarCard']) {
     const file = getFile(formData, field)
-    if (file) uploadedKycDocumentReferences.push(await uploadMemberFile(file, 'document'))
+    if (file) uploadedKycDocumentReferences.push(await uploadField(field, file, 'document'))
   }
 
   if (existingMember) {
@@ -325,7 +339,9 @@ async function buildPayload(
 }
 
 function apiError(error: unknown): Error {
-  if (axios.isAxiosError<{ error?: unknown }>(error)) {
+  if (axios.isAxiosError<{ error?: unknown; message?: unknown }>(error)) {
+    const message = error.response?.data?.message
+    if (typeof message === 'string' && message) return new Error(message)
     if (typeof error.response?.data?.error === 'string') {
       return new Error(error.response.data.error)
     }
