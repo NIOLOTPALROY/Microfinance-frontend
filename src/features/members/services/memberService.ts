@@ -1,5 +1,6 @@
 import axios from 'axios'
 import apiClient from '../../../services/apiClient'
+import { uploadMemberFiles, type UploadReporter } from './memberUploads'
 import type { MemberRecord } from '../types'
 
 export type MemberBranch = {
@@ -90,14 +91,6 @@ type MemberPayload = {
   new_password?: string
 }
 
-type MemberFileUploadResponse = {
-  method: 'POST'
-  file_field: 'file'
-  key: string
-  url: string
-  fields: Record<string, string>
-}
-
 type MemberListResponse = {
   data: Array<{
     id: string
@@ -174,50 +167,9 @@ function optionalValue(formData: FormData, name: string): string | null {
   return getValue(formData, name) || null
 }
 
-function getFile(formData: FormData, name: string): File | null {
-  const value = formData.get(name)
-  return value instanceof File && value.size > 0 ? value : null
-}
-
-export class MemberUploadError extends Error {
-  readonly field: string
-
-  constructor(field: string, message: string) {
-    super(message)
-    this.field = field
-  }
-}
-
-async function uploadField(field: string, file: File, category: 'image' | 'document') {
-  try {
-    return await uploadMemberFile(file, category)
-  } catch (error) {
-    throw new MemberUploadError(field, apiError(error).message)
-  }
-}
-
-async function uploadMemberFile(file: File, category: 'image' | 'document'): Promise<string> {
-  const { data: upload } = await apiClient.post<MemberFileUploadResponse>('/members/files/upload', {
-    category,
-    content_type: file.type,
-    content_length: file.size,
-  })
-
-  const body = new FormData()
-  for (const [name, value] of Object.entries(upload.fields)) {
-    body.append(name, value)
-  }
-  body.append(upload.file_field, file)
-
-  const response = await fetch(upload.url, { method: upload.method, body })
-  if (!response.ok) {
-    throw new Error(`The file upload failed (HTTP ${response.status}). Check the S3 bucket CORS settings and try again.`)
-  }
-  return upload.key
-}
-
 async function buildPayload(
   formData: FormData,
+  report: UploadReporter,
   existingMember?: MemberRecord,
 ): Promise<MemberPayload> {
   const payload: MemberPayload = {
@@ -261,9 +213,10 @@ async function buildPayload(
   }
   if (pan) payload.pan = pan
 
+  const uploaded = await uploadMemberFiles(formData, report)
   const files = [
-    { field: 'photograph', category: 'image' as const, target: 'photograph_reference' as const },
-    { field: 'idProof', category: 'document' as const, target: 'id_proof_reference' as const },
+    { field: 'photograph', target: 'photograph_reference' as const },
+    { field: 'idProof', target: 'id_proof_reference' as const },
   ]
   type FileTarget = typeof files[number]['target']
   const previousReference = (target: FileTarget): string | undefined => {
@@ -275,20 +228,19 @@ async function buildPayload(
   const replacedDocumentReferences = new Set<string>()
   const uploadedDocumentReferences: string[] = []
   for (const fileConfig of files) {
-    const file = getFile(formData, fileConfig.field)
-    if (!file) continue
+    const key = uploaded.get(fileConfig.field)
+    if (!key) continue
 
     const previousKey = previousReference(fileConfig.target)
     if (previousKey && existingMember?.documentReferences?.includes(previousKey)) {
       replacedDocumentReferences.add(previousKey)
     }
 
-    const key = await uploadField(fileConfig.field, file, fileConfig.category)
     payload[fileConfig.target] = key
   }
   for (const field of ['panCard', 'aadhaarCard']) {
-    const file = getFile(formData, field)
-    if (file) uploadedDocumentReferences.push(await uploadField(field, file, 'document'))
+    const key = uploaded.get(field)
+    if (key) uploadedDocumentReferences.push(key)
   }
 
   if (existingMember) {
@@ -302,7 +254,7 @@ async function buildPayload(
     )
     for (const target of removedTargets) {
       const fileConfig = files.find((candidate) => candidate.target === target)
-      if (!fileConfig || getFile(formData, fileConfig.field)) continue
+      if (!fileConfig || uploaded.has(fileConfig.field)) continue
       const previousKey = previousReference(target)
       if (!previousKey) continue
       if (existingMember.documentReferences?.includes(previousKey)) {
@@ -420,9 +372,9 @@ const memberService = {
     }
   },
 
-  async createMember(formData: FormData): Promise<MemberRecord> {
+  async createMember(formData: FormData, report: UploadReporter): Promise<MemberRecord> {
     try {
-      const payload = await buildPayload(formData)
+      const payload = await buildPayload(formData, report)
       const { data } = await apiClient.post<{ member: MemberApiRecord }>('/members', payload)
       return mapMember(data.member)
     } catch (error) {
@@ -430,9 +382,9 @@ const memberService = {
     }
   },
 
-  async updateMember(id: string, formData: FormData, existingMember: MemberRecord): Promise<MemberRecord> {
+  async updateMember(id: string, formData: FormData, existingMember: MemberRecord, report: UploadReporter): Promise<MemberRecord> {
     try {
-      const payload = await buildPayload(formData, existingMember)
+      const payload = await buildPayload(formData, report, existingMember)
       const { data } = await apiClient.patch<{ member: MemberApiRecord }>(
         `/members/${encodeURIComponent(id)}`,
         payload,

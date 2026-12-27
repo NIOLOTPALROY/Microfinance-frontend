@@ -8,6 +8,7 @@ import memberService, {
   type MemberRegistrationAgent,
   type MemberSearchResult,
 } from '../../members/services/memberService'
+import type { UploadReporter } from '../../members/services/memberUploads'
 import type { MemberRecord } from '../../members/types'
 const TemplateEnginePage = lazy(() => import('../../hr/pages/TemplateEnginePage'))
 const MemberDirectoryPage = lazy(() => import('../../members/pages/MemberDirectoryPage'))
@@ -443,11 +444,11 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
     })
   }
 
-  async function saveMember(formData: FormData) {
+  async function saveMember(formData: FormData, report: UploadReporter) {
     const existingMember = memberBeingEdited
     const savedMember = existingMember
-      ? await memberService.updateMember(existingMember.id, formData, existingMember)
-      : await memberService.createMember(formData)
+      ? await memberService.updateMember(existingMember.id, formData, existingMember, report)
+      : await memberService.createMember(formData, report)
     const isEditing = Boolean(existingMember)
     setMemberBeingEdited(isEditing ? savedMember : null)
     selectDashboardItem(isEditing ? 'View Member' : 'Register Member')

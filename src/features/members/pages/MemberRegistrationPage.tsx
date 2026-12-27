@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent, type HTMLInputTypeAttribute, type InputHTMLAttributes } from 'react'
 import { ArrowLeft, FileText, Users } from 'lucide-react'
-import memberService, { MemberUploadError, type MemberBranch, type MemberRegistrationAgent } from '../services/memberService'
+import { MemberUploadError, type UploadProgress, type UploadReporter } from '../services/memberUploads'
+import memberService, { type MemberBranch, type MemberRegistrationAgent } from '../services/memberService'
 import type { MemberRecord } from '../types'
 import { notifyError, notifySuccess } from '../../../services/notifications'
 import { focusField, registrationErrorField, validateRegistration, type FieldErrors } from '../memberRegistrationValidation'
@@ -260,7 +261,7 @@ type MemberRegistrationPageProps = {
   currentUserId: string
   currentUserIsEmployee: boolean
   onBack: () => void
-  onSave: (formData: FormData) => Promise<void>
+  onSave: (formData: FormData, report: UploadReporter) => Promise<void>
 }
 
 function MemberRegistrationPage({
@@ -278,6 +279,7 @@ function MemberRegistrationPage({
   const defaultBranchId = branches.find((branch) => branch.is_default && branch.is_active)?.id
   const initialRegistrationAgentId = initialMember?.registeredByEmployeeId
     ?? (!initialMember && currentUserIsEmployee ? currentUserId : '')
+  const [progress, setProgress] = useState<UploadProgress | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [errors, setErrors] = useState<FieldErrors>({})
   const [existingFiles, setExistingFiles] = useState<ExistingMemberFile[]>([])
@@ -383,6 +385,7 @@ function MemberRegistrationPage({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (isSubmitting) return
     const form = event.currentTarget
     const problems = validateRegistration(form)
     setErrors(problems)
@@ -394,7 +397,7 @@ function MemberRegistrationPage({
     const formData = new FormData(form)
     setIsSubmitting(true)
     try {
-      await onSave(formData)
+      await onSave(formData, setProgress)
       notifySuccess(initialMember
         ? 'Member profile updated.'
         : 'Member registration completed successfully.')
@@ -413,6 +416,7 @@ function MemberRegistrationPage({
         notifyError(message)
       }
     } finally {
+      setProgress(null)
       setIsSubmitting(false)
     }
   }
@@ -606,6 +610,13 @@ function MemberRegistrationPage({
           </div>
         </section>
 
+        {progress !== null && (
+          <div className="member-upload-progress" role="status">
+            <span>{progress === 'preparing' ? 'Preparing files…' : progress === 100 ? 'Files uploaded · Saving member…' : 'Uploading files…'}</span>
+            {typeof progress === 'number' && <strong>{progress}%</strong>}
+            <progress aria-label="File upload" max={100} value={progress === 'preparing' ? undefined : progress} />
+          </div>
+        )}
         <div className="member-registration__actions">
           <button type="reset" className="member-registration__reset" disabled={isSubmitting}>Reset form</button>
           <button type="submit" className="member-registration__submit" disabled={isSubmitting}>
@@ -615,7 +626,7 @@ function MemberRegistrationPage({
       </form>
 
       <footer className="member-registration__footer">
-        Required personal fields must be completed before saving. Identity documents are uploaded to private storage.
+        Files upload to private storage only when you save.
       </footer>
     </main>
   )
