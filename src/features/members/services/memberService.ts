@@ -39,6 +39,7 @@ export type MemberSearchResult = {
 
 type MemberApiRecord = {
   id: string
+  status?: string
   member_number: string
   first_name: string
   last_name: string
@@ -77,8 +78,6 @@ type MemberPayload = {
   alternate_mobile_number?: string | null
   email?: string | null
   photograph_reference?: string | null
-  registration_status?: string
-  member_status?: string
   registered_by_employee_id?: string | null
   branch_id?: string
   present_address?: string | null
@@ -136,7 +135,7 @@ function mapMemberSummary(member: MemberListResponse['data'][number]): MemberSea
 }
 
 function mapMember(member: MemberApiRecord): MemberRecord {
-  const status = member.registration_status || member.member_status || 'draft'
+  const status = member.status || member.member_status || member.registration_status || '—'
   return {
     id: member.id,
     memberNumber: member.member_number,
@@ -248,11 +247,6 @@ async function buildPayload(
   const branchId = getValue(formData, 'registrationBranch')
   if (branchId && branchId !== existingMember?.branchId) {
     payload.branch_id = branchId
-  }
-
-  if (!existingMember) {
-    payload.registration_status = 'draft'
-    payload.member_status = 'draft'
   }
 
   const aadhaarNumber = getValue(formData, 'aadhaarNumber')

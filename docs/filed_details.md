@@ -89,7 +89,7 @@ Yeh fields form me seedhe type nahi kiye jaate; server inhe banata, manage karta
 | Record ID (`id`) | Database me member record ki internal unique key. |
 | Member number (`memberNumber`) | Member ko diya gaya display/registration number. |
 | Branch ID / name | Selected branch ki internal ID aur display name. |
-| Status | Member ka registration/member status; jaise draft, approved, active, ya inactive. |
+| Status | Registration complete hote hi member ka status Active hota hai. |
 | Created by / created at | Record banane wale user aur record creation time, jab available ho. |
 | Photograph reference | Private storage me member photo ka reference; actual photo signed URL se load hoti hai. |
 | Identity proof type / masked number | Aadhaar, PAN, ya Voter ID type aur uska masked number. |

@@ -231,7 +231,7 @@ export default function ConnectedCompanyDashboardPage() {
     {
       label: 'Approved clients',
       value: dashboard.metrics.activeClients.toLocaleString('en-IN'),
-      detail: 'Approved member records',
+      detail: 'Active and approved members',
       icon: UserRound,
       tone: 'violet' as const,
     },
