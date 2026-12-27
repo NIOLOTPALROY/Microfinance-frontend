@@ -234,7 +234,7 @@ function MemberDirectoryPage({
 
           <section className="member-directory__stats" aria-label="Member summary">
             <article><span>Total members</span><strong>{totalMembers}</strong></article>
-            <article><span>Approved on this page</span><strong>{activeCount}</strong></article>
+            <article><span>Active on this page</span><strong>{activeCount}</strong></article>
             <article><span>Needs review on this page</span><strong>{pendingCount}</strong></article>
           </section>
 

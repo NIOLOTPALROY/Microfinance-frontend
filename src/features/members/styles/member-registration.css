@@ -900,3 +900,25 @@
 .micro-dashboard[data-theme="dark"] .member-registration__form {
   --member-error-color: #ff95a2;
 }
+
+.member-upload-progress {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  color: var(--member-upload-text, #06766d);
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  padding: 12px 0;
+}
+
+.member-upload-progress progress {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 10px;
+  accent-color: #098c80;
+}
+
+.micro-dashboard[data-theme="dark"] .member-upload-progress {
+  --member-upload-text: #69dace;
+}
