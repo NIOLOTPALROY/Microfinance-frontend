@@ -1,0 +1,74 @@
+.dashboard-utility:has(.loan-guide) { width: min(100%, 1180px); min-width: 0; }
+.loan-guide {
+  --ink: #10254d;
+  --muted: #536988;
+  --line: #dce7f6;
+  --active: #e8f3ff;
+  --accent: #075fa8;
+  --panel: white;
+  min-width: 0;
+  color: var(--ink);
+  background: var(--panel);
+  padding: clamp(14px, 2vw, 24px);
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  box-shadow: 0 8px 24px rgba(21,57,104,.06);
+  container-type: inline-size;
+}
+.micro-dashboard[data-theme="dark"] .loan-guide {
+  --ink: #edf4ff;
+  --muted: #bacbe4;
+  --line: #324c6d;
+  --active: #1e4163;
+  --accent: #86d7ff;
+  --panel: #14243a;
+}
+.loan-guide > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.loan-guide h2, .loan-guide h3 { margin: 0; color: var(--ink); font-size: 19px; font-weight: 700; }
+.loan-guide p { color: var(--muted); margin: 5px 0 0; font-size: 13px; }
+.loan-guide a, .loan-guide__instructions strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 650;
+}
+.loan-guide a { text-decoration: none; padding: 10px 13px; border: 1px solid var(--line); border-radius: 10px; }
+.loan-guide__layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(275px, 31%); gap: 20px; }
+.loan-guide video { width: 100%; aspect-ratio: 16 / 9; display: block; background: #10254d; border-radius: 12px; }
+.loan-guide__instructions { margin-top: 18px; }
+.loan-guide h3 { margin: 5px 0; font-size: 17px; }
+.loan-guide p[lang="hi"] { font-size: 16px; line-height: 1.65; color: var(--ink); }
+.loan-guide nav { display: grid; align-content: start; gap: 5px; }
+.loan-guide nav button {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 10px;
+  text-align: left;
+  align-items: center;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 650;
+  font-size: 13px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  background: transparent;
+  border-radius: 11px;
+  cursor: pointer;
+}
+.loan-guide small, .loan-guide time { color: var(--muted); font-size: 12px; font-weight: 500; }
+.loan-guide small { display: block; margin-top: 4px; }
+.loan-guide time { font-variant-numeric: tabular-nums; }
+.loan-guide nav button:is(:hover, [aria-current]), .loan-guide a:hover { background: var(--active); color: var(--accent); }
+.loan-guide nav button[aria-current] { border-color: var(--accent); }
+@container (max-width: 740px) {
+  .loan-guide__layout { grid-template-columns: minmax(0, 1fr); }
+}

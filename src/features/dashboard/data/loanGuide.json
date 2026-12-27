@@ -1,0 +1,51 @@
+[
+  {
+    "title": "Apply for a loan",
+    "platform": "Web panel",
+    "start": 0,
+    "hindi": "Personal Loans में New Loan Application खोलें। नाम, मोबाइल या ID से सदस्य खोजें। राशि, उद्देश्य, अवधि, ब्याज, पहली किस्त और लोन अधिकारी जाँचकर Apply for loan दबाएँ।",
+    "narrated": true
+  },
+  {
+    "title": "Accept the application",
+    "platform": "Web panel",
+    "start": 20,
+    "hindi": "Loan Applications में Personal Loan Applications खोलें। सही सदस्य के सामने View चुनें। अधिकृत अधिकारी जाँच के बाद Accept दबाएँ। अब स्थिति Pending Disbursement होगी। खाता अभी नहीं बना है।",
+    "narrated": false
+  },
+  {
+    "title": "Agent sign-in",
+    "platform": "Agent app",
+    "start": 40,
+    "hindi": "DTD ऐप में Agent / Staff चुनें। अपनी कर्मचारी ID और पासवर्ड से Sign in करें। Applications में All statuses खोलें। Pending Disbursement चुनकर सही सदस्य की अर्जी खोलें।",
+    "narrated": true
+  },
+  {
+    "title": "Upload delivery proof",
+    "platform": "Agent app",
+    "start": 60,
+    "hindi": "सदस्य और राशि का मिलान करें। राशि देने के बाद Disbursement proof में Take or choose a photo चुनें। साफ़ फोटो जाँचकर Upload delivery proof दबाएँ। Uploaded की पुष्टि करें।",
+    "narrated": true
+  },
+  {
+    "title": "Approve & create account",
+    "platform": "Web panel",
+    "start": 80,
+    "hindi": "पैनल पर वही अर्जी दोबारा खोलें। Proof of loan delivery में फोटो जाँचें। सबूत सही होने पर अधिकृत अधिकारी Approve disbursement दबाएँ। नया खाता नंबर नोट करें और All Loan Accounts में मिलाएँ।",
+    "narrated": false
+  },
+  {
+    "title": "Enter an EMI",
+    "platform": "Web panel",
+    "start": 100,
+    "hindi": "EMI Collection में EMI Payment Entry खोलें। खाता नंबर से सही Active खाता चुनें। बकाया जाँचें। प्राप्त राशि और Payment mode भरें। नकद के अलावा हर भुगतान में Transaction reference ज़रूरी है।",
+    "narrated": true
+  },
+  {
+    "title": "Record & print",
+    "platform": "Web panel",
+    "start": 120,
+    "hindi": "Review payment में सदस्य, खाता, राशि और भुगतान का तरीका जाँचें। Record payment एक बार दबाएँ। Print receipt से रसीद दें। बाद में Collections में View / print से यही रसीद दोबारा मिलती है।",
+    "narrated": true
+  }
+]

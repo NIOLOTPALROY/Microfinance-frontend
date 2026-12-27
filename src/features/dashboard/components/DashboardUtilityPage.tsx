@@ -1,6 +1,7 @@
 import { Mail, Moon, Settings2, Sun, UserRound } from 'lucide-react'
 import type { AuthUser } from '../../auth/types'
 import type { DashboardTheme } from '../types'
+import LoanGuide from './LoanGuide'
 
 type Props = {
   view: 'Preferences' | 'Account settings' | 'Help & Support'
@@ -70,8 +71,9 @@ export default function DashboardUtilityPage({ view, user, theme, onThemeChange 
       <header className="dashboard-utility__heading">
         <span>SUPPORT</span>
         <h1>Help &amp; Support</h1>
-        <p>Contact the support team for access, account, or workspace assistance.</p>
+        <p>Watch the loan walkthrough or contact support for help with your account.</p>
       </header>
+      <LoanGuide />
       <section className="dashboard-utility__card">
         <div className="dashboard-utility__card-icon"><Mail size={19} /></div>
         <div className="dashboard-utility__card-copy">
