@@ -10,7 +10,7 @@ export type ReportFilters = {
   branchId: string
   employeeId: string
   loanType: LoanType | ''
-  groupBy: 'daily' | 'monthly' | ''
+  groupBy: 'daily' | 'monthly' | 'collector' | ''
   page: number
   limit: ReportPageSize
   sortBy: string

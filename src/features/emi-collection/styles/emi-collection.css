@@ -82,8 +82,7 @@
   text-align: left;
 }
 
-.emi-workspace__header > div > span,
-.emi-workspace__dialog header span {
+.emi-workspace__header > div > span {
   color: #c5f6ef;
   font-size: 10px;
   font-weight: 800;
@@ -385,24 +384,6 @@
 .emi-workspace__pagination button:disabled { color: #aab4c0; cursor: not-allowed; }
 .emi-workspace__table-footer a { display: inline-flex; align-items: center; gap: 5px; color: var(--emi-blue); font-weight: 750; text-decoration: none; }
 
-.emi-workspace__backdrop { position: fixed; z-index: 40; inset: 0; display: grid; place-items: center; padding: 18px; background: rgb(15 35 63 / 48%); }
-.emi-workspace__dialog { width: min(520px, 96vw); max-height: calc(100vh - 36px); overflow: auto; border-radius: 12px; background: #fff; box-shadow: 0 22px 60px rgb(15 35 63 / 24%); }
-.emi-workspace__dialog > header { display: flex; align-items: center; justify-content: space-between; padding: 15px 17px; border-bottom: 1px solid var(--emi-border); }
-.emi-workspace__dialog h2 { margin: 4px 0 0; font-size: 18px; }
-.emi-workspace__dialog header button { width: 32px; height: 32px; border: 1px solid var(--emi-border); border-radius: 7px; background: #fff; color: var(--emi-muted); font-size: 22px; cursor: pointer; }
-.emi-workspace__dialog header button:disabled { opacity: .5; cursor: not-allowed; }
-.emi-workspace__account-summary { display: grid; gap: 5px; padding: 15px 17px 9px; }
-.emi-workspace__account-summary strong { font-size: 14px; }
-.emi-workspace__account-summary span { color: var(--emi-muted); font-size: 11px; }
-.emi-workspace__account-summary b { margin-top: 5px; font-size: 13px; }
-.emi-workspace__allocation-note { margin: 0 17px 12px; color: #795b1e; font-size: 11px; line-height: 1.45; }
-.emi-workspace__dialog form { display: grid; gap: 11px; padding: 0 17px 16px; }
-.emi-workspace__dialog form label { display: grid; gap: 5px; color: #617187; font-size: 11px; font-weight: 700; }
-.emi-workspace__dialog form input,
-.emi-workspace__dialog form select { box-sizing: border-box; width: 100%; min-height: 38px; padding: 8px 9px; border: 1px solid #dce5ef; border-radius: 7px; background: #fff; color: var(--emi-ink); font: inherit; }
-.emi-workspace__dialog form footer { display: flex; justify-content: flex-end; gap: 8px; padding-top: 7px; }
-.emi-workspace__dialog-message { display: flex; align-items: center; gap: 8px; padding: 18px; color: var(--emi-muted); font-size: 12px; }
-.emi-workspace__dialog-message--error { color: #a43737; }
 .emi-workspace__spinner { animation: emi-spin 1s linear infinite; }
 @keyframes emi-spin { to { transform: rotate(360deg); } }
 
@@ -531,33 +512,6 @@
   border-color: #3a526f;
   background: #22364e;
   color: #dce8f8;
-}
-
-.micro-dashboard[data-theme="dark"] .emi-workspace__dialog {
-  background: #1b2b40;
-}
-
-.micro-dashboard[data-theme="dark"] .emi-workspace__dialog > header {
-  border-color: #344b67;
-  background: linear-gradient(112deg, #102d58, #164b78 58%, #12645c);
-}
-
-.micro-dashboard[data-theme="dark"] .emi-workspace__dialog header button,
-.micro-dashboard[data-theme="dark"] .emi-workspace__dialog form input,
-.micro-dashboard[data-theme="dark"] .emi-workspace__dialog form select {
-  border-color: #3a526f;
-  background: #22364e;
-  color: #dce8f8;
-}
-
-.micro-dashboard[data-theme="dark"] .emi-workspace__dialog form label,
-.micro-dashboard[data-theme="dark"] .emi-workspace__account-summary strong,
-.micro-dashboard[data-theme="dark"] .emi-workspace__account-summary b {
-  color: #dce8f8;
-}
-
-.micro-dashboard[data-theme="dark"] .emi-workspace__allocation-note {
-  color: #e3c782;
 }
 
 .emi-payment-entry {
@@ -1703,23 +1657,6 @@
 
 .emi-workspace__status {
   font-size: 11px;
-}
-
-.emi-workspace__account-summary strong {
-  font-size: 16px;
-}
-
-.emi-workspace__account-summary span,
-.emi-workspace__account-summary b,
-.emi-workspace__allocation-note,
-.emi-workspace__dialog form label,
-.emi-workspace__dialog-message {
-  font-size: 12px;
-}
-
-.emi-workspace__dialog form input,
-.emi-workspace__dialog form select {
-  font-size: 13px;
 }
 
 .emi-payment-entry__section-heading > div > span,

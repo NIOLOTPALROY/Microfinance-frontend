@@ -218,7 +218,8 @@ const hrWorkflowService = {
     return request(async () => (await apiClient.get<ListResponse<SalarySlip>>('/hr/salary-slips', { params: { month } })).data.data)
   },
   async generateSalarySlips(month: string) {
-    return request(async () => (await apiClient.post<ListResponse<SalarySlip>>('/hr/salary-slips/generate', { month })).data.data)
+    type PayrollResult = ListResponse<SalarySlip> & { generated_count?: number }
+    return request(async () => (await apiClient.post<PayrollResult>('/hr/salary-slips/generate', { month })).data)
   },
   async updateSalarySlip(id: string, input: { payment_status: 'approved' | 'paid'; paid_days?: number; payment_date?: string | null }) {
     return request(async () => (await apiClient.patch<ItemResponse<SalarySlip>>(`/hr/salary-slips/${encodeURIComponent(id)}`, input)).data.salary_slip)

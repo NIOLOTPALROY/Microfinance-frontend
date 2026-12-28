@@ -223,6 +223,7 @@
   box-shadow: none !important;
 }
 
+.reports-today-button,
 .reports-reset-button {
   display: inline-flex;
   min-height: 40px;
@@ -238,6 +239,22 @@
   font: inherit;
   font-size: 12px;
   font-weight: 650;
+}
+
+.reports-today-button {
+  padding-inline: 15px;
+  border-color: transparent;
+  background: linear-gradient(105deg, #185eb6, #087f7a);
+  color: #fff;
+}
+
+.reports-today-button:hover {
+  filter: brightness(1.08);
+}
+
+.reports-today-button[aria-pressed="true"] {
+  background: #08756e;
+  box-shadow: 0 0 0 3px rgb(15 152 142 / 18%);
 }
 
 .reports-summary-cards {

@@ -75,19 +75,19 @@ function createInitialAllocations(account: LoanAccount): InstallmentPaymentAlloc
 
 export default function EmiPaymentEntry() {
   const location = useLocation()
-  const navigationState = location.state as { loanAccount?: LoanAccountSummary } | null
-  const initialAccount = navigationState?.loanAccount ?? null
+  const navigationState = location.state as { loanAccount?: Pick<LoanAccountSummary, 'accountNo'> } | null
+  const initialAccountNo = navigationState?.loanAccount?.accountNo ?? null
   const [accounts, setAccounts] = useState<LoanAccountSummary[]>([])
   const [accountTotal, setAccountTotal] = useState(0)
-  const [accountsLoading, setAccountsLoading] = useState(!initialAccount)
+  const [accountsLoading, setAccountsLoading] = useState(!initialAccountNo)
   const [accountsError, setAccountsError] = useState('')
   const [listReloadKey, setListReloadKey] = useState(0)
   const [query, setQuery] = useState('')
   const [debouncedQuery, setDebouncedQuery] = useState('')
   const [accountPage, setAccountPage] = useState(1)
-  const [selectedAccountNo, setSelectedAccountNo] = useState(initialAccount?.accountNo ?? null)
+  const [selectedAccountNo, setSelectedAccountNo] = useState(initialAccountNo)
   const [account, setAccount] = useState<LoanAccount | null>(null)
-  const [accountLoading, setAccountLoading] = useState(Boolean(initialAccount))
+  const [accountLoading, setAccountLoading] = useState(Boolean(initialAccountNo))
   const [accountLoadError, setAccountLoadError] = useState('')
   const [accountReloadKey, setAccountReloadKey] = useState(0)
   const [amount, setAmount] = useState('')
@@ -160,6 +160,7 @@ export default function EmiPaymentEntry() {
     const controller = new AbortController()
     void personalLoanAccountService.get(selectedAccountNo, controller.signal)
       .then(result => {
+        if (controller.signal.aborted) return
         setAccount(result)
         setAccountLoadError('')
       })
@@ -174,14 +175,17 @@ export default function EmiPaymentEntry() {
     return () => controller.abort()
   }, [accountReloadKey, selectedAccountNo])
 
+  // Direct navigation from a collection or ledger skips the active-loan list.
+  const photoAccounts = useMemo(() => account && !accounts.length ? [account] : accounts, [account, accounts])
+
   useEffect(() => {
-    if (!accounts.length) {
+    if (!photoAccounts.length) {
       const clearPhotos = window.setTimeout(() => setAccountPhotos({}), 0)
       return () => window.clearTimeout(clearPhotos)
     }
     const controller = new AbortController()
     void (async () => {
-      const entries = await Promise.all(accounts.map(async accountSummary => {
+      const entries = await Promise.all(photoAccounts.map(async accountSummary => {
         try {
           const member = await memberService.getMember(accountSummary.memberRecordId, controller.signal)
           if (!member.photographReference) return [accountSummary.accountNo, ''] as const
@@ -196,7 +200,7 @@ export default function EmiPaymentEntry() {
       }
     })()
     return () => controller.abort()
-  }, [accounts])
+  }, [photoAccounts])
 
   const installmentPaymentRows = useMemo(() => {
     if (!account) return []

@@ -298,6 +298,7 @@ export default function EmployeeManagementPage({ activePage, onNavigate, permiss
     return renderPage(<HrWorkflowPage
       key={activePage}
       activePage={activePage}
+      onOpenSalaries={() => navigateSection('Salary Management')}
       employees={employees}
       branches={branches}
       branchError={branchError}
