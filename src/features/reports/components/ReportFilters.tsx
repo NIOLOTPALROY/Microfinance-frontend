@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { RotateCcw, Search } from 'lucide-react'
+import { CalendarDays, RotateCcw, Search } from 'lucide-react'
 import type { ReportFilterConfig, ReportFilterOptions, ReportFilters } from '../types/report'
 import './report-components.css'
 
@@ -7,10 +7,15 @@ type Props = {
   filters: ReportFilters
   config: ReportFilterConfig
   options?: ReportFilterOptions
+  showToday?: boolean
   onChange: (changes: Partial<ReportFilters>) => void
 }
 
-export default function ReportFiltersBar({ filters, config, options = {}, onChange }: Props) {
+function indiaToday() {
+  return new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Kolkata' })
+}
+
+export default function ReportFiltersBar({ filters, config, options = {}, showToday = false, onChange }: Props) {
   const [searchState, setSearchState] = useState(() => ({
     source: filters.search,
     value: filters.search,
@@ -40,15 +45,30 @@ export default function ReportFiltersBar({ filters, config, options = {}, onChan
     }, 350)
   }
 
+  function changeDate(field: 'from' | 'to', value: string) {
+    const exitCollectorView = filters.groupBy === 'collector' ? { groupBy: '' as const, sortBy: '' } : {}
+    onChange({ [field]: value, page: 1, ...exitCollectorView })
+  }
+
+  function resetFilters(today = '') {
+    if (searchTimer.current !== null) window.clearTimeout(searchTimer.current)
+    searchTimer.current = null
+    setSearchState({ source: filters.search, value: '' })
+    onChange({
+      from: today, to: today, branchId: '', employeeId: '', loanType: '', search: '',
+      groupBy: today ? 'collector' : '', page: 1, sortBy: '', sortOrder: 'desc',
+    })
+  }
+
   return (
     <section className="reports-filters" aria-label="Report filters">
       {isVisible('from') && <label>
         <span>From date</span>
-        <input type="date" value={filters.from} onChange={event => onChange({ from: event.target.value, page: 1 })} />
+        <input type="date" value={filters.from} onChange={event => changeDate('from', event.target.value)} />
       </label>}
       {isVisible('to') && <label>
         <span>To date</span>
-        <input type="date" value={filters.to} onChange={event => onChange({ to: event.target.value, page: 1 })} />
+        <input type="date" value={filters.to} onChange={event => changeDate('to', event.target.value)} />
       </label>}
       {isVisible('branchId') && <label>
         <span>Branch</span>
@@ -83,23 +103,14 @@ export default function ReportFiltersBar({ filters, config, options = {}, onChan
         <span>Search report rows</span>
         <span className="reports-search-input"><Search size={15} aria-hidden="true" /><input type="search" value={searchState.value} placeholder="Search..." onChange={event => updateSearch(event.target.value)} /></span>
       </label>
-      <button className="reports-reset-button" type="button" onClick={() => {
-        if (searchTimer.current !== null) window.clearTimeout(searchTimer.current)
-        searchTimer.current = null
-        setSearchState({ source: filters.search, value: '' })
-        onChange({
-          from: '',
-          to: '',
-          branchId: '',
-          employeeId: '',
-          loanType: '',
-          groupBy: '',
-          page: 1,
-          sortBy: '',
-          sortOrder: 'desc',
-          search: '',
-        })
-      }}>
+      {showToday && (
+        <button className="reports-today-button" type="button"
+          aria-pressed={filters.groupBy === 'collector' && filters.from === indiaToday() && filters.to === filters.from}
+          onClick={() => resetFilters(indiaToday())}>
+          <CalendarDays size={15} aria-hidden="true" /> Today
+        </button>
+      )}
+      <button className="reports-reset-button" type="button" onClick={() => resetFilters()}>
         <RotateCcw size={14} /> Reset
       </button>
     </section>

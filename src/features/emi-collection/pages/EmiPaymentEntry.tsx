@@ -13,7 +13,9 @@ import type {
 } from '../../loans/personal/services/personalLoanAccountService'
 import personalLoanAccountService from '../../loans/personal/services/personalLoanAccountService'
 import { formatLoanCurrency } from '../../loans/personal/utils/loanFormatting'
-import { notifyError } from '../../../services/notifications'
+import { useQuery } from '@tanstack/react-query'
+import useAuth from '../../auth/hooks/useAuth'
+import { notifyError, notifySuccess } from '../../../services/notifications'
 import memberService from '../../members/services/memberService'
 
 const paymentMethods: RepaymentInput['paymentMethod'][] = ['Cash', 'UPI', 'Bank transfer', 'Cheque']
@@ -73,21 +75,65 @@ function createInitialAllocations(account: LoanAccount): InstallmentPaymentAlloc
   return allocations
 }
 
+function CollectorAssignment({ account, onSaved }: {
+  account: LoanAccount
+  onSaved: (id: string | null) => void
+}) {
+  const [choice, setChoice] = useState(account.collectorId ?? '')
+  const [saving, setSaving] = useState(false)
+  const { data, isError, refetch } = useQuery({
+    queryKey: ['emi-collectors'],
+    queryFn: ({ signal }) => personalLoanAccountService.listCollectors(signal),
+    retry: false,
+  })
+  async function save() {
+    setSaving(true)
+    try {
+      await personalLoanAccountService.assignCollector(account.accountNo, choice || null)
+      onSaved(choice || null)
+      notifySuccess(choice ? 'Mobile collector assigned.' : 'Mobile collector removed.')
+    } catch (error) {
+      notifyError(error instanceof Error ? error.message : 'Could not save the collector.')
+      void refetch()
+    } finally {
+      setSaving(false)
+    }
+  }
+  return (
+    <div className="emi-payment-entry__collector">
+      <label htmlFor="emi-collector">Mobile collector</label>
+      {isError ? <button type="button" className="emi-payment-entry__back-button" onClick={() => void refetch()}>Retry loading collectors</button> : <>
+        <select id="emi-collector" value={choice} disabled={!data || saving} onChange={event => setChoice(event.target.value)}>
+          <option value="">{data ? 'No additional collector' : 'Loading…'}</option>
+          {data && choice && !data.some(agent => agent.id === choice) && <option value={choice} disabled>Collector unavailable</option>}
+          {data?.map(agent => <option key={agent.id} value={agent.id}>{agent.name} · {agent.employeeNumber}</option>)}
+        </select>
+        {choice !== (account.collectorId ?? '') && (
+          <button type="button" className="emi-payment-entry__back-button" disabled={saving} onClick={save}>
+            {saving ? 'Saving…' : 'Save'}
+          </button>
+        )}
+      </>}
+    </div>
+  )
+}
+
 export default function EmiPaymentEntry() {
+  const { hasRole } = useAuth()
   const location = useLocation()
-  const navigationState = location.state as { loanAccount?: LoanAccountSummary } | null
-  const initialAccount = navigationState?.loanAccount ?? null
+  const navigationState = location.state as { loanAccount?: Pick<LoanAccountSummary, 'accountNo'> } | null
+  const initialAccountNo = navigationState?.loanAccount?.accountNo ?? null
   const [accounts, setAccounts] = useState<LoanAccountSummary[]>([])
   const [accountTotal, setAccountTotal] = useState(0)
-  const [accountsLoading, setAccountsLoading] = useState(!initialAccount)
+  const [accountsLoading, setAccountsLoading] = useState(!initialAccountNo)
   const [accountsError, setAccountsError] = useState('')
   const [listReloadKey, setListReloadKey] = useState(0)
   const [query, setQuery] = useState('')
   const [debouncedQuery, setDebouncedQuery] = useState('')
   const [accountPage, setAccountPage] = useState(1)
-  const [selectedAccountNo, setSelectedAccountNo] = useState(initialAccount?.accountNo ?? null)
+  const [selectedAccountNo, setSelectedAccountNo] = useState(initialAccountNo)
   const [account, setAccount] = useState<LoanAccount | null>(null)
-  const [accountLoading, setAccountLoading] = useState(Boolean(initialAccount))
+  const [accountLoading, setAccountLoading] = useState(Boolean(initialAccountNo))
   const [accountLoadError, setAccountLoadError] = useState('')
   const [accountReloadKey, setAccountReloadKey] = useState(0)
   const [amount, setAmount] = useState('')
@@ -160,6 +206,7 @@ export default function EmiPaymentEntry() {
     const controller = new AbortController()
     void personalLoanAccountService.get(selectedAccountNo, controller.signal)
       .then(result => {
+        if (controller.signal.aborted) return
         setAccount(result)
         setAccountLoadError('')
       })
@@ -174,14 +221,17 @@ export default function EmiPaymentEntry() {
     return () => controller.abort()
   }, [accountReloadKey, selectedAccountNo])
 
+  // Direct navigation from a collection or ledger skips the active-loan list.
+  const photoAccounts = useMemo(() => account && !accounts.length ? [account] : accounts, [account, accounts])
+
   useEffect(() => {
-    if (!accounts.length) {
+    if (!photoAccounts.length) {
       const clearPhotos = window.setTimeout(() => setAccountPhotos({}), 0)
       return () => window.clearTimeout(clearPhotos)
     }
     const controller = new AbortController()
     void (async () => {
-      const entries = await Promise.all(accounts.map(async accountSummary => {
+      const entries = await Promise.all(photoAccounts.map(async accountSummary => {
         try {
           const member = await memberService.getMember(accountSummary.memberRecordId, controller.signal)
           if (!member.photographReference) return [accountSummary.accountNo, ''] as const
@@ -196,7 +246,7 @@ export default function EmiPaymentEntry() {
       }
     })()
     return () => controller.abort()
-  }, [accounts])
+  }, [photoAccounts])
 
   const installmentPaymentRows = useMemo(() => {
     if (!account) return []
@@ -469,7 +519,13 @@ export default function EmiPaymentEntry() {
                   <div><dt><FileText size={15} />Loan account</dt><dd>{account.accountNo}</dd></div>
                   <div><dt><Phone size={15} />Mobile</dt><dd>{account.mobileNumber || '—'}</dd></div>
                   <div><dt><Building2 size={15} />Branch</dt><dd>{account.branch || '—'}</dd></div>
+                  <div><dt>Loan officer</dt><dd>{account.officerName ?? 'No assigned employee'}</dd></div>
                 </dl>
+                {hasRole('admin') && account.status === 'Active' && (
+                  <CollectorAssignment key={account.accountNo} account={account} onSaved={collectorId =>
+                    setAccount(current => current?.accountNo === account.accountNo ? { ...current, collectorId } : current)
+                  } />
+                )}
                 <div className="emi-payment-entry__balance">
                   Outstanding balance
                   <strong>{formatLoanCurrency(account.due)}</strong>

@@ -39,6 +39,7 @@ type Props = {
   employees: EmployeeDirectoryRecord[]
   branches: MemberBranch[]
   branchError: string
+  onOpenSalaries: () => void
   onViewProfile: (employee: EmployeeDirectoryRecord) => void
 }
 
@@ -185,7 +186,7 @@ function parseComponent(name: string, amount: string): SalaryComponent[] {
   return name.trim() && Number(amount) > 0 ? [{ name: name.trim(), amount: Number(amount) }] : []
 }
 
-export default function HrWorkflowPage({ activePage, employees, branches: branchRecords, branchError, onViewProfile }: Props) {
+export default function HrWorkflowPage({ activePage, employees, branches: branchRecords, branchError, onViewProfile, onOpenSalaries }: Props) {
   const { hasPermission, hasRole } = useAuth()
   const canViewSalary = hasRole('admin') || hasPermission(salaryViewPermission)
   const canViewSalarySlips = hasRole('admin') || hasPermission('hr.salary_slips.read')
@@ -216,6 +217,7 @@ export default function HrWorkflowPage({ activePage, employees, branches: branch
   const [leaveRequests, setLeaveRequests] = useState<LeaveRequestRecord[]>([])
   const [salaryRecords, setSalaryRecords] = useState<SalaryRecord[]>([])
   const [salarySlips, setSalarySlips] = useState<SalarySlip[]>([])
+  const [generation, setGeneration] = useState<{ status: 'pending' | 'done' | 'error'; message: string } | null>(null)
   const [report, setReport] = useState<HrReport | null>(null)
   const [formOpen, setFormOpen] = useState(false)
   const [salaryEditId, setSalaryEditId] = useState('')
@@ -283,7 +285,10 @@ export default function HrWorkflowPage({ activePage, employees, branches: branch
             if (canViewSalary) setSalaryRecords(await hrWorkflowService.listSalaryRecords())
             break
           case 'Salary Slips':
-            if (canViewSalarySlips) setSalarySlips(await hrWorkflowService.listSalarySlips(month))
+            if (canViewSalarySlips) {
+              const slips = month ? await hrWorkflowService.listSalarySlips(month) : []
+              if (active) setSalarySlips(slips)
+            }
             break
           case 'HR Reports':
             setReport(await hrWorkflowService.getReport(month))
@@ -315,6 +320,32 @@ export default function HrWorkflowPage({ activePage, employees, branches: branch
       const message = requestError instanceof Error ? requestError.message : 'The HR request could not be completed.'
       setLoadError({ key: loadKey, message })
       notifyError(message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function generateSlips() {
+    if (saving || !month) return
+    setSaving(true)
+    setGeneration({ status: 'pending', message: `Generating slips for ${period}…` })
+    try {
+      const { data, generated_count: count } = await hrWorkflowService.generateSalarySlips(month)
+      setSalarySlips(data)
+      let message = `Payroll register updated for ${period}.`
+      if (!data.length) {
+        message = `No active employee has a salary record effective by the end of ${period}.`
+      } else if (count === 0) {
+        message = `All eligible employees already have slips for ${period}. Existing slips are unchanged.`
+      } else if (count !== undefined) {
+        message = `Generated ${count} new salary ${count === 1 ? 'slip' : 'slips'} for ${period}. Select Preview to review or print.`
+      }
+      setGeneration({ status: 'done', message })
+    } catch (requestError) {
+      setGeneration({
+        status: 'error',
+        message: requestError instanceof Error ? requestError.message : 'Could not generate salary slips. Please try again.',
+      })
     } finally {
       setSaving(false)
     }
@@ -590,10 +621,48 @@ export default function HrWorkflowPage({ activePage, employees, branches: branch
               { label: 'Paid', value: salarySlips.filter(row => row.payment_status === 'paid').length, hint: 'Payment complete', icon: <Check size={17} /> },
               { label: 'Net total', value: formatCurrency(salarySlips.reduce((sum, row) => sum + row.net_salary, 0)), hint: 'Across this payroll', icon: <Wallet size={17} /> },
             ]} />
-            <section className="hr-card hr-workflow-card"><header className="hr-workflow-card-header"><div><h2>Payroll register</h2><span>Generate slips from the salary records for this month.</span></div><div className="hr-workflow-tools"><label className="hr-month"><span>Month</span><input type="month" value={month} onChange={e => setMonth(e.target.value)} /></label>{canGenerateSalarySlips && <button className="hr-primary-button" type="button" disabled={saving} onClick={() => void perform(async () => { setSalarySlips(await hrWorkflowService.generateSalarySlips(month)) }, 'Payroll generated.')}>Generate slips</button>}</div></header>
+            <section className="hr-card hr-workflow-card">
+              <header className="hr-workflow-card-header">
+                <div>
+                  <h2>Payroll register</h2>
+                  <span>Slips use each active employee’s latest salary effective by month end.</span>
+                </div>
+                <div className="hr-workflow-tools">
+                  <label className="hr-month">
+                    <span>Month</span>
+                    <input type="month" value={month} disabled={saving} onChange={event => {
+                      setGeneration(null)
+                      setMonth(event.target.value)
+                    }} />
+                  </label>
+                  {canGenerateSalarySlips && (
+                    <button className="hr-primary-button" type="button" disabled={saving || !month} onClick={generateSlips}>
+                      {generation?.status === 'pending' ? 'Generating…' : 'Generate slips'}
+                    </button>
+                  )}
+                </div>
+              </header>
+              {generation && (
+                <div className={generation.status === 'error' ? 'hr-form-error' : 'hr-data-notice'}
+                  role={generation.status === 'error' ? 'alert' : 'status'}>
+                  {generation.message}
+                </div>
+              )}
               <div className="hr-table-scroll"><table className="hr-employee-table hr-workflow-table"><thead><tr><th>Employee</th><th>Branch</th><th>Gross</th><th>Net</th><th>Paid days</th><th>Status</th><th>Payment date</th><th>Actions</th></tr></thead><tbody>
                 {filteredSlips.map(row => <tr key={row.id}><td data-label="Employee"><strong>{row.employee_name}</strong><small className="hr-table-subline">{row.employee_number}</small></td><td data-label="Branch">{row.branch_name ?? '—'}</td><td data-label="Gross">{formatCurrency(row.gross_salary)}</td><td data-label="Net">{formatCurrency(row.net_salary)}</td><td data-label="Paid days">{row.paid_days}</td><td data-label="Status"><StatusBadge>{label(row.payment_status)}</StatusBadge></td><td data-label="Payment date">{formatDate(row.payment_date)}</td><td data-label="Actions" className="hr-workflow-actions">{canUpdateSalarySlips && row.payment_status === 'draft' && <button className="hr-row-action hr-row-action--approve" disabled={saving} type="button" onClick={() => void perform(async () => { await hrWorkflowService.updateSalarySlip(row.id, { payment_status: 'approved' }); await reloadList() }, 'Salary slip approved.')}><Check size={14} /> Approve</button>}{canUpdateSalarySlips && row.payment_status === 'approved' && <button className="hr-row-action hr-row-action--approve" disabled={saving} type="button" onClick={() => void perform(async () => { await hrWorkflowService.updateSalarySlip(row.id, { payment_status: 'paid' }); await reloadList() }, 'Salary slip marked paid.')}><Check size={14} /> Mark paid</button>}<button className="hr-row-action" type="button" onClick={() => setPreviewSlip(row)}><FileText size={14} /> Preview</button></td></tr>)}
-              </tbody></table>{!filteredSlips.length && <Empty>No salary slips for this month</Empty>}</div>
+              </tbody></table></div>
+              {!filteredSlips.length && !saving && (
+                <div className="hr-empty-state">
+                  <FileText size={24} />
+                  <strong>{month ? `No salary slips for ${period}` : 'Select a payroll month'}</strong>
+                  {month && canGenerateSalarySlips && <>
+                    <span>{canViewSalary
+                      ? 'Check the employee’s status and salary effective date in HR, then generate slips.'
+                      : 'Ask HR to check the employee’s status and salary effective date.'}</span>
+                    {canViewSalary && <button type="button" className="hr-secondary-button" onClick={onOpenSalaries}>Open Salary Management</button>}
+                  </>}
+                </div>
+              )}
             </section>
           </>}
         </>}

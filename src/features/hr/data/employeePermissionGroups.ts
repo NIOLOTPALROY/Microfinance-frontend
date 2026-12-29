@@ -45,6 +45,13 @@ export const employeePermissionGroups = [
     ],
   },
   {
+    label: 'Mobile payments',
+    permissions: [
+      { value: 'mobile_payments.submit', label: 'Submit Android EMI payments for review (requires View personal loans)' },
+      { value: 'mobile_payments.review', label: 'Accept or reject mobile payments in the panel' },
+    ],
+  },
+  {
     label: 'Group loans',
     permissions: [
       { value: 'group_loans.read', label: 'View groups, applications, and accounts' },

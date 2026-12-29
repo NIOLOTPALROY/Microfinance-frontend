@@ -30,7 +30,7 @@ function readFiltersFromUrl(): ReportFilters {
     branchId: params.get('branchId') ?? '',
     employeeId: params.get('employeeId') ?? '',
     loanType: rawLoanType === 'Personal' || rawLoanType === 'Group' ? rawLoanType : '',
-    groupBy: rawGroupBy === 'daily' || rawGroupBy === 'monthly' ? rawGroupBy : '',
+    groupBy: rawGroupBy === 'daily' || rawGroupBy === 'monthly' || rawGroupBy === 'collector' ? rawGroupBy : '',
     page: Number.isInteger(page) && page > 0 ? page : 1,
     limit,
     sortBy: params.get('sortBy') ?? '',

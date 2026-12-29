@@ -15,6 +15,7 @@ type SaveStatus = Extract<LoanApplicationStatus, 'Draft' | 'Pending Verification
 export type LoanOfficer = {
   id: string
   name: string
+  employeeNumber?: string
 }
 
 export type ApplicationListFilters = {

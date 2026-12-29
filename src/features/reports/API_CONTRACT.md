@@ -13,7 +13,7 @@ All parameters are optional unless the report requires them. The backend should 
 | `branchId` | string | Branch identifier |
 | `employeeId` | string | Assigned employee or collector identifier |
 | `loanType` | `Personal` \| `Group` | Loan portfolio filter |
-| `groupBy` | `daily` \| `monthly` | Optional aggregation for the loan disbursement report |
+| `groupBy` | `daily` \| `monthly` \| `collector` | Daily or monthly disbursements, or collections by collector |
 | `page` | positive integer | One-based page; defaults to `1` |
 | `limit` | `10` \| `25` \| `50` | Page size; defaults to `10` |
 | `sortBy` | string | Sortable response field |
@@ -175,6 +175,8 @@ Relevant filters: `from`, `to`, `branchId`, `employeeId`, `loanType`, `page`, `l
 ### Collection Efficiency
 
 `GET /api/reports/collection/efficiency`
+
+The **Today** button sets `groupBy=collector` and uses the same date for `from` and `to` in Asia/Kolkata. This view groups personal and group loan receipts by the user who recorded each payment, including payments with no instalment due that day. It returns `amountCollected`, `paymentCount` and `collectorCount` in the summary. Each row contains `id` (collector ID), `collectorName`, `branchName`, `paymentCount` and `amountCollected`. Reset restores the standard efficiency report.
 
 Relevant filters: `from`, `to`, `branchId`, `employeeId`, `page`, `limit`, `sortBy`, `sortOrder`, `search`.
 

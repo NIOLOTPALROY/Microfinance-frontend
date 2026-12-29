@@ -1,6 +1,6 @@
 import { createElement } from 'react'
 import type { ReportColumn } from '../types/report'
-import formatCurrency from '../utils/formatCurrency'
+import formatCurrency, { formatCollectionAmount } from '../utils/formatCurrency'
 import formatDate from '../utils/formatDate'
 
 type GenericReportRow = Record<string, unknown>
@@ -176,6 +176,16 @@ export const reportTableColumns = {
     column('netProfit', 'Profit / loss'),
   ],
 } satisfies Record<string, ReportColumn<GenericReportRow>[]>
+
+export const collectorColumns: ReportColumn<GenericReportRow>[] = [
+  column('collectorName', 'Collector'),
+  column('branchName', 'Branch'),
+  column('paymentCount', 'Payments'),
+  {
+    ...column('amountCollected', 'Amount collected'),
+    getValue: row => formatCollectionAmount(Number(row.amountCollected)),
+  },
+]
 
 export const monthlyDisbursementColumns: ReportColumn<GenericReportRow>[] = [
   column('month', 'Month'),

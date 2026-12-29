@@ -54,6 +54,7 @@ const FinancialOverview = lazy(() => import('../components/FinancialOverview'))
 const ReportsRoutes = lazy(() => import('../../reports/routes'))
 const CompanyManagementRoutes = lazy(() => import('../../company-management/routes'))
 const ExpensesRoutes = lazy(() => import('../../expenses/routes'))
+const MobilePaymentsPage = lazy(() => import('../../emi-collection/pages/MobilePaymentsPage'))
 const EmiCollectionRoutes = lazy(() => import('../../emi-collection/routes'))
 
 type DashboardPageProps = {
@@ -395,6 +396,7 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
       employeeManagementItems.has(label) ||
       templateEngineItems.has(label) ||
       branchManagementItems.has(label) ||
+      label === 'Mobile Payments' ||
       label === 'Preferences' ||
       label === 'Account settings' ||
       label === 'Help & Support'
@@ -570,6 +572,12 @@ function DashboardPage({ currentUser, lastLoginAt, onSignOut }: DashboardPagePro
           <div className="micro-content micro-content--expenses" id="expenses-management">
             <Suspense fallback={<div className="company-loading" role="status">Loading expenses management…</div>}>
               <ExpensesRoutes />
+            </Suspense>
+          </div>
+        ) : activeItem === 'Mobile Payments' ? (
+          <div className="micro-content micro-content--emi">
+            <Suspense fallback={<div role="status">Loading mobile payments…</div>}>
+              <MobilePaymentsPage userId={currentUser.id} />
             </Suspense>
           </div>
         ) : employeeManagementItems.has(activeItem) ? (

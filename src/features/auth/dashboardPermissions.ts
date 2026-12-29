@@ -41,6 +41,7 @@ const dashboardItemPermissions: Record<string, PermissionRequirement> = {
   },
   'Personal Loan Applications': { all: ['personal_loans.read'] },
   'Group Loan Applications': { all: ['group_loans.read'] },
+  'Mobile Payments': ['mobile_payments.review'],
   'EMI Collection': ['collections.read', 'collections.record'],
   'Collection Dashboard': ['collections.read'],
   'EMI Payment Entry': { all: ['collections.record', 'personal_loans.read'] },

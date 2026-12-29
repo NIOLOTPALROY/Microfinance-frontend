@@ -1,16 +1,17 @@
 import { printSheet } from '@/printing/printSheet'
 import { useCallback, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, BadgeCheck, Banknote, ClipboardList, Percent, Wallet } from 'lucide-react'
+import { ArrowLeft, BadgeCheck, Banknote, ClipboardList, Percent, Users, Wallet } from 'lucide-react'
 import { ErrorState, ExportButtons, LoadingSkeleton, ReportFilters, ReportTable, SummaryCards } from '../components'
 import type { ReportSummaryCard } from '../components/SummaryCards'
 import { allReports } from '../constants/reportList'
-import { monthlyDisbursementColumns, reportTableColumns } from '../constants/tableColumns'
+import { collectorColumns, monthlyDisbursementColumns, reportTableColumns } from '../constants/tableColumns'
 import { useReportData, useReportFilterOptions, useReportFilters } from '../hooks'
 import { getReportData } from '../services'
 import type { ReportColumn, ReportRow } from '../types'
 import { exportToExcel, exportToPdf } from '../utils'
-import { formatCurrency } from '../utils'
+import { formatCurrency, formatDate } from '../utils'
+import { formatCollectionAmount } from '../utils/formatCurrency'
 import '../styles/reports.css'
 
 type Props = {
@@ -19,6 +20,14 @@ type Props = {
 
 function summaryLabel(key: string) {
   return key.replace(/([A-Z])/g, ' $1').replace(/^./, letter => letter.toUpperCase())
+}
+
+function collectorCards(summary: Record<string, string | number>): ReportSummaryCard[] {
+  return [
+    { label: 'Total collected', value: formatCollectionAmount(Number(summary.amountCollected)), icon: Wallet, tone: 'green' },
+    { label: 'Payments', value: summary.paymentCount, icon: ClipboardList },
+    { label: 'Collectors', value: summary.collectorCount, icon: Users },
+  ]
 }
 
 function summaryCards(summary: Record<string, string | number>, reportId: string): ReportSummaryCard[] {
@@ -71,9 +80,13 @@ export default function ReportDetailPage({ reportId }: Props) {
 
   const reportDefinition = report
   const categoryPath = reportDefinition.path.slice(0, reportDefinition.path.lastIndexOf('/'))
-  const columns = (reportId === 'loan-disbursement' && filters.groupBy === 'monthly'
-    ? monthlyDisbursementColumns
-    : reportTableColumns[reportId as keyof typeof reportTableColumns] ?? []) as ReportColumn<ReportRow>[]
+  const isEfficiency = reportId === 'collection-efficiency'
+  const byCollector = isEfficiency && filters.groupBy === 'collector'
+  const title = byCollector ? `Collections by agent · ${formatDate(filters.from)} (IST)` : reportDefinition.name
+  const filename = byCollector ? `collections-by-agent-${filters.from}` : reportDefinition.id
+  let columns = (reportTableColumns[reportId as keyof typeof reportTableColumns] ?? []) as ReportColumn<ReportRow>[]
+  if (byCollector) columns = collectorColumns
+  if (reportId === 'loan-disbursement' && filters.groupBy === 'monthly') columns = monthlyDisbursementColumns
   const rows = result.response?.data ?? []
 
   async function fetchAllFilteredRows() {
@@ -93,7 +106,7 @@ export default function ReportDetailPage({ reportId }: Props) {
     setIsExporting(true)
     try {
       const allRows = await fetchAllFilteredRows()
-      exportToExcel(reportDefinition.id, columns, allRows)
+      exportToExcel(filename, columns, allRows)
     } catch (error) {
       setExportError(error instanceof Error ? error.message : 'Unable to export report data.')
     } finally {
@@ -106,7 +119,7 @@ export default function ReportDetailPage({ reportId }: Props) {
     setIsExporting(true)
     try {
       const allRows = await fetchAllFilteredRows()
-      await exportToPdf(reportDefinition.name, columns, allRows, reportDefinition.id)
+      await exportToPdf(title, columns, allRows, filename)
     } catch (error) {
       setExportError(error instanceof Error ? error.message : 'Unable to export report data.')
     } finally {
@@ -123,11 +136,11 @@ export default function ReportDetailPage({ reportId }: Props) {
       <header className="reports-page-header reports-page-header--detail">
         <div className="reports-breadcrumb"><span>Reports</span><i>/</i><Link to={categoryPath}>{reportDefinition.categoryTitle}</Link><i>/</i><strong aria-current="page">{reportDefinition.name}</strong></div>
         <p>REPORTS · {reportDefinition.categoryTitle.toUpperCase()}</p>
-        <h1>{reportDefinition.name}</h1>
-        <span>{reportDefinition.description}</span>
+        <h1>{title}</h1>
+        <span>{byCollector ? 'Personal and group loan payments received on this date, grouped by the person who recorded each payment.' : reportDefinition.description}</span>
       </header>
       <div className="reports-demo-notice" role="note">Report data is loaded from persisted server records. Metrics without a recorded source are shown as “Not recorded”.</div>
-      <ReportFilters filters={filters} config={reportDefinition.filters} options={filterOptions.options ?? undefined} onChange={updateFilters} />
+      <ReportFilters showToday={isEfficiency} filters={filters} config={reportDefinition.filters} options={filterOptions.options ?? undefined} onChange={updateFilters} />
       {filterOptions.error && <div className="reports-inline-error" role="alert">
         {filterOptions.error.message} <button type="button" onClick={filterOptions.retry}>Retry loading filters</button>
       </div>}
@@ -139,8 +152,8 @@ export default function ReportDetailPage({ reportId }: Props) {
           onExportExcel={handleExcelExport}
           onExportPdf={handlePdfExport}
           onPrint={() => void printSheet({
-            title: reportDefinition.name,
-            reference: reportDefinition.id,
+            title,
+            reference: filename,
             content: '.reports-page',
           })}
         />
@@ -148,7 +161,7 @@ export default function ReportDetailPage({ reportId }: Props) {
       {result.status === 'loading' && <LoadingSkeleton />}
       {result.status === 'error' && <ErrorState message={result.error?.message ?? 'An unexpected error occurred.'} onRetry={result.reload} />}
       {result.status === 'success' && result.response && <>
-        <SummaryCards cards={summaryCards(result.response.summary, reportId)} />
+        <SummaryCards cards={byCollector ? collectorCards(result.response.summary) : summaryCards(result.response.summary, reportId)} />
         <ReportTable
           columns={columns}
           rows={rows}
@@ -161,7 +174,7 @@ export default function ReportDetailPage({ reportId }: Props) {
           onPageChange={page => updateFilters({ page })}
           onLimitChange={limit => updateFilters({ limit, page: 1 })}
           onSortChange={(sortBy, sortOrder) => updateFilters({ sortBy, sortOrder, page: 1 })}
-          emptyTitle="No report rows match these filters"
+          emptyTitle={byCollector ? "No collections for this date and filters" : "No report rows match these filters"}
           emptyDescription="Adjust the search or filters to see persisted records."
         />
       </>}

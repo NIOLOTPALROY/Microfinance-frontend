@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowLeft, Eye, LayoutGrid, List, Pencil, Search, Trash2, Users } from 'lucide-react'
+import { ArrowLeft, Download, Eye, LayoutGrid, List, Pencil, Search, Trash2, Users } from 'lucide-react'
 import memberService, { type MemberSearchResult } from '../services/memberService'
 import type { MemberRecord } from '../types'
 import { notifyError, notifySuccess } from '../../../services/notifications'
@@ -23,10 +23,33 @@ type MemberDirectoryPageProps = {
 
 function formatDate(value: string) {
   if (!value) return '—'
-  const date = new Date(`${value}T00:00:00`)
+  const date = new Date(`${value.slice(0, 10)}T00:00:00`)
   return Number.isNaN(date.getTime())
     ? value
     : date.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+}
+
+function KycDownload({ memberNumber }: { memberNumber: string }) {
+  const [busy, setBusy] = useState(false)
+
+  async function generate() {
+    if (busy) return
+    setBusy(true)
+    try {
+      const { downloadMemberKyc } = await import('../services/memberKycPdf')
+      await downloadMemberKyc(memberNumber)
+    } catch {
+      notifyError('Could not generate the KYC PDF. Please try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <button className="member-profile__kyc" type="button" onClick={generate} disabled={busy} aria-busy={busy}>
+      <Download size={16} aria-hidden="true" /> {busy ? 'Generating PDF…' : 'KYC Generate'}
+    </button>
+  )
 }
 
 function MemberDirectoryPage({
@@ -197,13 +220,14 @@ function MemberDirectoryPage({
               ) : (
                 <span className="member-profile__avatar">{selectedMember.firstName.slice(0, 1)}{selectedMember.lastName.slice(0, 1)}</span>
               )}
-              <div>
+              <div className="member-profile__name">
                 <span className="member-profile__id">{selectedMember.memberNumber}</span>
                 <h2>{selectedMember.firstName} {selectedMember.lastName}</h2>
                 <span className={`member-status member-status--${selectedMember.status.toLowerCase().replaceAll(' ', '-')}`}>
                   {selectedMember.status}
                 </span>
               </div>
+              <KycDownload key={selectedMember.id} memberNumber={selectedMember.memberNumber} />
             </div>
             {selectedPhotographError && (
               <p className="member-profile__photo-error" role="status">{selectedPhotographError}</p>

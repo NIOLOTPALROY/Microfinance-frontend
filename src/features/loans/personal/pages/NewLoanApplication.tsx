@@ -124,7 +124,8 @@ export default function NewLoanApplication({
   const [loanOfficers, setLoanOfficers] = useState<LoanOfficer[]>([])
   const [loanOfficerError, setLoanOfficerError] = useState('')
   const [loanOfficerReloadKey, setLoanOfficerReloadKey] = useState(0)
-  const [assignedEmployee, setAssignedEmployee] = useState(correctionApplication?.assignedEmployee ?? '')
+  const [officerId, setOfficerId] = useState(correctionApplication?.assignedEmployeeId ?? '')
+  const selectedOfficer = loanOfficers.find(officer => officer.id === officerId)
   const [loanProduct, setLoanProduct] = useState(correctionApplication?.loan.product ?? 'Personal')
   const [loanPurpose, setLoanPurpose] = useState(correctionApplication?.purpose ?? '')
   const [amountInput, setAmountInput] = useState(correctionApplication ? String(correctionApplication.requestedAmount) : '')
@@ -212,17 +213,24 @@ export default function NewLoanApplication({
     void personalLoanApplicationService.listLoanOfficers(controller.signal)
       .then(officers => {
         setLoanOfficers(officers)
-        setAssignedEmployee(current => current || officers[0]?.name || 'Admin')
+        setOfficerId(current => {
+          if (current) return current
+          const legacyName = correctionApplication?.assignedEmployee
+          if (!legacyName) return officers[0]?.id ?? 'Admin'
+          if (legacyName === 'Admin') return 'Admin'
+          const matching = officers.filter(officer => officer.name === legacyName)
+          return matching.length === 1 ? matching[0].id : ''
+        })
         setLoanOfficerError('')
       })
       .catch(error => {
         if (!controller.signal.aborted) {
           setLoanOfficerError(error instanceof Error ? error.message : 'Could not load loan officers.')
-          setAssignedEmployee(current => current || 'Admin')
+          if (!correctionApplication) setOfficerId(current => current || 'Admin')
         }
       })
     return () => controller.abort()
-  }, [loanOfficerReloadKey])
+  }, [loanOfficerReloadKey, correctionApplication])
 
   useEffect(() => {
     if (!correctionApplication) return
@@ -341,7 +349,7 @@ export default function NewLoanApplication({
     if (!isValidDate(collectionStartDate) || collectionStartDate < openingDate) {
       validationErrors.push('Enter a valid collection start date.')
     }
-    if (!assignedEmployee.trim()) validationErrors.push('Select an assigned loan officer.')
+    if (officerId !== 'Admin' && !selectedOfficer) validationErrors.push('Select an assigned loan officer.')
     if (numberOfInstallments < 1 || numberOfInstallments > 10000) {
       validationErrors.push('The repayment schedule must contain between 1 and 10,000 instalments.')
     }
@@ -358,7 +366,8 @@ export default function NewLoanApplication({
       requestedAmount: amount,
       purpose: loanPurpose.trim(),
       applicationDate: openingDate,
-      assignedEmployee,
+      assignedEmployee: selectedOfficer?.name ?? 'Admin',
+      assignedEmployeeId: selectedOfficer?.id,
       member: {
         registrationDate: member.registrationDate,
         ...(correctionApplication?.member.existingActiveLoans === undefined
@@ -568,12 +577,12 @@ export default function NewLoanApplication({
                   <input type="date" min={openingDate} value={collectionStartDate} onChange={event => setCollectionStartDate(event.target.value)} required />
                 </label>
                 <label>Loan officer
-                  <select value={assignedEmployee} onChange={event => setAssignedEmployee(event.target.value)} required>
-                    {assignedEmployee && assignedEmployee !== 'Admin' && !loanOfficers.some(officer => officer.name === assignedEmployee) && (
-                      <option value={assignedEmployee}>{assignedEmployee}</option>
-                    )}
-                    {loanOfficers.map(officer => <option key={officer.id} value={officer.name}>{officer.name}</option>)}
-                    {!loanOfficers.some(officer => officer.name === 'Admin') && <option value="Admin">Admin (default)</option>}
+                  <select value={selectedOfficer?.id ?? (officerId === 'Admin' ? 'Admin' : '')} onChange={event => setOfficerId(event.target.value)} required>
+                    <option disabled value="">Select loan officer</option>
+                    {loanOfficers.map(officer => <option key={officer.id} value={officer.id}>
+                      {officer.name}{officer.employeeNumber && ` · ${officer.employeeNumber}`}
+                    </option>)}
+                    <option value="Admin">Admin (default)</option>
                   </select>
                 </label>
               </div>

@@ -1,17 +1,14 @@
 import { printRepaymentReceipt } from '../printRepaymentReceipt'
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { AlertCircle, ArrowRight, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Clock3, Download, HandCoins, LoaderCircle, Printer, Search, Wallet } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import personalLoanAccountService, {
   type CollectionInstallmentPage,
-  type LoanAccount,
   type RepaymentFilters,
-  type RepaymentInput,
   type RepaymentLedgerPage,
 } from '../../loans/personal/services/personalLoanAccountService'
 import { exportLoanCsv, formatLoanCurrency } from '../../loans/personal/utils/loanFormatting'
 import EmiPaymentEntry from './EmiPaymentEntry'
-import { notifyError, notifySuccess } from '../../../services/notifications'
 
 type View = 'dashboard' | 'collection' | 'history' | 'entry'
 type CollectionStatus = 'all' | 'unpaid' | 'overdue' | 'paid'
@@ -74,11 +71,6 @@ export default function EmiCollectionWorkspace({ view }: { view: View }) {
   const [reloadKey, setReloadKey] = useState(0)
   const [result, setResult] = useState<Result | null>(null)
   const [loadError, setLoadError] = useState<{ key: string; message: string } | null>(null)
-  const [selectedAccount, setSelectedAccount] = useState<LoanAccount | null>(null)
-  const [selectedAccountLoading, setSelectedAccountLoading] = useState(false)
-  const [selectedInstallment, setSelectedInstallment] = useState<string | null>(null)
-  const [paymentError, setPaymentError] = useState('')
-  const [paymentPending, setPaymentPending] = useState(false)
 
   const collectionFilters = useMemo(() => view === 'dashboard'
     ? { fromDate: today, toDate: today, status: 'all' as const, page: 1, limit: 5 }
@@ -149,56 +141,6 @@ export default function EmiCollectionWorkspace({ view }: { view: View }) {
   function changeFilter(change: () => void) {
     setPage(1)
     change()
-  }
-
-  async function openPayment(accountNo: string, installmentId: string) {
-    setSelectedInstallment(installmentId)
-    setSelectedAccount(null)
-    setSelectedAccountLoading(true)
-    setPaymentError('')
-    try {
-      const account = await personalLoanAccountService.get(accountNo)
-      setSelectedAccount(account)
-    } catch (error) {
-      setPaymentError(error instanceof Error ? error.message : 'Could not load the loan account.')
-    } finally {
-      setSelectedAccountLoading(false)
-    }
-  }
-
-  async function submitPayment(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!selectedAccount) return
-    const formData = new FormData(event.currentTarget)
-    const amount = Number(formData.get('amount'))
-    const paymentMethod = String(formData.get('paymentMethod')) as RepaymentInput['paymentMethod']
-    const reference = String(formData.get('reference') ?? '').trim()
-    const notes = String(formData.get('notes') ?? '').trim()
-    if (!Number.isFinite(amount) || amount <= 0 || amount > selectedAccount.due) {
-      setPaymentError(`Enter an amount above zero and no more than ${formatLoanCurrency(selectedAccount.due)}.`)
-      return
-    }
-
-    setPaymentPending(true)
-    setPaymentError('')
-    try {
-      await personalLoanAccountService.recordRepayment(selectedAccount.accountNo, {
-        amount,
-        paymentMethod,
-        reference: reference || undefined,
-        notes: notes || undefined,
-      })
-      setSelectedInstallment(null)
-      setSelectedAccount(null)
-      notifySuccess('Repayment recorded successfully.')
-      setReloadKey(value => value + 1)
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Could not record this repayment.'
-      setPaymentError(message)
-      notifyError(message)
-    } finally {
-      setPaymentPending(false)
-    }
   }
 
   const pageCount = Math.max(1, Math.ceil((collectionResult?.total ?? repaymentResult?.total ?? 0) / pageSize))
@@ -286,7 +228,18 @@ export default function EmiCollectionWorkspace({ view }: { view: View }) {
                     <td>{formatLoanCurrency(item.paidAmount)}</td>
                     <td className={item.outstanding > 0 ? 'is-due' : 'is-paid'}>{formatLoanCurrency(item.outstanding)}</td>
                     <td><Status status={item.status} overdue={item.daysPastDue > 0 && item.outstanding > 0} /></td>
-                    <td><button type="button" className="emi-workspace__collect" disabled={item.outstanding <= 0} onClick={() => void openPayment(item.accountNo, item.id)}>Record payment</button></td>
+                    <td>
+                      <button
+                        type="button"
+                        className="emi-workspace__collect"
+                        disabled={item.outstanding <= 0}
+                        onClick={() => navigate('/emi/payment-entry', {
+                          state: { loanAccount: { accountNo: item.accountNo } },
+                        })}
+                      >
+                        Record payment
+                      </button>
+                    </td>
                   </tr>
                 ))}
                 {!loading && !visibleInstallments.length && <tr><td colSpan={9} className="emi-workspace__empty">No instalments match these filters.</td></tr>}
@@ -344,35 +297,6 @@ export default function EmiCollectionWorkspace({ view }: { view: View }) {
             <Pagination page={page} pageCount={pageCount} total={repaymentResult?.total ?? 0} onChange={setPage} />
           </section>
         </>
-      )}
-
-      {selectedInstallment && (
-        <div className="emi-workspace__backdrop" role="presentation" onMouseDown={event => {
-          if (event.target === event.currentTarget && !paymentPending) {
-            setSelectedInstallment(null)
-            setSelectedAccount(null)
-          }
-        }}>
-          <section className="emi-workspace__dialog" role="dialog" aria-modal="true" aria-labelledby="emi-payment-title">
-            <header><div><span>PERSONAL LOAN REPAYMENT</span><h2 id="emi-payment-title">Record payment</h2></div><button type="button" onClick={() => { setSelectedInstallment(null); setSelectedAccount(null) }} disabled={paymentPending} aria-label="Close dialog">×</button></header>
-            {selectedAccountLoading && <p className="emi-workspace__dialog-message"><LoaderCircle className="emi-workspace__spinner" size={17} /> Loading account…</p>}
-            {!selectedAccountLoading && selectedAccount && (
-              <>
-                <div className="emi-workspace__account-summary"><strong>{selectedAccount.customerName}</strong><span>{selectedAccount.accountNo} · {selectedAccount.memberId}</span><b>Outstanding: {formatLoanCurrency(selectedAccount.due)}</b></div>
-                <p className="emi-workspace__allocation-note">Payment is applied to this account’s oldest outstanding instalments first.</p>
-                <form onSubmit={event => void submitPayment(event)}>
-                  <label>Amount received<input name="amount" type="number" min="0.01" max={selectedAccount.due} step="0.01" defaultValue={selectedAccount.due.toFixed(2)} required /></label>
-                  <label>Payment method<select name="paymentMethod" defaultValue="Cash"><option>Cash</option><option>Bank transfer</option><option>UPI</option><option>Cheque</option></select></label>
-                  <label>Reference (optional)<input name="reference" maxLength={200} /></label>
-                  <label>Notes (optional)<input name="notes" maxLength={2000} /></label>
-                  {paymentError && <p className="emi-workspace__error" role="alert">{paymentError}</p>}
-                  <footer><button type="button" className="emi-workspace__secondary" onClick={() => { setSelectedInstallment(null); setSelectedAccount(null) }} disabled={paymentPending}>Cancel</button><button type="submit" className="emi-workspace__collect" disabled={paymentPending}>{paymentPending ? 'Saving…' : 'Save repayment'}</button></footer>
-                </form>
-              </>
-            )}
-            {!selectedAccountLoading && !selectedAccount && paymentError && <p className="emi-workspace__dialog-message emi-workspace__dialog-message--error">{paymentError}</p>}
-          </section>
-        </div>
       )}
     </main>
   )
