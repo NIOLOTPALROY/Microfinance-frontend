@@ -48,6 +48,8 @@ export type LoanAccountTransaction = {
 }
 
 export type LoanAccount = LoanAccountSummary & {
+  collectorId: string | null
+  officerName: string | null
   product: string
   purpose: string
   guarantor: NonNullable<LoanAccountSummary['guarantor']>
@@ -315,7 +317,24 @@ async function rejectManualUpiClaim(claimId: string, reason: string): Promise<Ma
   }
 }
 
+async function listCollectors(signal: AbortSignal) {
+  const response = await apiClient.get<{ data: { id: string; name: string; employeeNumber: string }[] }>(
+    '/mobile-payments/collectors', { signal },
+  )
+  return response.data.data
+}
+
+async function assignCollector(accountNo: string, collectorId: string | null) {
+  try {
+    await apiClient.put(`/personal-loan-accounts/${encodeURIComponent(accountNo)}/collector`, { collectorId })
+  } catch (error) {
+    throw new Error(getErrorMessage(error), { cause: error })
+  }
+}
+
 export default {
+  listCollectors,
+  assignCollector,
   listPage,
   listOverdue,
   get,

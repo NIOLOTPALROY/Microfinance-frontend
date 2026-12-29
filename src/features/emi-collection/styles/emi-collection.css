@@ -1695,3 +1695,24 @@
 .emi-payment-entry__dialog dd {
   font-size: 12px;
 }
+
+.emi-payment-entry__collector {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.emi-payment-entry__collector select {
+  flex: 1 1 155px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background-color: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}

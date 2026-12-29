@@ -78,6 +78,7 @@ export type PersonalLoanApplicationDraft = {
   purpose: string
   applicationDate: string
   assignedEmployee: string
+  assignedEmployeeId?: string
   member: {
     registrationDate: string
     existingActiveLoans?: number

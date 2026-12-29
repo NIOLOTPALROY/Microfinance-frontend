@@ -11,6 +11,7 @@ import {
   Landmark,
   PiggyBank,
   Settings,
+  Smartphone,
   Users,
   UsersRound,
   Wallet,
@@ -106,6 +107,7 @@ export const dashboardNavigation: DashboardNavigationItem[] = [
       'Member Collection History',
     ],
   },
+  { label: 'Mobile Payments', icon: Smartphone },
   { label: 'Expenses Management', icon: CircleDollarSign, children: ['Expense Dashboard', 'Add Expenses', 'All Expenses'] },
   { label: 'Branch Management', icon: Building2, children: ['All branches', 'Branch performance'] },
   {

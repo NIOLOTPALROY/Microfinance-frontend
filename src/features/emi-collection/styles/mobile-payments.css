@@ -1,0 +1,26 @@
+.mobile-payments .emi-workspace__toolbar { align-items: center; margin-block: 16px; }
+.mobile-tabs, .mobile-actions, .mobile-review footer { display: flex; align-items: center; gap: 8px; }
+.mobile-tabs { background: #e6eef9; border-radius: 10px; padding: 4px; gap: 2px; }
+.mobile-tabs button, .mobile-reject {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  background: transparent; border: 0; border-radius: 7px; color: #456287;
+  padding: 9px 12px; font: inherit; font-size: 13px; font-weight: 650; cursor: pointer;
+}
+.mobile-tabs button[aria-pressed="true"] { color: #145fa9; background: white; box-shadow: 0 1px 4px #14335120; }
+.mobile-reject { color: #ad263d; border: 1px solid #f3c4cd; background: #fff4f6; }
+.mobile-reject:disabled { cursor: not-allowed; opacity: .6; }
+.mobile-payments .mobile-text { max-width: 255px; min-width: 130px; white-space: normal; overflow-wrap: anywhere; }
+.mobile-review { width: min(450px, 92vw); margin: auto; border: 0; border-radius: 16px; padding: 24px; color: var(--emi-ink); }
+.mobile-review::backdrop { background: rgb(12 32 62 / 50%); }
+.mobile-review form { display: grid; gap: 18px; font-size: 14px; }
+.mobile-review h2, .mobile-review p, .mobile-review dl, .mobile-review dd { margin: 0; }
+.mobile-review dl { display: grid; grid-template-columns: auto 1fr; gap: 12px; }
+.mobile-review dd { text-align: right; font-weight: 600; overflow-wrap: anywhere; }
+.mobile-review dt, .mobile-review p:not([role]) { color: var(--emi-muted); line-height: 1.5; }
+.mobile-review textarea { width: 100%; min-height: 85px; padding: 10px; margin-top: 6px; font: inherit; border: 1px solid var(--emi-border); border-radius: 8px; }
+.mobile-review footer { justify-content: flex-end; }
+.micro-dashboard[data-theme="dark"] .mobile-review { background: #172b44; color: #eff5ff; }
+@media (max-width: 520px) {
+  .mobile-tabs { width: 100%; }
+  .mobile-tabs button { flex: 1; padding-inline: 4px; }
+}
